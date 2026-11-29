@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0C0C0C">
+<title>LDG · UDEM · Estudiantes</title>
+<link rel="icon" href="/assets/favicon.svg?v=5" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png?v=5" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/assets/favicon-180.png?v=5">
+<link rel="stylesheet" href="/assets/espacio.css?v=20261129a">
+<link rel="stylesheet" href="/assets/ldvn.css?v=20261129c">
+<script>document.documentElement.classList.add('js','egel-locked');</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" integrity="sha384-sEVIly94UBRLKWdkYoPpSG7GD/e79YHMrxVyZaOk712Ga7+EAw6w1EFi+xBzBdd+" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js" integrity="sha384-1/m+A1jVWbD3yiK3/vtFvm1+LjK1WLpSoDY+Kaxppwn/yP9BVSgdHTNQVOjrzUO5" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js" integrity="sha384-EkqK+ezBWJuvO3hfrSx2iVqr3YQbhmnzn8kPhOpBZ+0GMVU5oGSgptwIu8D84HjE" crossorigin="anonymous"></script>
+<script>
+  if (typeof firebase !== 'undefined') {
+    firebase.initializeApp({
+      apiKey: "AIzaSyBfWefsqHW90aqHP9Mz6s8w91eIar_x6j8",
+      authDomain: "portfolioldg-3ca20.firebaseapp.com",
+      databaseURL: "https://portfolioldg-3ca20-default-rtdb.firebaseio.com",
+      projectId: "portfolioldg-3ca20",
+      storageBucket: "portfolioldg-3ca20.firebasestorage.app",
+      messagingSenderId: "563272567632",
+      appId: "1:563272567632:web:85e36244c8f00d5cdf7a55"
+    });
+    window.db = firebase.database();
+  }
+</script>
+<script>
+  /* textos de la puerta de correo UDEM (assets/egel-gate.js) */
+  window.ACCESO = {
+    ceja: 'Estudiantes · Diseño Gráfico',
+    texto: 'Avance de carrera, plan de estudios, PEF y EGEL. Entra con tu cuenta institucional; el navegador la recordará.'
+  };
+</script>
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="/"><img src="/assets/ldg-udem.png" alt="LDG UDEM" width="61" height="36"></a>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menú<span class="tick" aria-hidden="true"></span></button>
+  <nav id="site-menu" aria-label="Principal">
+    <ul>
+      <li><a href="/showcase.html">Showcase</a></li>
+      <li><a href="/trayecto.html">Trayecto</a></li>
+      <li class="acc"><a href="/estudiantes/" aria-current="page">Estudiantes</a></li>
+      <li class="acc"><a href="/profesores/">Profesores</a></li>
+    </ul>
+  </nav>
+  <span class="pleca"><img src="/assets/udem-tag.png" alt="UDEM" width="120" height="60"></span>
+</header>
+
+<main>
+  <div class="cabeza">
+    <h1 class="display">Estudiantes</h1>
+    <p class="sesion"><span id="quien"></span><button type="button" id="salir">Salir</button></p>
+  </div>
+  <ul class="puertas">
+    <li><a href="/avance.html">
+      <h2 class="display">Mi Avance</h2>
+      <span class="ir" aria-hidden="true">Abrir →</span>
+      <p>Los créditos que llevas y los que faltan para egresar.</p>
+    </a></li>
+    <li><a href="/LDVN/">
+      <h2 class="display">Plan LDVN 2027</h2>
+      <span class="ir" aria-hidden="true">Abrir →</span>
+      <p>La malla del nuevo plan, semestre por semestre.</p>
+    </a></li>
+    <li><a href="/pef.html">
+      <h2 class="display">Guía PEF</h2>
+      <span class="ir" aria-hidden="true">Abrir →</span>
+      <p>Entregas, sesiones y rúbrica del Programa de Evaluación Final.</p>
+    </a></li>
+    <li><a href="/egel.html">
+      <h2 class="display">EGEL Plus</h2>
+      <span class="ir" aria-hidden="true">Abrir →</span>
+      <p>Simulador y material de estudio para el examen de egreso.</p>
+    </a></li>
+  </ul>
+</main>
+
+<footer>
+  <span>© <span id="yy">2026</span> Diseño Gráfico · UDEM</span>
+  <nav aria-label="Pie">
+    <a href="/showcase.html">Showcase</a>
+    <a href="/trayecto.html">Trayecto</a>
+    <a href="/estudiantes/">Estudiantes</a>
+    <a href="/profesores/">Profesores</a>
+  </nav>
+  <span>Monterrey, MX</span>
+</footer>
+
+<script>
+(function(){
+  document.getElementById('yy').textContent = new Date().getFullYear();
+  var bar = document.querySelector('.nav'), btn = document.querySelector('.menu-btn');
+  var close = function(){ bar.classList.remove('open'); btn.setAttribute('aria-expanded','false'); };
+  btn.addEventListener('click', function(){
+    var open = bar.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.addEventListener('click', function(e){ if(bar.classList.contains('open') && !bar.contains(e.target)) close(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
+  addEventListener('resize', close);
+})();
+</script>
+<script src="/assets/egel-gate.js?v=20261129a"></script>
+<script>
+  EGEL_ACCESS.listo.then(function(u){ document.getElementById('quien').textContent = u.email; });
+  document.getElementById('salir').addEventListener('click', function(){ EGEL_ACCESS.salir(); });
+</script>
+</body>
+</html>

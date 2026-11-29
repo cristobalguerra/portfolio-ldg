@@ -146,14 +146,6 @@ a{color:inherit;text-decoration:none}
   content:"";position:absolute;left:0;right:0;bottom:0;height:62%;
   background:linear-gradient(180deg,rgba(35,35,35,0) 0%,rgba(35,35,35,.96) 100%); /* grad */
 }
-/* la nav termina antes de la pleca UDEM */
-.hero .udem-tag{right:0}
-.nav{padding-right:calc(clamp(94px,10.8vw,130px) + 28px)}
-header.nav::before{right:clamp(94px,10.8vw,130px)} /* el desenfoque no pisa la pleca */
-@media(max-width:720px){
-  .nav{padding-right:calc(94px + 24px)}
-  header.nav::before{right:94px}
-}
 .hero .label{color:var(--ink);opacity:.75;margin-bottom:26px}
 .hero .inst{margin-bottom:0;margin-top:34px}
 .hero h1{font-size:clamp(44px,9.5vw,124px)}
@@ -263,6 +255,21 @@ section{padding-block:clamp(60px,9vh,110px)}
   .ruta .dot::before{display:none}
 }
 
+/* ---------- lo que viene: LDVN 2027 + perfil de ingreso ---------- */
+.viene .cols{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(40px,7vw,110px);align-items:start}
+.viene .label{display:block;margin-bottom:22px}
+.viene h2{font-size:clamp(40px,7vw,96px);margin-bottom:28px}
+.viene .plan p{font-size:clamp(17px,1.6vw,20px);color:var(--ink-soft);max-width:38ch}
+.viene .ligas{display:flex;flex-wrap:wrap;gap:14px 30px;margin-top:34px}
+.viene .ligas a{
+  font-family:var(--mono);font-size:12px;text-transform:uppercase;color:var(--ink);
+  border-bottom:1px solid var(--ink);padding-bottom:5px;transition:color .2s,border-color .2s;
+}
+.viene .ligas a:hover{color:var(--accent);border-color:var(--accent)}
+.viene ul{list-style:none;display:grid;gap:20px}
+.viene li{font-size:clamp(19px,2vw,26px);line-height:1.25;font-weight:600;font-stretch:88%;max-width:24ch}
+@media(max-width:760px){.viene .cols{grid-template-columns:1fr}}
+
 /* ---------- equipo ---------- */
 .equipo .sub{font-size:15px;color:var(--ink-soft);max-width:52ch;margin-top:-26px;margin-bottom:44px}
 .strip{
@@ -307,7 +314,7 @@ footer nav a:hover{color:var(--ink)}
 <link rel="preload" href="assets/fonts/NewJune-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/NewJune-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/helix-hero.css?v=20261127e">
-<link rel="stylesheet" href="assets/ldvn.css?v=20261127a">
+<link rel="stylesheet" href="assets/ldvn.css?v=20261129c">
 </head>
 <body>
 
@@ -318,11 +325,11 @@ footer nav a:hover{color:var(--ink)}
     <ul>
       <li><a href="showcase.html">Showcase</a></li>
       <li><a href="trayecto.html">Trayecto</a></li>
-      <li><a href="egel.html">EGEL</a></li>
-      <li><a href="avance.html">Mi Avance</a></li>
-      <li><a href="pef.html">Guía PEF</a></li>
+      <li class="acc"><a href="estudiantes/">Estudiantes</a></li>
+      <li class="acc"><a href="profesores/">Profesores</a></li>
     </ul>
   </nav>
+  <span class="pleca"><img src="assets/udem-tag.png" alt="UDEM" width="120" height="60"></span>
 </header>
 
 <!-- HERO · hélice -->
@@ -342,8 +349,8 @@ footer nav a:hover{color:var(--ink)}
 
 <!-- STATEMENT -->
 <div class="statement wrap">
-  <p class="pill rv">Monterrey, MX · Otoño 2025</p>
-  <h2 class="display rv">Tesis y talento de Diseño Gráfico</h2>
+  <p class="pill rv">Universidad de Monterrey</p>
+  <h2 class="display rv">Diseño que se investiga con rigor y se entrega con oficio</h2>
 </div>
 
 <!-- PROYECTOS -->
@@ -354,8 +361,8 @@ footer nav a:hover{color:var(--ink)}
 <!-- EL PROGRAMA -->
 <section class="about band-light">
 <div class="wrap">
-  <div class="sec-head rv"><span class="label">El programa</span></div>
-  <p class="rv">Cada tesis parte de una pregunta real y termina en un proyecto que alguien puede usar. <em>Aquí el diseño se investiga con rigor y se entrega con oficio.</em></p>
+  <div class="sec-head rv"><span class="label">La carrera</span></div>
+  <p class="rv">Aquí se diseñan marcas, interfaces, experiencias y sistemas. <em>Cada proyecto parte de una pregunta real y termina en algo que alguien puede usar.</em></p>
 </div>
 </section>
 
@@ -365,14 +372,36 @@ footer nav a:hover{color:var(--ink)}
     <div class="ruta rv">
       <h3 class="display">Showcase</h3>
       <div class="dot" aria-hidden="true"></div>
-      <p>Las tesis del Programa de Evaluación Final: 42 proyectos con ficha, PDF y reconocimientos.</p>
+      <p>Lo que hacen nuestros estudiantes: las tesis del Programa de Evaluación Final, con ficha y reconocimientos.</p>
       <a href="showcase.html">Explorar</a>
     </div>
     <div class="ruta rv">
       <h3 class="display">Trayecto</h3>
       <div class="dot" aria-hidden="true"></div>
-      <p>Seis caminos del egresado, contados por quienes ya los recorren: de freelance a dirección creativa.</p>
+      <p>A dónde llegan nuestros egresados: seis caminos contados por quienes ya los recorren.</p>
       <a href="trayecto.html">Conocer</a>
+    </div>
+  </div>
+</section>
+
+<!-- LO QUE VIENE · LDVN 2027 + perfil de ingreso (texto de /LDVN/) -->
+<section class="viene" id="ingreso">
+  <div class="wrap cols">
+    <div class="plan rv">
+      <span class="label">A partir de 2027</span>
+      <h2 class="display">Diseño Visual y Negocios Creativos</h2>
+      <p>El diseño evoluciona y la carrera también. El plan 2027 forma diseñadores que crean y dirigen proyectos visuales con visión de negocio.</p>
+      <p class="ligas"><a href="LDVN/#plan">Conoce el plan</a><a href="LDVN/#malla">Ver la malla</a></p>
+    </div>
+    <div class="para-ti rv">
+      <span class="label">¿Es para ti?</span>
+      <ul>
+        <li>La comunicación visual y la creación de experiencias te interesan.</li>
+        <li>Disfrutas generar ideas y explicarlas con imágenes y palabras.</li>
+        <li>Sientes curiosidad por entender a las personas y a las organizaciones.</li>
+        <li>Resolver problemas en equipo te motiva.</li>
+        <li>Usas herramientas digitales para aprender y presentar proyectos.</li>
+      </ul>
     </div>
   </div>
 </section>
@@ -414,9 +443,8 @@ footer nav a:hover{color:var(--ink)}
   <nav aria-label="Pie">
     <a href="showcase.html">Showcase</a>
     <a href="trayecto.html">Trayecto</a>
-    <a href="egel.html">EGEL</a>
-    <a href="avance.html">Mi Avance</a>
-    <a href="pef.html">Guía PEF</a>
+    <a href="estudiantes/">Estudiantes</a>
+    <a href="profesores/">Profesores</a>
   </nav>
   <span>Monterrey, MX</span>
 </footer>

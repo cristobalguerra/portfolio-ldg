@@ -1,0 +1,93 @@
+/* ============ Espacios con sesión: /estudiantes/ y /profesores/ ============
+   Base de página (las demás la llevan inline) + puerta de acceso + lista de herramientas.
+   El look lo fija assets/ldvn.css, que se carga después. */
+
+:root{
+  --bg:#0C0C0C;--ink:#fff;--ink-soft:rgba(255,255,255,.7);--ink-dim:rgba(255,255,255,.5);
+  --line:rgba(255,255,255,.2);--accent:#FFF500;--pad:clamp(20px,4vw,56px);--max:1200px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font-size:17px;line-height:1.5;min-height:100vh;display:flex;flex-direction:column}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+
+/* ---------- nav (misma barra que el resto del sitio) ---------- */
+.nav{
+  position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;
+  padding:12px var(--pad);
+}
+.nav ul{display:flex;gap:clamp(14px,2.5vw,34px);list-style:none}
+.menu-btn{display:none;align-items:center;gap:9px;background:none;padding:9px 14px;cursor:pointer}
+.menu-btn .tick{
+  width:7px;height:7px;border-right:1.6px solid;border-bottom:1.6px solid;
+  transform:rotate(45deg) translateY(-1px);transition:transform .3s ease;
+}
+.nav.open .menu-btn .tick{transform:rotate(225deg) translateY(1px)}
+@media(max-width:720px){
+  .nav{padding-inline:16px}
+  .menu-btn{display:inline-flex}
+  .nav > nav{position:absolute;top:100%;left:0;right:0;display:none}
+  .nav.open > nav{display:block}
+  .nav ul{display:block;padding:4px 16px 14px}
+  .nav ul a{display:block;padding:15px 2px}
+}
+
+/* ---------- página ---------- */
+main{flex:1;width:100%;max-width:var(--max);margin:0 auto;padding:clamp(48px,9vw,120px) var(--pad) clamp(56px,8vw,110px)}
+.cabeza{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 32px;margin-bottom:clamp(40px,7vw,88px)}
+.cabeza h1{font-size:clamp(3.2rem,11vw,9rem)}
+.sesion{font-family:var(--mono);font-size:12px;color:var(--ink-soft);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+.sesion button{background:none;border:0;cursor:pointer;color:var(--ink);font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.02em}
+.sesion button:hover{color:var(--accent)}
+
+.puertas{list-style:none;display:grid;gap:clamp(26px,4vw,44px)}
+.puertas a{
+  display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:6px 24px;
+  transition:color 160ms var(--ease);
+}
+.puertas h2{font-size:clamp(2rem,5.6vw,4.4rem)}
+.puertas p{grid-column:1;color:var(--ink-soft);max-width:46ch;font-size:16px}
+.puertas .ir{
+  grid-row:1;grid-column:2;font-family:var(--mono);font-size:12px;text-transform:uppercase;
+  color:var(--ink-dim);transition:color 160ms var(--ease),transform 160ms var(--ease);
+}
+.puertas a:hover,.puertas a:focus-visible{color:var(--accent)}
+.puertas a:hover .ir,.puertas a:focus-visible .ir{color:var(--accent);transform:translateX(4px)}
+@media (prefers-reduced-motion:reduce){.puertas a,.puertas .ir{transition:none}}
+
+footer{
+  display:flex;flex-wrap:wrap;gap:14px 28px;justify-content:space-between;
+  padding:26px var(--pad);font-size:12px;color:var(--ink-soft);
+}
+footer nav{display:flex;flex-wrap:wrap;gap:20px}
+footer nav a{font-size:11px}
+footer nav a:hover{color:var(--ink)}
+
+/* ---------- puerta de acceso ---------- */
+.cerrado body > *:not(.puerta){display:none !important}
+html:not(.cerrado) .puerta{display:none}
+/* la puerta de correo UDEM (assets/egel-gate.js) usa su propio id */
+.egel-locked body > *:not(#egel-gate){display:none !important}
+.puerta,#egel-gate{
+  position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;
+  padding:24px;background:var(--bg);
+}
+.puerta .gate-card,#egel-gate .gate-card{width:100%;max-width:420px}
+.gate-mark{display:inline-block;margin-bottom:36px}
+.gate-card .eyebrow{margin-bottom:14px}
+.gate-card h1{
+  font-family:var(--disp);font-stretch:62%;font-weight:900;text-transform:uppercase;
+  line-height:.9;font-size:clamp(2.4rem,8vw,3.6rem);margin-bottom:16px;
+}
+.gate-card p{color:var(--ink-soft);font-size:15px;line-height:1.55;margin-bottom:26px}
+.gate-card form{display:flex;flex-direction:column;gap:14px}
+.gate-card .btn{
+  background:var(--accent);color:#000;border:0;padding:15px 18px;cursor:pointer;font-size:13px;text-align:left;
+}
+.gate-card .btn:hover{background:#fff}
+.gate-card .btn.suave{background:none;color:var(--ink);border:1px solid var(--line)}
+.gate-card .btn.suave:hover{border-color:var(--ink);background:none}
+.gate-card .gate-status{min-height:1.2em;font-size:13px;color:var(--warn);margin:0}
+.gate-card .gate-help{font-size:12px;color:var(--ink-dim);margin:20px 0 0}
+.gate-card .gate-help a{text-decoration:underline}

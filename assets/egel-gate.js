@@ -10,6 +10,11 @@
   var cache = {};
   var abrir, abierto = false;
   var listo = new Promise(function(resolve){ abrir = resolve; });
+  /* Textos de la puerta: cada página puede fijar los suyos en window.ACCESO antes de cargar este archivo. */
+  var T = window.ACCESO || {
+    ceja: 'Espacio EGEL · acceso del programa',
+    texto: 'Este espacio de preparación para el EGEL Plus es del alumnado de Diseño Gráfico. Entra con tu cuenta institucional; el navegador la recordará.'
+  };
   var hayFirebase = typeof firebase !== 'undefined' && firebase.auth && firebase.database;
 
   function permitido(u){ return !!(u && !u.isAnonymous && u.email && DOMINIO.test(u.email)); }
@@ -27,7 +32,8 @@
     cache[nombre].catch(function(){ cache[nombre] = null; });
     return cache[nombre];
   }
-  window.EGEL_ACCESS = { listo: listo, cargar: cargar };
+  function salir(){ return firebase.auth().signOut().then(function(){ location.reload(); }); }
+  window.EGEL_ACCESS = { listo: listo, cargar: cargar, salir: salir };
 
   function reveal(u){
     abierto = true;
@@ -43,10 +49,10 @@
     gate.id = 'egel-gate';
     gate.innerHTML =
       '<div class="gate-card">' +
-        '<a class="gate-mark" href="index.html"><img src="assets/ldg-udem.png" alt="LDG UDEM" width="61" height="36"></a>' +
-        '<p class="eyebrow">Espacio EGEL · acceso del programa</p>' +
+        '<a class="gate-mark" href="/"><img src="/assets/ldg-udem.png" alt="LDG UDEM" width="61" height="36"></a>' +
+        '<p class="eyebrow">' + T.ceja + '</p>' +
         '<h1>Entra con tu correo UDEM</h1>' +
-        '<p>Este espacio de preparación para el EGEL Plus es del alumnado de Diseño Gráfico. Entra con tu cuenta institucional; el navegador la recordará.</p>' +
+        '<p>' + T.texto + '</p>' +
         '<form id="gate-form" novalidate>' +
           '<p class="gate-status" id="gate-status" role="status" aria-live="polite"></p>' +
           '<button class="btn solid" type="submit">Entrar con correo UDEM</button>' +
