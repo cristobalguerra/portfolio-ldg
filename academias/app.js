@@ -334,14 +334,19 @@ function vMalla() {
   const pares = sel ? (M[sel].plan === LDG ? [eqDe(sel)?.a] : eqHacia(sel).map(e => e.de)).filter(Boolean) : [];
   const plan = p => {
     const ms = mats(p), mueve = esDireccion();
-    const con = [...new Set(ms.map(m => m.semestre))], tope = Math.max(9, ...con.filter(s => s != null));   // la carrera tiene nueve semestres
-    const sems = (mueve ? [...new Set([...Array.from({ length: tope }, (_, i) => i + 1), ...con])] : con).sort((a, b) => (a ?? 99) - (b ?? 99));
-    return `<section class="plan"><h2>${VER_LDVN ? p : 'Plan 2021'} <span class="gris">${ms.length} materias</span></h2><div class="rejilla">${sems.map(s => `<div class="col" ${mueve ? `data-sem="${s ?? ''}"` : ''}><div class="sem">${s == null ? 'Sin semestre' : 'Semestre ' + s}</div>${
-      ms.filter(m => m.semestre === s).map(m => {
-        const fuera = filtroAcad !== '' && String(academiaDe(m)) !== filtroAcad, n = nDec(m.clave), t = tipoDe(m);
-        return `<button class="mat ${m.clave === sel ? 'sel' : ''} ${pares.includes(m.clave) ? 'par' : ''} ${fuera ? 'fuera' : ''}" ${mueve ? `data-matsem="${m.clave}" data-de="${m.semestre ?? ''}" data-mueve` : ''} onclick="abrir('${m.clave}')">
+    const con = [...new Set(ms.map(m => m.semestre).filter(s => s != null))], tope = Math.max(9, ...con);   // la carrera tiene nueve semestres
+    const sems = (mueve ? [...new Set([...Array.from({ length: tope }, (_, i) => i + 1), ...con])] : con).sort((a, b) => a - b);
+    const boton = m => {
+      const fuera = filtroAcad !== '' && String(academiaDe(m)) !== filtroAcad, n = nDec(m.clave), t = tipoDe(m);
+      return `<button class="mat ${m.clave === sel ? 'sel' : ''} ${pares.includes(m.clave) ? 'par' : ''} ${fuera ? 'fuera' : ''}" ${mueve ? `data-matsem="${m.clave}" data-de="${m.semestre ?? ''}" data-mueve` : ''} onclick="abrir('${m.clave}')">
           <span class="n">${esc(m.nombre)}</span><span class="meta">${VER_LDVN ? `<span class="tipo ${claseTipo(t)}" title="${t}"></span>` : ''}${m.clave}${m.creditos ? ` · ${m.creditos} cr` : ''}${VER_LDVN && n ? `<span class="av" title="Por decidir">${n} por decidir</span>` : ''}</span></button>`;
-      }).join('')}</div>`).join('')}</div></section>`;
+    };
+    const sin = ms.filter(m => m.semestre == null);
+    /* las materias sin semestre van en una bandeja aparte, debajo: así los nueve semestres caben a lo ancho */
+    return `<section class="plan"><h2>${VER_LDVN ? p : 'Plan 2021'} <span class="gris">${ms.length} materias</span></h2>
+      <div class="rejilla" style="--sems:${sems.length}">${sems.map(s => `<div class="col" ${mueve ? `data-sem="${s}"` : ''}><div class="sem">Semestre ${s}</div>${ms.filter(m => m.semestre === s).map(boton).join('')}</div>`).join('')}</div>
+      ${sin.length || mueve ? `<div class="col sin-sem" ${mueve ? 'data-sem=""' : ''}><div class="sem">Sin semestre <span class="gris">${sin.length}</span></div><div class="bandeja">${sin.map(boton).join('') || '<span class="gris chico">Suelta aquí una materia para dejarla sin semestre.</span>'}</div></div>` : ''}
+    </section>`;
   };
   const op = (v, t) => `<button class="${planMalla === v ? 'on' : ''}" onclick="planMalla='${v}';pintar()">${t}</button>`;
   return `<div class="encabezado"><h1>Materias</h1><div class="controles">
