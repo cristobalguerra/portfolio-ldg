@@ -200,9 +200,10 @@ function alertas() {
 const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', juntas: 'Juntas', resumen: 'Transición', usuarios: 'Usuarios' };
 const SUB = { resumen: 'Resumen', dictamen: 'Continuidad y dictamen', equivalencias: 'Equivalencias', alumno: 'Alumno por semestre', alertas: 'Alertas', exportes: 'Exportar' };
 const SOLO_GESTION = ['resumen'];
+const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias, alumno, alertas, exportes) oculta por ahora; true la vuelve a mostrar
 let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = LDVN;
-const visibles = () => Object.keys(VISTAS).filter(k => (k !== 'usuarios' || (sb && esDireccion())) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
-const vista = () => { const h = location.hash.slice(1); return visibles().includes(h) || (h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
+const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'resumen') && (k !== 'usuarios' || (sb && esDireccion())) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
+const vista = () => { const h = location.hash.slice(1); return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
 
 function pintar() {
   if (!D) return;
@@ -276,10 +277,10 @@ function vInicio() {
 
   /* decisiones: Dirección ve todas; un líder, las de su academia */
   const dec = esDireccion() || lider ? alertas().filter(a => a.grupo === 'decidir' && (!lider || a.academia === lider.id)) : [];
-  const bDec = esDireccion() || lider ? bloque('Por decidir', dec.length, dec.length
+  const bDec = TRANSICION && (esDireccion() || lider) ? bloque('Por decidir', dec.length, dec.length
     ? `<ul class="lista">${dec.slice(0, 6).map(a => `<li><span class="regla">${esc(a.regla)}</span>${a.clave ? `${a.clave} ${enlaceMat(a.clave)} · ` : a.academia != null && !lider ? `${esc(A[a.academia].nombre)} · ` : ''}${esc(a.texto)}</li>`).join('')}</ul>`
     : '<p class="gris">Nada pendiente</p>', dec.length > 6 ? `<p class="chico" style="margin-top:12px"><a href="#alertas" onclick="filtroGrupo='decidir';filtroRegla=''">Ver las ${dec.length}</a></p>` : '') : '';
-  const bEsc = YO.rol === 'escolares' ? bloque('Equivalencias', null, '<ul class="lista"><li><a href="#equivalencias">Tabla de equivalencias LDG 2021 → LDVN 2027</a></li><li><a href="#exportes">Descargar para trámite</a></li></ul>') : '';
+  const bEsc = TRANSICION && YO.rol === 'escolares' ? bloque('Equivalencias', null, '<ul class="lista"><li><a href="#equivalencias">Tabla de equivalencias LDG 2021 → LDVN 2027</a></li><li><a href="#exportes">Descargar para trámite</a></li></ul>') : '';
 
   const izq = bMias + bAcad + bDec + bEsc, der = bFirma + bProx + bAcu;
   return `<div class="encabezado"><h1>${YO.nombre ? esc(YO.nombre.split(' ')[0]) : 'Inicio'}</h1></div>
