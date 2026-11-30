@@ -5,7 +5,7 @@ const CFG = new URLSearchParams(location.search).has('local') ? null : window.SU
 const LS = 'ldvn-capturas-v1';
 const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [] };
 const LDG = 'LDG 2021', LDVN = 'LDVN 2027';
-const ROLES = { direccion: 'Dirección', lider: 'Líder de academia', profesor: 'Profesor', escolares: 'Servicios Escolares', pendiente: 'Sin rol' };
+const ROLES = { direccion: 'Admin', lider: 'Líder de academia', profesor: 'Profesor', escolares: 'Servicios Escolares', pendiente: 'Sin rol' };
 
 let D = null, S = structuredClone(VACIO), M = {}, A = {};
 let sb = null, YO = { rol: 'direccion', academia: null, correo: '', nombre: '' };
@@ -431,7 +431,7 @@ function pintarFicha() {
 
 /* ---------- capturas ---------- */
 function setSemestre(c, s) {
-  if (!esDireccion() || !M[c]) return aviso('Solo Dirección cambia el semestre de una materia');
+  if (!esDireccion() || !M[c]) return aviso('Solo el administrador cambia el semestre de una materia');
   if (M[c].semestre === s) return;
   M[c].semestre = s;
   guardar(sb && sb.from('materias').update({ semestre: s }).eq('clave', c)); pintar();
@@ -793,11 +793,11 @@ function vAcademias() {
   if (!dir) banco = 'profesores';
   const qp = norm(buscaProf), qm = norm(buscaMat);
 
-  const listaProf = () => `<form class="alta-p" onsubmit="altaProfesor(event)">
+  const listaProf = () => `${dir ? `<form class="alta-p" onsubmit="altaProfesor(event)">
       <input type="text" name="nombre" required placeholder="Nombre completo" aria-label="Nombre completo" autocomplete="off">
       <input type="email" name="correo" placeholder="Correo (opcional)" aria-label="Correo" autocomplete="off">
       <button>Dar de alta</button>
-    </form>
+    </form>` : ''}
     ${profes().length > 6 ? `<input class="busca-p" type="search" placeholder="Buscar profesor" aria-label="Buscar profesor" value="${esc(buscaProf)}" oninput="filtraBanco('prof',this.value)">` : ''}
     ${profes().length ? `<ul class="lista-p">${[...profes()].sort(porNombre).map(p => {
       const lid = D.academias.filter(x => lideresDe(x).some(l => mismoNombre(l, p.nombre) || norm(l) === norm(p.nombre))).map(x => 'Líder de ' + x.nombre);
@@ -903,7 +903,7 @@ function quitarLider(aid, i) { if (esDireccion()) setLideres(aid, lideresDe(A[ai
 
 /* ----- materias: a qué academia pertenece (solo Dirección) ----- */
 function ponerMateria(c, aid) {
-  if (!esDireccion() || !M[c]) return aviso('Solo Dirección mueve materias');
+  if (!esDireccion() || !M[c]) return aviso('Solo el administrador mueve materias');
   selMat = null; setAcademia(c, aid == null ? '' : String(aid));
 }
 
@@ -912,6 +912,7 @@ async function altaProfesor(ev) {
   ev.preventDefault();
   const f = ev.target, nombre = f.nombre.value.trim().replace(/\s+/g, ' '), correo = f.correo.value.trim().toLowerCase();
   if (!nombre) return;
+  if (!esDireccion()) return aviso('Solo el administrador da de alta profesores');
   if (profes().some(p => (correo && p.correo === correo) || norm(p.nombre) === norm(nombre))) return aviso('Ese profesor ya está dado de alta');
   let p;
   if (sb) {
@@ -920,8 +921,7 @@ async function altaProfesor(ev) {
     p = { id: data.id, nombre: data.nombre, correo: data.correo || '', foto: '' }; S.profesores.push(p); guardado();
   } else { p = { id: Date.now(), nombre, correo }; S.profesores.push(p); guardar(); }
   buscaProf = '';
-  if (YO.rol === 'lider' && !esDireccion()) await ponerProfesor(p.id, YO.academia);   // el líder da de alta para su academia
-  else { selProf = p.id; selMat = null; pintar(); }
+  selProf = p.id; selMat = null; pintar();
   document.querySelector('.alta-p input')?.focus();
 }
 /* foto del profesor: se recorta en cuadro y se achica en el navegador antes de subirla (solo Dirección) */
@@ -1171,7 +1171,7 @@ async function guardarPef(ev, id) {
 /* pone (o quita, con pid null) a una persona en un lugar; si ya estaba en otro lugar del mismo proyecto, la mueve */
 async function asignarPef(id, campo, pid) {
   const p = pefs().find(x => x.id === id);
-  if (!p || !esDireccion() || !LUGARES.some(([c]) => c === campo)) return aviso('Solo Dirección asigna asesor y sinodales');
+  if (!p || !esDireccion() || !LUGARES.some(([c]) => c === campo)) return aviso('Solo el administrador asigna asesor y sinodales');
   if (pid != null && p[campo] === pid) return;
   const cambio = { [campo]: pid };
   if (pid != null) for (const [c] of LUGARES) if (c !== campo && p[c] === pid) cambio[c] = null;
