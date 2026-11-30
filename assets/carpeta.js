@@ -14,12 +14,13 @@
   var STACK = [{ dx: -0.02, r: -2.2 }, { dx: 0.025, r: 1.4 }, { dx: -0.01, r: -0.8 }, { dx: 0.015, r: 0.6 }];
   var SPREAD_R = [-3, 1.6, -1.4, 2.8];
 
-  function layoutFor(W, H, n) {
+  function layoutFor(W, H, n, top) {
     var compact = W < 700;
     var g = compact ? 16 : W < 1100 ? 40 : 56;
     var vp = compact ? 18 : 28;
-    var cy = (H - vp - HINT_H) / 2;
-    var areaH = cy * 2 - vp * 2;
+    /* la mesa empieza debajo de la barra de navegación (top) y termina sobre el botón */
+    var cy = top + (H - top - vp - HINT_H) / 2;
+    var areaH = (H - top - vp - HINT_H) - vp * 2;
     var fh = Math.max(120, Math.round(compact ? Math.min(areaH / 1.14, (W - g * 2) / 1.1 / ASPECT) : Math.min(areaH / 1.3, H * 0.66, (W / 2 - g) / 1.23 / ASPECT)));
     var fw = Math.round(fh * ASPECT);
     var closed = { x: W / 2 - fw / 2, y: cy - fh / 2 };
@@ -156,7 +157,7 @@
     function medir() {
       var r = root.getBoundingClientRect();
       if (r.width < 10 || r.height < 10) return;
-      var L = layoutFor(r.width, r.height, n);
+      var L = layoutFor(r.width, r.height, n, o.arriba || 0);
       m.L = L;
       var a = o.ancla && o.ancla.getBoundingClientRect();
       /* cerrada, la carpeta entera se encoge y se muda al hueco del ancla */

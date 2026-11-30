@@ -195,7 +195,7 @@ a{color:inherit;text-decoration:none}
 @media(max-width:720px){
   .portada{min-height:88svh}
   .pt-l2{padding-left:.5em}
-  .pt-forma{position:absolute;right:var(--pad);bottom:11svh;height:28svh;margin:0}
+  .pt-forma{position:absolute;right:var(--pad);bottom:9svh;height:44svh;margin:0}   /* en móvil la carpeta es grande y puede montarse sobre el titular */
   .portada{justify-content:flex-start}
 }
 @media(max-width:760px){
@@ -378,7 +378,7 @@ footer nav a:hover{color:var(--ink)}
   <p class="portada-u">Universidad de Monterrey</p>
   <div id="ptCarpeta"></div>
 </section>
-<script src="assets/carpeta.js?v=20261130a"></script>
+<script src="assets/carpeta.js?v=20261130b"></script>
 <script>
 (function(){
   /* el titular aparece ya con su tipografía, sin el brinco de la fuente de respaldo */
@@ -386,7 +386,7 @@ footer nav a:hover{color:var(--ink)}
   if(document.fonts && document.fonts.load){ Promise.all([document.fonts.load("900 62% 100px Archivo"), document.fonts.load("800 75% 40px Archivo")]).then(listo, listo); setTimeout(listo, 1800); } else listo();
   /* carpeta con proyectos del Showcase, en el hueco junto a «Diseño» */
   if(window.Carpeta) Carpeta(document.getElementById('ptCarpeta'), {
-    ancla: document.getElementById('ptHueco'), zona: document.querySelector('.portada'),
+    ancla: document.getElementById('ptHueco'), zona: document.querySelector('.portada'), arriba: 60,
     titulo: 'LDG', subtitulo: 'Proyectos de Evaluación Final', linea: 'Showcase · Otoño 2026', pie: 'UDEM', marca: 'LDG',
     laminas: [
       { img: 'proyectos/thumbnails/sana-sana.jpg', titulo: 'Sana Sana', detalle: 'Pérez · Jiménez · Delgado', codigo: 'OT26', href: 'showcase.html#p-ot26-05' },
