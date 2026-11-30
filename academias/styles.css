@@ -795,3 +795,14 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
 .anio-r { font-family: var(--sans); font-stretch: 62%; font-weight: 900; font-size: 1.25rem; text-transform: uppercase; line-height: 1; padding: 7px 0 8px; }
 .anio p { margin: 0; font-size: .8rem; line-height: 1.35; overflow-wrap: break-word; }
 .anio textarea { width: 100%; min-height: 5em; font-family: var(--sans); font-size: .8rem; line-height: 1.35; padding: 5px 6px; border: 1px solid var(--linea); background: var(--campo); color: var(--tinta); resize: vertical; field-sizing: content; }
+
+/* resumen gráfico de cada año: pictogramas y barra de autonomía */
+.anio-g { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px 6px; }
+.anio-g li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.anio-g svg { flex: none; }
+.anio-g span { font-family: var(--sans); font-stretch: 70%; font-weight: 700; font-size: .7rem; line-height: 1.1; text-transform: uppercase; min-width: 0; }
+.anio-au { margin: 0 0 10px; }
+.au-b { display: flex; gap: 2px; }
+.au-b i { flex: 1; height: 6px; border: 1px solid var(--tinta); }
+.au-b i.on { background: var(--tinta); }
+.au-t { display: block; margin-top: 4px; font-family: var(--mono); font-size: .56rem; line-height: 1.2; text-transform: uppercase; letter-spacing: .01em; color: var(--gris); }

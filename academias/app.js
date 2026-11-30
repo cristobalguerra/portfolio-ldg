@@ -341,6 +341,42 @@ function vResumen() {
 }
 
 /* ---------- malla ---------- */
+/* Resumen gráfico de cada año: cuatro pictogramas de lo que el alumno hace y una barra de cuánta autonomía tiene.
+   Acompaña al texto del alcance; está fijo aquí, no se captura. */
+const ICO = {
+  dibuja: '<path d="M4 20c3-9 5 3 8-6s4-1 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+  compone: '<rect x="3" y="3" width="9" height="9"/><circle cx="17" cy="16" r="4.5"/><path d="M3 21l4.5-7 4.5 7z"/>',
+  concepto: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" fill="none" stroke="currentColor" stroke-width="2.6"/>',
+  herramienta: '<path d="M5 3l14 9-6 1.5 3.5 6-2.6 1.5-3.5-6L6 19z"/>',
+  marca: '<rect x="3" y="3" width="18" height="18"/><circle cx="12" cy="12" r="5" fill="var(--fondo)"/>',
+  editorial: '<path d="M4 3h16v18H4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.5 7h3.5v10H7.5zM13 7h3.5v4H13zM13 13h3.5v4H13z"/>',
+  empaque: '<path d="M12 2l9 5v10l-9 5-9-5V7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3 7l9 5 9-5M12 12v10" fill="none" stroke="currentColor" stroke-width="2"/>',
+  informacion: '<circle cx="12" cy="12" r="10"/><path d="M6.5 12h9M12 7.5l4.5 4.5-4.5 4.5" fill="none" stroke="var(--fondo)" stroke-width="2.4"/>',
+  estrategia: '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2"/>',
+  usuario: '<circle cx="12" cy="7.5" r="4.5"/><path d="M3 22a9 9 0 0 1 18 0z"/>',
+  interfaz: '<path d="M3 4h18v16H3z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 4h18v5H3z"/><path d="M6.5 13h6M6.5 16.5h10" stroke="currentColor" stroke-width="2"/>',
+  gestion: '<path d="M3 4h10v4H3zM8 10h13v4H8zM5 16h9v4H5z"/>',
+  servicio: '<path d="M6 6l12 3-6 10z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="6" r="3.5"/><circle cx="18" cy="9" r="3.5"/><circle cx="12" cy="19" r="3.5"/>',
+  sustentable: '<path d="M20 12a8 8 0 1 1-3-6.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13.5 2.5l5.5 3-3.6 5z"/>',
+  tendencia: '<path d="M3 19l6-7 4 3 8-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 4h7v7z"/>',
+  investiga: '<circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15 15l6.5 6.5" stroke="currentColor" stroke-width="3"/>',
+  prototipo: '<path d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5" fill="none" stroke="currentColor" stroke-width="2"/>',
+  prueba: '<path d="M3 3h18v18H3z"/><path d="M7 12.5l3.5 3.5L17 8.5" fill="none" stroke="var(--fondo)" stroke-width="2.6"/>',
+  presenta: '<path d="M3 4h18v12H3z"/><path d="M12 16v3M7 21.5l5-3 5 3" fill="none" stroke="currentColor" stroke-width="2"/>'
+};
+const GRAF_ANIO = {
+  1: [['dibuja', 'Dibuja'], ['compone', 'Compone'], ['concepto', 'Concepto'], ['herramienta', 'Herramientas']],
+  2: [['marca', 'Identidad'], ['editorial', 'Editorial'], ['empaque', 'Empaque'], ['informacion', 'Información']],
+  3: [['estrategia', 'Estrategia'], ['usuario', 'Usuario'], ['interfaz', 'Interfaces'], ['gestion', 'Gestión']],
+  4: [['servicio', 'Servicios'], ['sustentable', 'Sustentable'], ['tendencia', 'Tendencias'], ['investiga', 'Investiga']],
+  5: [['concepto', 'Concepto'], ['prototipo', 'Prototipa'], ['prueba', 'Prueba'], ['presenta', 'Presenta']]
+};
+const AUTONOMIA = ['', 'Ejercicios con guía cercana', 'Proyectos con brief dado', 'Define parte del problema', 'Define el problema', 'Autonomía profesional'];
+function graficoAnio(a) {
+  const g = GRAF_ANIO[a]; if (!g) return '';
+  return `<ul class="anio-g" aria-label="En resumen">${g.map(([k, t]) => `<li><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">${ICO[k]}</svg><span>${t}</span></li>`).join('')}</ul>
+    <div class="anio-au" role="img" aria-label="Autonomía ${a} de 5: ${AUTONOMIA[a]}"><span class="au-b">${[1, 2, 3, 4, 5].map(k => `<i class="${k <= a ? 'on' : ''}"></i>`).join('')}</span><span class="au-t">${AUTONOMIA[a]}</span></div>`;
+}
 /* los Estudios son el eje de cada semestre: van primero en su columna y se distinguen */
 const NO_ESTUDIO = ['DX2147'];   // Introducción a la Composición Visual se llama «Estudio de…» pero no está catalogada como Estudio
 const esEstudio = m => /^estudio\b/i.test(m.nombre) && !NO_ESTUDIO.includes(m.clave);
@@ -362,7 +398,7 @@ function vMalla() {
     /* encima de las columnas de cada año, su alcance: qué hace ya el alumno al terminarlo. Lo escribe el administrador */
     const ORD = ['1.er', '2.º', '3.er', '4.º', '5.º', '6.º'], porAnio = [...new Set(sems.map(s => Math.ceil(s / 2)))], edAlc = mueve && ALC_OK;
     const anios = p !== LDG || !ALC_OK || !(edAlc || porAnio.some(a => S.alcances[a])) ? '' : porAnio.map(a => { const t = S.alcances[a] || '';
-      return `<div class="anio" style="grid-column:span ${sems.filter(s => Math.ceil(s / 2) === a).length}"><div class="anio-r">${ORD[a - 1]} año</div>${edAlc
+      return `<div class="anio" style="grid-column:span ${sems.filter(s => Math.ceil(s / 2) === a).length}"><div class="anio-r">${ORD[a - 1]} año</div>${graficoAnio(a)}${edAlc
         ? `<textarea rows="4" maxlength="400" aria-label="Alcance del ${ORD[a - 1]} año" placeholder="Qué hace ya el alumno al terminar el año" onchange="setAlcance(${a},this.value)">${esc(t)}</textarea>`
         : `<p>${esc(t)}</p>`}</div>`; }).join('');
     /* las materias sin semestre van en una bandeja aparte, debajo: así los nueve semestres caben a lo ancho */
