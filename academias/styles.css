@@ -475,3 +475,9 @@ a.boton:hover { background: var(--tinta); color: var(--fondo); }
 .mas-lider:hover, .mas-lider:focus-visible { border-color: var(--tinta); color: var(--tinta); }
 .arrastrando .mas-lider { display: none; }
 @media print { .mas-lider { display: none !important; } }
+
+/* foto del profesor en el banco */
+.acciones-p { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; padding: 4px 0 2px 18px; }
+.boton-foto { display: inline-flex; align-items: center; font-family: var(--mono); font-size: .66rem; text-transform: uppercase; letter-spacing: .02em; padding: 5px 9px; border: 1px solid var(--tinta); border-radius: 4px; background: var(--tinta); color: var(--fondo); cursor: pointer; }
+.boton-foto:hover, .boton-foto:focus-within { background: var(--fondo); color: var(--tinta); }
+.tarjeta-p img.retrato.mini { object-fit: cover; }

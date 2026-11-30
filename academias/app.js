@@ -72,7 +72,7 @@ async function cargarRemoto() {
   S.juntas = ju.data.map(j => ({ ...j, acuerdos: acu.data.filter(a => a.junta === j.id), firmas: fi.data.filter(f => f.junta === j.id) }));
   const [pr, mi] = await Promise.all([t('profesores').order('nombre'), t('academia_profesores')]);
   TABLERO = !pr.error && !mi.error;
-  S.profesores = TABLERO ? pr.data.map(p => ({ id: p.id, nombre: p.nombre, correo: p.correo || '' })) : [];
+  S.profesores = TABLERO ? pr.data.map(p => ({ id: p.id, nombre: p.nombre, correo: p.correo || '', foto: p.foto || '' })) : [];
   S.miembros = TABLERO ? mi.data.map(x => ({ academia_id: x.academia_id, profesor_id: x.profesor_id })) : [];
   indexar();
   if (esDireccion()) {
@@ -516,8 +516,12 @@ function quitarEjemplo(id) {
 const FOTOS = (/^(localhost|127\.)/.test(location.hostname) ? 'https://portfolioldg.com' : '') + '/assets/profes/';
 const FOTO = [['ceballos', 'natalia-ceballos'], ['trujillo', 'sergio-trujillo'], ['garrido', 'marco-garrido'], ['angulo', 'rolando-angulo'], ['delgado de robles', 'carlos-delgado'],
   ['mateos', 'fernando-mateos'], ['moreno guzm', 'iliana-moreno'], ['guerra tamez', 'cristobal-guerra'], ['garcia hern', 'mariel-garcia'], ['guizar', 'eduardo-guizar']];
+/* la foto cargada en el banco de profesores manda; si no hay, la del directorio del sitio; si no, las iniciales */
+const fotoUrl = p => (!p.foto ? '' : p.foto.startsWith('data:') ? p.foto : CFG.url + '/storage/v1/object/public/fotos/' + p.foto);
 const retrato = (nombre, cls = '') => {
   const n = norm(nombre), f = FOTO.find(([k]) => n.includes(k));
+  const p = n ? (S.profesores || []).find(x => x.foto && (norm(x.nombre) === n || mismoNombre(x.nombre, nombre))) : null;
+  if (p) return `<img class="retrato ${cls}" src="${esc(fotoUrl(p))}" alt="" loading="lazy">`;
   return f ? `<img class="retrato ${cls}" src="${FOTOS}${f[1]}.jpg" alt="" loading="lazy">` : `<span class="retrato sin ${cls}">${esc(nombre.split(/\s+/).slice(0, 2).map(x => x[0]).join(''))}</span>`;
 };
 let planMatriz = LDG;
@@ -555,7 +559,7 @@ function vAcademias() {
       return `<li class="tarjeta-p ${p.id === selProf ? 'elegida' : ''}" data-prof="${p.id}" data-de="" data-mueve data-n="${esc(n)}" ${qp && !n.includes(qp) ? 'hidden' : ''}>
         <span class="asa" aria-hidden="true"></span>${retrato(p.nombre, 'mini')}
         <button type="button" class="elige" aria-pressed="${p.id === selProf}" onclick="elegirProf(${p.id})"><b>${esc(p.nombre)}</b><span class="clave ${en.length ? '' : 'falta'}">${en.length ? en.map(esc).join(' · ') : 'Sin academia'}</span></button>
-        ${dir && p.id === selProf ? `<button type="button" class="suave mini" onclick="bajaProfesor(${p.id})">Dar de baja</button>` : ''}</li>`; }).join('')}</ul>`
+        ${dir && p.id === selProf ? `<span class="acciones-p"><label class="boton-foto">${p.foto ? 'Cambiar foto' : 'Subir foto'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="setFoto(${p.id},this)"></label>${p.foto ? `<button type="button" class="suave mini" onclick="quitarFoto(${p.id})">Quitar foto</button>` : ''}<button type="button" class="suave mini" onclick="bajaProfesor(${p.id})">Dar de baja</button></span>` : ''}</li>`; }).join('')}</ul>`
       : `<p class="gris chico">Aún no hay profesores dados de alta.</p>${dir && semilla().length ? `<button type="button" class="suave" onclick="sembrar()">Traer los ${semilla().length} nombres ya capturados</button>` : ''}`}
     <p class="chico pista-p ${elegido ? '' : 'gris'}">${elegido ? `Elegiste a <b>${esc(elegido.nombre)}</b>. Pulsa «Poner aquí» en una academia.` : (profes().length ? 'Arrastra una tarjeta a una academia, o elígela y pulsa «Poner aquí».' : '')}</p>`;
 
@@ -667,12 +671,43 @@ async function altaProfesor(ev) {
   if (sb) {
     const { data, error } = await sb.from('profesores').insert({ nombre, correo: correo || null }).select().single();
     if (error) return aviso('No se guardó: ' + error.message);
-    p = { id: data.id, nombre: data.nombre, correo: data.correo || '' }; S.profesores.push(p); guardado();
+    p = { id: data.id, nombre: data.nombre, correo: data.correo || '', foto: '' }; S.profesores.push(p); guardado();
   } else { p = { id: Date.now(), nombre, correo }; S.profesores.push(p); guardar(); }
   buscaProf = '';
   if (YO.rol === 'lider' && !esDireccion()) await ponerProfesor(p.id, YO.academia);   // el líder da de alta para su academia
   else { selProf = p.id; selMat = null; pintar(); }
   document.querySelector('.alta-p input')?.focus();
+}
+/* foto del profesor: se recorta en cuadro y se achica en el navegador antes de subirla (solo Dirección) */
+async function achicar(file) {
+  const bmp = await createImageBitmap(file), lado = Math.min(bmp.width, bmp.height), t = Math.min(640, lado);
+  const cv = document.createElement('canvas'); cv.width = cv.height = t;
+  cv.getContext('2d').drawImage(bmp, (bmp.width - lado) / 2, (bmp.height - lado) * 0.2, lado, lado, 0, 0, t, t);   // un poco hacia arriba: ahí suele estar la cara
+  return new Promise((ok, no) => cv.toBlob(b => (b ? ok(b) : no(new Error('sin imagen'))), 'image/jpeg', 0.86));
+}
+async function setFoto(pid, input) {
+  const file = input.files[0], p = profes().find(x => x.id === pid); input.value = '';
+  if (!file || !p || !esDireccion()) return;
+  let blob;
+  try { blob = await achicar(file); } catch (e) { return aviso('No se pudo leer esa imagen. Usa un JPG o PNG.'); }
+  if (!sb) {
+    p.foto = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+    guardar(); return pintar();
+  }
+  const ruta = pid + '-' + Date.now() + '.jpg', vieja = p.foto;
+  const up = await sb.storage.from('fotos').upload(ruta, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+  if (up.error) return aviso('No se subió la foto: ' + up.error.message);
+  if (await guardar(sb.from('profesores').update({ foto: ruta }).eq('id', pid)) === false) return;
+  p.foto = ruta; pintar();
+  if (vieja) sb.storage.from('fotos').remove([vieja]);
+}
+async function quitarFoto(pid) {
+  const p = profes().find(x => x.id === pid);
+  if (!p || !p.foto || !esDireccion()) return;
+  const vieja = p.foto;
+  if (await guardar(sb && sb.from('profesores').update({ foto: null }).eq('id', pid)) === false) return;
+  p.foto = ''; if (!sb) guardar(); pintar();
+  if (sb) sb.storage.from('fotos').remove([vieja]);
 }
 /* de: academia de la que viene la tarjeta (mover); null si viene del banco (se agrega) */
 async function ponerProfesor(pid, aid, de = null) {
@@ -699,6 +734,7 @@ async function bajaProfesor(pid) {
   S.miembros = S.miembros.filter(x => x.profesor_id !== pid);
   selProf = null; pintar();
   await guardar(sb && sb.from('profesores').delete().eq('id', pid));
+  if (sb && p.foto) sb.storage.from('fotos').remove([p.foto]);
 }
 /* Punto de partida: líderes, apoyos y quienes ya imparten materias */
 function semilla() {
