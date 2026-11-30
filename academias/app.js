@@ -15,6 +15,7 @@ let TABLERO = true;   // false mientras la base no tenga las tablas del tablero 
 
 const $ = id => document.getElementById(id);
 const mats = plan => D.materias.filter(m => m.plan === plan);
+const matsVis = () => (VER_LDVN ? D.materias : D.materias.filter(m => m.plan === 'LDG 2021'));   // las materias que se muestran
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 const lineas = t => t.split('\n').map(x => x.trim()).filter(Boolean);
@@ -202,8 +203,9 @@ function alertas() {
 const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', juntas: 'Juntas', pef: 'PEF', resumen: 'Transición', usuarios: 'Usuarios' };
 const SUB = { resumen: 'Resumen', dictamen: 'Continuidad y dictamen', equivalencias: 'Equivalencias', alumno: 'Alumno por semestre', alertas: 'Alertas', exportes: 'Exportar' };
 const SOLO_GESTION = ['resumen'];
+const VER_LDVN = false;     // el plan LDVN 2027 no se muestra por ahora en ninguna vista; true lo regresa
 const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias, alumno, alertas, exportes) oculta por ahora; true la vuelve a mostrar
-let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = LDVN;
+let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = VER_LDVN ? LDVN : LDG;
 const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'resumen') && (k !== 'usuarios' || (sb && esDireccion())) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
 const acadHash = () => { const m = /^academia-(\d+)$/.exec(location.hash.slice(1)); return m && A[+m[1]] ? +m[1] : null; };
 const vista = () => { const h = location.hash.slice(1); if (acadHash() != null) return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
@@ -255,12 +257,12 @@ function vInicio() {
   const liga = j => `<a href="javascript:irJunta(${j.id})">${esc(j.titulo)}</a>`;
   const bloque = (titulo, n, cuerpo, extra = '') => `<section class="bloque"><h2>${titulo}${n != null ? ` <span class="gris">${n}</span>` : ''}</h2>${cuerpo}${extra}</section>`;
   const filaMat = m => { const f = faltantes(m);
-    return `<li><a href="javascript:abrir('${m.clave}')"><b>${esc(m.nombre)}</b></a><span class="clave">${m.clave} · ${m.plan}${m.semestre != null ? ' · semestre ' + m.semestre : ''}</span>
+    return `<li><a href="javascript:abrir('${m.clave}')"><b>${esc(m.nombre)}</b></a><span class="clave">${m.clave}${VER_LDVN ? ' · ' + m.plan : ''}${m.semestre != null ? ' · semestre ' + m.semestre : ''}</span>
       ${f.length ? `<span class="faltan">Falta: ${f.map(esc).join(', ')}</span>` : ''}</li>`; };
 
   /* materias: las que imparte y, si es líder, las de su academia */
-  const mias = D.materias.filter(m => imparto(m.clave));
-  const deAcad = lider ? D.materias.filter(m => m.academia === lider.id && !imparto(m.clave)) : [];
+  const mias = matsVis().filter(m => imparto(m.clave));
+  const deAcad = lider ? matsVis().filter(m => m.academia === lider.id && !imparto(m.clave)) : [];
   const lista = ms => `<ul class="lista mats">${ms.map(filaMat).join('')}</ul>`;
   const vacio = YO.rol === 'profesor' ? '<p class="gris">Ninguna materia te tiene como profesor. Tu líder de academia te asigna desde la ficha de la materia.</p>' : '';
   const bMias = mias.length || vacio ? bloque('Tus materias', mias.length || null, mias.length ? lista(mias) : vacio) : '';
@@ -332,18 +334,18 @@ function vMalla() {
   const pares = sel ? (M[sel].plan === LDG ? [eqDe(sel)?.a] : eqHacia(sel).map(e => e.de)).filter(Boolean) : [];
   const plan = p => {
     const ms = mats(p), sems = [...new Set(ms.map(m => m.semestre))].sort((a, b) => (a ?? 99) - (b ?? 99));
-    return `<section class="plan"><h2>${p} <span class="gris">${ms.length} materias</span></h2><div class="rejilla">${sems.map(s => `<div class="col"><div class="sem">${s == null ? 'Sin semestre' : 'Semestre ' + s}</div>${
+    return `<section class="plan"><h2>${VER_LDVN ? p : 'Plan 2021'} <span class="gris">${ms.length} materias</span></h2><div class="rejilla">${sems.map(s => `<div class="col"><div class="sem">${s == null ? 'Sin semestre' : 'Semestre ' + s}</div>${
       ms.filter(m => m.semestre === s).map(m => {
         const fuera = filtroAcad !== '' && String(academiaDe(m)) !== filtroAcad, n = nDec(m.clave), t = tipoDe(m);
         return `<button class="mat ${m.clave === sel ? 'sel' : ''} ${pares.includes(m.clave) ? 'par' : ''} ${fuera ? 'fuera' : ''}" onclick="abrir('${m.clave}')">
-          <span class="n">${esc(m.nombre)}</span><span class="meta"><span class="tipo ${claseTipo(t)}" title="${t}"></span>${m.clave}${m.creditos ? ` · ${m.creditos} cr` : ''}${n ? `<span class="av" title="Por decidir">${n} por decidir</span>` : ''}</span></button>`;
+          <span class="n">${esc(m.nombre)}</span><span class="meta">${VER_LDVN ? `<span class="tipo ${claseTipo(t)}" title="${t}"></span>` : ''}${m.clave}${m.creditos ? ` · ${m.creditos} cr` : ''}${VER_LDVN && n ? `<span class="av" title="Por decidir">${n} por decidir</span>` : ''}</span></button>`;
       }).join('')}</div>`).join('')}</div></section>`;
   };
   const op = (v, t) => `<button class="${planMalla === v ? 'on' : ''}" onclick="planMalla='${v}';pintar()">${t}</button>`;
   return `<div class="encabezado"><h1>Materias</h1><div class="controles">
-    <div class="segmento">${op(LDVN, LDVN)}${op(LDG, LDG)}${op('ambos', 'Ambos')}</div>
+    ${VER_LDVN ? `<div class="segmento">${op(LDVN, LDVN)}${op(LDG, LDG)}${op('ambos', 'Ambos')}</div>` : ''}
     <select onchange="filtroAcad=this.value;pintar()">${opcionesAcad(filtroAcad, 'Todas las academias')}</select></div></div>
-    <div class="leyenda">${['Directa', 'Parcial', 'Sin equivalencia', 'Nueva', 'Pendiente'].map(t => `<span class="tipo ${claseTipo(t)}">${t === 'Pendiente' ? 'Sin medir' : t}</span>`).join('')}</div>
+    ${!VER_LDVN ? '' : `<div class="leyenda">${['Directa', 'Parcial', 'Sin equivalencia', 'Nueva', 'Pendiente'].map(t => `<span class="tipo ${claseTipo(t)}">${t === 'Pendiente' ? 'Sin medir' : t}</span>`).join('')}</div>`}
     ${planMalla !== LDG ? plan(LDVN) : ''}${planMalla !== LDVN ? plan(LDG) : ''}`;
 }
 
@@ -354,7 +356,7 @@ function pintarFicha() {
   document.body.classList.toggle('con-ficha', !!sel);
   f.hidden = !sel;
   if (!sel) return;
-  const m = M[sel], ac = A[academiaDe(m)], p = perfil(sel), als = alertas().filter(a => a.clave === sel);
+  const m = M[sel], ac = A[academiaDe(m)], p = perfil(sel), als = VER_LDVN ? alertas().filter(a => a.clave === sel) : [];
   const tab = fichaTab || (m.plan === LDG ? 'periodo' : 'plan');   // LDVN aún no se imparte: abre en lo curricular
   const eqs = m.plan === LDG ? [eqDe(sel)].filter(Boolean) : eqHacia(sel);
   const cs = candados().filter(c => c.a === sel || c.de === sel), sug = sugeridos(m);
@@ -403,11 +405,11 @@ function pintarFicha() {
       <div class="campo"><span>Habilidad que lo justifica</span><input type="text" ${no(puedeMateria(M[c.a]))} value="${esc(c.habilidad)}" onchange="capHabilidad('${c.de}','${c.a}',this.value)"></div>
       ${c.origen === 'Sugerido' && puedeMateria(M[c.a]) ? `<button class="suave mini" onclick="quitarCandado('${c.de}','${c.a}')">Quitar</button>` : ''}</div>`).join('')}
     ${sug.map(s => `<div class="eq"><p><b>${s.de} → ${s.a}</b> <span class="gris">Sugerido: pide «${esc(s.habilidad)}»</span></p>${edita ? `<button class="mini" onclick="aceptarCandado('${s.de}','${s.a}',this.dataset.h)" data-h="${esc(s.habilidad)}">Aceptar como recomendación</button>` : ''}</div>`).join('')}
-    <h3>${m.plan === LDG ? 'Equivale en LDVN' : 'Antecedente en LDG 2021'}</h3>
-    ${eqs.length ? eqs.map(e => { const o = m.plan === LDG ? e.a : e.de; return `<div class="eq"><p><span class="tipo ${claseTipo(e.tipo)}">${e.tipo}</span>${e.total ? ` ${tira(e.cubiertas, e.total)} <span class="gris">${e.cubiertas} de ${e.total} unidades</span>` : ''}</p>
+    ${VER_LDVN ? `<h3>${m.plan === LDG ? 'Equivale en LDVN' : 'Antecedente en LDG 2021'}</h3>` : ''}
+    ${!VER_LDVN ? '' : eqs.length ? eqs.map(e => { const o = m.plan === LDG ? e.a : e.de; return `<div class="eq"><p><span class="tipo ${claseTipo(e.tipo)}">${e.tipo}</span>${e.total ? ` ${tira(e.cubiertas, e.total)} <span class="gris">${e.cubiertas} de ${e.total} unidades</span>` : ''}</p>
       ${o ? `<p>${o} ${enlaceMat(o)}</p>` : ''}<p class="chico">${esc(e.evidencia)}</p>${e.pendiente ? `<p class="chico gris">${esc(e.pendiente)}</p>` : ''}</div>`; }).join('')
       : `<p><span class="tipo ${claseTipo(t)}">${t === 'Pendiente' ? 'Sin medir' : t}</span></p><p class="chico gris">${esc(D.sinMedir[sel] || 'Sin antecedente en el plan 2021')}</p>`}
-    ${doble ? `<div class="campo"><span>Acredita</span><select ${no(esDireccion())} onchange="setAcredita('${sel}',this.value)"><option value="">Por decidir</option>${doble[1].map(c => `<option ${S.acredita[sel] === c ? 'selected' : ''}>${c}</option>`).join('')}<option ${S.acredita[sel] === 'Ambas' ? 'selected' : ''}>Ambas</option></select></div>` : ''}
+    ${VER_LDVN && doble ? `<div class="campo"><span>Acredita</span><select ${no(esDireccion())} onchange="setAcredita('${sel}',this.value)"><option value="">Por decidir</option>${doble[1].map(c => `<option ${S.acredita[sel] === c ? 'selected' : ''}>${c}</option>`).join('')}<option ${S.acredita[sel] === 'Ambas' ? 'selected' : ''}>Ambas</option></select></div>` : ''}
     ${m.fuente || notas('fuente') ? `<h3>Fuente</h3>${/^https?:\/\//i.test(m.fuente) ? `<p><a href="${esc(m.fuente)}" target="_blank" rel="noopener">${m.plan === LDG ? 'Plan analítico 2021' : 'Programa LDVN'} en Drive</a></p>` : ''}${notas('fuente')}` : ''}
     `}`;
 }
@@ -553,7 +555,7 @@ const completa = m => captura(m).every(x => x[1]);
 const pctDe = (n, t) => (t ? Math.round(100 * n / t) : 0);
 function datosAcad(a) {
   const ahora = new Date().toISOString();
-  const ms = D.materias.filter(m => m.academia === a.id), caps = ms.flatMap(captura);
+  const ms = matsVis().filter(m => m.academia === a.id), caps = ms.flatMap(captura);
   const js = S.juntas.filter(x => x.academia_id === a.id).sort((x, y) => x.fecha.localeCompare(y.fecha));
   const acs = js.flatMap(x => x.acuerdos);
   return { ls: lideresDe(a), eq: miembros(a.id), ms, m21: ms.filter(m => m.plan === LDG), mvn: ms.filter(m => m.plan === LDVN),
@@ -580,7 +582,7 @@ function periodoActual() {
 function vPanorama() {
   const ahora = new Date().toISOString(), per = periodoActual(), hoy = per.x(ahora);
   const esLider = p => D.academias.some(a => lideresDe(a).some(l => mismoNombre(l, p.nombre) || norm(l) === norm(p.nombre)));
-  const sinAcadM = D.materias.filter(m => m.academia == null), sinAcadP = profes().filter(p => !academiasDe(p.id).length && !esLider(p));
+  const sinAcadM = matsVis().filter(m => m.academia == null), sinAcadP = profes().filter(p => !academiasDe(p.id).length && !esLider(p));
   const delPer = S.juntas.filter(x => new Date(x.fecha) >= per.ini && new Date(x.fecha) < per.fin);
   const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
   const grupo = (rot, ms) => `<div class="at-g"><span class="at-r">${rot} <b>${ms.length}</b></span>${ms.length ? `<span class="cus">${ms.map(cuadro).join('')}</span>` : '<span class="at-0">—</span>'}</div>`;
@@ -596,14 +598,14 @@ function vPanorama() {
       <h2><a class="pa" href="#academia-${a.id}">${esc(a.nombre)}</a></h2>
       <div class="at-e">${d.ls.map(l => `<span class="av lid" title="${esc(l)} · líder">${retrato(l, 'mini')}</span>`).join('')}${d.eq.map(p => `<span class="av" title="${esc(p.nombre)}">${retrato(p.nombre, 'mini')}</span>`).join('')}${!d.ls.length && !d.eq.length ? '<span class="at-0 falta">Sin equipo</span>' : ''}</div>
       <p class="at-l ${d.ls.length ? '' : 'falta'}">${d.ls.length ? d.ls.map(esc).join(' · ') : 'Sin líder'}${d.eq.length ? ` <span class="gris">+ ${d.eq.length} ${d.eq.length === 1 ? 'profesor' : 'profesores'}</span>` : ''}</p>
-      <div class="at-m">${grupo('Plan 2021', d.m21)}${grupo('LDVN 2027', d.mvn)}</div>
+      <div class="at-m">${grupo(VER_LDVN ? 'Plan 2021' : 'Materias', d.m21)}${VER_LDVN ? grupo('LDVN 2027', d.mvn) : ''}</div>
       ${eje(d.js)}
     </article>`; };
   return `${cabAcad('')}
   <dl class="datos pano-datos pano-4">
     ${dato('Academias', D.academias.length, `${D.academias.filter(x => !lideresDe(x).length).length || 'ninguna'} sin líder`)}
     ${dato('Profesores', profes().length, profes().length ? `${sinAcadP.length} sin academia` : 'banco vacío')}
-    ${dato('Materias', D.materias.length, sinAcadM.length ? `${sinAcadM.length} sin academia` : 'todas con academia')}
+    ${dato('Materias', matsVis().length, sinAcadM.length ? `${sinAcadM.length} sin academia` : 'todas con academia')}
     ${dato(`Juntas · ${per.nombre}`, delPer.length, `${delPer.filter(x => !x.cerrada && x.fecha >= ahora).length} por venir`)}
   </dl>
   <section class="ats" aria-label="Panorama por academia">
@@ -612,7 +614,7 @@ function vPanorama() {
       <h2>Sin academia</h2>
       <div class="at-e">${sinAcadP.map(p => `<span class="av" title="${esc(p.nombre)}">${retrato(p.nombre, 'mini')}</span>`).join('') || '<span class="at-0">—</span>'}</div>
       <p class="at-l gris">${sinAcadP.length} ${sinAcadP.length === 1 ? 'profesor' : 'profesores'} por asignar</p>
-      <div class="at-m">${grupo('Plan 2021', sinAcadM.filter(m => m.plan === LDG))}${grupo('LDVN 2027', sinAcadM.filter(m => m.plan === LDVN))}</div>
+      <div class="at-m">${grupo(VER_LDVN ? 'Plan 2021' : 'Materias', sinAcadM.filter(m => m.plan === LDG))}${VER_LDVN ? grupo('LDVN 2027', sinAcadM.filter(m => m.plan === LDVN)) : ''}</div>
     </article>` : ''}
   </section>
   <ul class="pano-ley chico gris">
@@ -624,6 +626,7 @@ function vPanorama() {
 
 function vAcademia(a) {
   const d = datosAcad(a), puede = puedeAcademia(a.id), ahora = new Date().toISOString();
+  if (!VER_LDVN) planAcad = LDG;
   const ms = planAcad === LDG ? d.m21 : d.mvn;
   const op = (v, t, n) => `<button class="${planAcad === v ? 'on' : ''}" onclick="planAcad='${v}';pintar()">${t}<b>${n}</b></button>`;
   const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
@@ -636,7 +639,7 @@ function vAcademia(a) {
   ${a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
   <dl class="datos pano-datos">
     ${dato('Equipo', d.ls.length + d.eq.length, `${d.ls.length} ${d.ls.length === 1 ? 'líder' : 'líderes'}`)}
-    ${dato('Materias', d.ms.length, `${d.m21.length} plan 2021 · ${d.mvn.length} LDVN`)}
+    ${dato('Materias', d.ms.length, VER_LDVN ? `${d.m21.length} plan 2021 · ${d.mvn.length} LDVN` : 'del plan 2021')}
     ${dato('Completas', `${d.completas}<small>/${d.ms.length}</small>`, 'materias con toda su captura')}
     ${dato('Captura', `${pctDe(d.capHechas, d.capTotal)}<small>%</small>`, `${d.capHechas} de ${d.capTotal} datos`)}
     ${dato('Juntas', d.celebradas.length, `${d.proximas.length} por venir`)}
@@ -645,7 +648,7 @@ function vAcademia(a) {
   <div class="dos acad-pag">
     <div>
       <section class="bloque"><h2>Materias</h2>
-        <div class="segmento" style="margin-bottom:14px">${op(LDG, 'Plan 2021', d.m21.length)}${op(LDVN, 'LDVN 2027', d.mvn.length)}</div>
+        ${VER_LDVN ? `<div class="segmento" style="margin-bottom:14px">${op(LDG, 'Plan 2021', d.m21.length)}${op(LDVN, 'LDVN 2027', d.mvn.length)}</div>` : ''}
         ${ms.length ? `<table class="mats-a"><thead><tr><th>Sem.</th><th>Materia</th><th>Captura</th></tr></thead><tbody>
           ${[...ms].sort((x, y) => (x.semestre ?? 99) - (y.semestre ?? 99) || porNombre(x, y)).map(m => { const cp = captura(m);
             return `<tr><td class="num">${m.semestre ?? '—'}</td><td>${enlaceMat(m.clave)}<span class="clave">${m.clave}</span></td>
@@ -675,6 +678,7 @@ function vAcademias() {
   const idA = acadHash(); if (idA != null) return vAcademia(A[idA]);
   if (modoAcad === 'panorama') return vPanorama();
   const op = (v, t) => `<button class="${planMatriz === v ? 'on' : ''}" onclick="planMatriz='${v}';selMat=null;pintar()">${t}</button>`;
+  if (!VER_LDVN) planMatriz = LDG;
   const edita = puedeAlta(), dir = esDireccion();
   const elegido = profes().find(p => p.id === selProf) || null, matEl = selMat && M[selMat] ? M[selMat] : null;
   if (!elegido) selProf = null; if (!matEl) selMat = null;
@@ -699,7 +703,7 @@ function vAcademias() {
 
   const listaMat = () => {
     const ms = mats(planMatriz), sin = ms.filter(m => academiaDe(m) == null).length;
-    return `<p class="chico gris resumen-m">${ms.length} materias del ${planMatriz === LDG ? 'plan 2021' : 'plan LDVN 2027'}${sin ? ` · <b class="falta">${sin} sin academia</b>` : ''}</p>
+    return `<p class="chico gris resumen-m">${ms.length} materias${!VER_LDVN ? '' : planMatriz === LDG ? ' del plan 2021' : ' del plan LDVN 2027'}${sin ? ` · <b class="falta">${sin} sin academia</b>` : ''}</p>
     <input class="busca-p" type="search" placeholder="Buscar materia" aria-label="Buscar materia" value="${esc(buscaMat)}" oninput="filtraBanco('mat',this.value)">
     <ul class="lista-p">${[...ms].sort((x, y) => (academiaDe(x) == null ? 0 : 1) - (academiaDe(y) == null ? 0 : 1) || porNombre(x, y)).map(m => {
       const ac = academiaDe(m), n = norm(m.nombre + ' ' + m.clave);
@@ -720,7 +724,7 @@ function vAcademias() {
     ? `<form class="alta nueva-acad" onsubmit="altaAcademia(event)"><input type="text" name="nombre" required placeholder="Nombre de la academia" aria-label="Nombre de la academia" autocomplete="off"><button>Crear</button><button type="button" class="suave" onclick="nuevaAcad=false;pintar()">Cancelar</button></form>`
     : `<button type="button" class="suave" onclick="nuevaAcad=true;pintar();document.querySelector('.nueva-acad input')?.focus()">Nueva academia</button>`);
 
-  return `${cabAcad(alta + `<div class="segmento">${op(LDG, 'Plan 2021')}${op(LDVN, 'LDVN 2027')}</div>`)}${falta}
+  return `${cabAcad(alta + (VER_LDVN ? `<div class="segmento">${op(LDG, 'Plan 2021')}${op(LDVN, 'LDVN 2027')}</div>` : ''))}${falta}
   <div class="tablero ${edita ? '' : 'solo'}">${plantel}
   <div class="matriz">${D.academias.map(a => {
     const ms = mats(planMatriz).filter(m => academiaDe(m) === a.id), ls = lideresDe(a), eq = miembros(a.id), puede = puedeAcademia(a.id), admin = dir && TABLERO;
@@ -768,7 +772,7 @@ async function renombrarAcademia(id) {
   a.nombre = nombre; pintar();
 }
 async function bajaAcademia(id) {
-  const a = A[id], ms = D.materias.filter(m => m.academia === id).length, ps = miembros(id).length;
+  const a = A[id], ms = matsVis().filter(m => m.academia === id).length, ps = miembros(id).length;
   if (!esDireccion() || !confirm(`¿Eliminar la academia «${a.nombre}»?` + (ms || ps ? ` Sus ${ms} materias quedan sin academia y sus ${ps} profesores salen de ella.` : ''))) return;
   if (await guardar(sb && sb.from('academias').delete().eq('id', id)) === false) return;
   D.academias = D.academias.filter(x => x.id !== id);
