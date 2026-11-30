@@ -203,7 +203,8 @@ const SOLO_GESTION = ['resumen'];
 const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias, alumno, alertas, exportes) oculta por ahora; true la vuelve a mostrar
 let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = LDVN;
 const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'resumen') && (k !== 'usuarios' || (sb && esDireccion())) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
-const vista = () => { const h = location.hash.slice(1); return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
+const acadHash = () => { const m = /^academia-(\d+)$/.exec(location.hash.slice(1)); return m && A[+m[1]] ? +m[1] : null; };
+const vista = () => { const h = location.hash.slice(1); if (acadHash() != null) return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
 
 function pintar() {
   if (!D) return;
@@ -262,7 +263,7 @@ function vInicio() {
   const lista = ms => `<ul class="lista mats">${ms.map(filaMat).join('')}</ul>`;
   const vacio = YO.rol === 'profesor' ? '<p class="gris">Ninguna materia te tiene como profesor. Tu líder de academia te asigna desde la ficha de la materia.</p>' : '';
   const bMias = mias.length || vacio ? bloque('Tus materias', mias.length || null, mias.length ? lista(mias) : vacio) : '';
-  const bAcad = lider ? bloque(`Academia ${esc(lider.nombre)}`, deAcad.length, deAcad.length ? lista(deAcad) : '<p class="gris">Sin materias asignadas</p>') : '';
+  const bAcad = lider ? bloque(`Academia ${esc(lider.nombre)}`, deAcad.length, deAcad.length ? lista(deAcad) : '<p class="gris">Sin materias asignadas</p>', `<p class="chico" style="margin-top:12px"><a href="#academia-${lider.id}">Entrar a la academia</a></p>`) : '';
 
   /* juntas: lo próximo, lo que falta firmar y los acuerdos sin cumplir */
   const js = S.juntas.filter(cabe);
@@ -539,7 +540,129 @@ const puedeAcademia = id => TABLERO && (esDireccion() || (YO.rol === 'lider' && 
 const puedeAlta = () => TABLERO && (esDireccion() || (YO.rol === 'lider' && YO.academia != null));
 const lideresDe = a => a.lider.split(' y ').map(l => l.trim()).filter(Boolean);
 
+/* ---------- panorama y página de academia ---------- */
+let modoAcad = 'panorama', planAcad = LDG;
+/* qué tiene capturado una materia, sin importar quién mira */
+function captura(m) {
+  const c = m.clave, r = [['Profesor', imparten(c).length > 0], ['Plan de clase', !!curso(c).plan], ['Entregables', entregables(c).length > 0], ['Ejemplos', ejemplos(c).length > 0]];
+  if (m.plan === LDVN) { if (m.semestre > 1) r.push(['Perfil de entrada', perfil(c).entrada.length > 0]); r.push(['Perfil de salida', perfil(c).salida.length > 0]); }
+  return r;
+}
+const pctDe = (n, t) => (t ? Math.round(100 * n / t) : 0);
+function datosAcad(a) {
+  const ahora = new Date().toISOString();
+  const ms = D.materias.filter(m => m.academia === a.id), caps = ms.flatMap(captura);
+  const js = S.juntas.filter(x => x.academia_id === a.id).sort((x, y) => x.fecha.localeCompare(y.fecha));
+  const acs = js.flatMap(x => x.acuerdos);
+  return { ls: lideresDe(a), eq: miembros(a.id), ms, m21: ms.filter(m => m.plan === LDG), mvn: ms.filter(m => m.plan === LDVN),
+    conProf: ms.filter(m => imparten(m.clave).length).length, capHechas: caps.filter(x => x[1]).length, capTotal: caps.length,
+    js, celebradas: js.filter(x => x.cerrada || x.fecha < ahora), proximas: js.filter(x => !x.cerrada && x.fecha >= ahora),
+    acs, hechos: acs.filter(x => x.hecho).length };
+}
+const cabAcad = extra => `<div class="encabezado"><h1>Academias</h1><div class="acciones-acad">${extra}<div class="segmento"><button class="${modoAcad === 'panorama' ? 'on' : ''}" onclick="modoAcad='panorama';pintar()">Panorama</button><button class="${modoAcad === 'tablero' ? 'on' : ''}" onclick="modoAcad='tablero';pintar()">Tablero</button></div></div></div>`;
+const cuadro = m => `<a class="cu ${imparten(m.clave).length ? 'on' : ''}" href="javascript:abrir('${m.clave}')" title="${esc(m.nombre)} · ${imparten(m.clave).length ? esc(imparten(m.clave).map(x => x.nombre || x.correo).join(', ')) : 'sin profesor'}"><span class="oculto">${esc(m.nombre)}: ${imparten(m.clave).length ? 'con profesor' : 'sin profesor'}</span></a>`;
+const barra = (n, t) => `<span class="barra-p" role="img" aria-label="${n} de ${t}"><i style="width:${pctDe(n, t)}%"></i></span>`;
+
+function vPanorama() {
+  const ahora = new Date().toISOString(), filas = D.academias.map(a => ({ a, d: datosAcad(a) }));
+  const todas = D.materias, conProf = todas.filter(m => imparten(m.clave).length).length;
+  const sinAcadM = todas.filter(m => m.academia == null), sinAcadP = profes().filter(p => !academiasDe(p.id).length && !D.academias.some(a => lideresDe(a).some(l => mismoNombre(l, p.nombre) || norm(l) === norm(p.nombre))));
+  const js = S.juntas, acs = js.flatMap(x => x.acuerdos), abiertos = acs.filter(x => !x.hecho).length;
+  const caps = todas.flatMap(captura), capH = caps.filter(x => x[1]).length;
+  const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
+  const celda = (rot, cuerpo, cls = '') => `<div class="pc ${cls}" data-r="${rot}">${cuerpo}</div>`;
+  const mats2 = (ms) => (ms.length ? `<span class="cus">${ms.map(cuadro).join('')}</span><span class="pn">${ms.filter(m => imparten(m.clave).length).length}/${ms.length}</span>` : '<span class="pn gris">—</span>');
+  return `${cabAcad('')}
+  <dl class="datos pano-datos">
+    ${dato('Academias', D.academias.length, `${filas.filter(f => !f.d.ls.length).length || 'ninguna'} sin líder`)}
+    ${dato('Profesores', profes().length, profes().length ? `${sinAcadP.length} sin academia` : 'banco vacío')}
+    ${dato('Materias con profesor', `${conProf}<small>/${todas.length}</small>`, `${pctDe(conProf, todas.length)}% atendidas`)}
+    ${dato('Captura', `${pctDe(capH, caps.length)}<small>%</small>`, `${capH} de ${caps.length} datos`)}
+    ${dato('Juntas', js.filter(x => x.cerrada || x.fecha < ahora).length, `${js.filter(x => !x.cerrada && x.fecha >= ahora).length} por venir`)}
+    ${dato('Acuerdos abiertos', abiertos, `${acs.length - abiertos} cumplidos`)}
+  </dl>
+  <section class="pano" aria-label="Panorama por academia">
+    <div class="pf pcab" aria-hidden="true"><div>Academia</div><div>Equipo</div><div>Plan 2021</div><div>LDVN 2027</div><div>Captura</div><div>Juntas</div><div>Acuerdos</div></div>
+    ${filas.map(({ a, d }) => `<article class="pf">
+      ${celda('Academia', `<a class="pa" href="#academia-${a.id}"><b>${esc(a.nombre)}</b></a><span class="clave ${d.ls.length ? '' : 'falta'}">${d.ls.length ? d.ls.map(esc).join(' · ') : 'Sin líder'}</span>`, 'pnom')}
+      ${celda('Equipo', `<span class="pts">${d.ls.map(l => `<i class="pt lid" title="${esc(l)} · líder"></i>`).join('')}${d.eq.map(p => `<i class="pt" title="${esc(p.nombre)}"></i>`).join('')}</span><span class="pn">${d.ls.length + d.eq.length}</span>`)}
+      ${celda('Plan 2021', mats2(d.m21))}
+      ${celda('LDVN 2027', mats2(d.mvn))}
+      ${celda('Captura', d.capTotal ? `${barra(d.capHechas, d.capTotal)}<span class="pn">${pctDe(d.capHechas, d.capTotal)}%</span>` : '<span class="pn gris">—</span>')}
+      ${celda('Juntas', d.js.length ? `<span class="pts">${d.js.map(x => `<i class="jt ${x.cerrada ? 'on' : x.fecha < ahora ? 'pas' : ''}" title="${esc(x.titulo)} · ${fecha(x.fecha, false)} · ${x.cerrada ? 'acta cerrada' : x.fecha < ahora ? 'sin cerrar' : 'por venir'}"></i>`).join('')}</span><span class="pn">${d.celebradas.length}</span>` : '<span class="pn falta">Ninguna</span>')}
+      ${celda('Acuerdos', d.acs.length ? `${barra(d.hechos, d.acs.length)}<span class="pn">${d.hechos}/${d.acs.length}</span>` : '<span class="pn gris">—</span>')}
+    </article>`).join('')}
+    ${sinAcadM.length || sinAcadP.length ? `<article class="pf psin">
+      ${celda('Academia', `<b>Sin academia</b><span class="clave">Por asignar en el tablero</span>`, 'pnom')}
+      ${celda('Equipo', sinAcadP.length ? `<span class="pts">${sinAcadP.map(p => `<i class="pt" title="${esc(p.nombre)}"></i>`).join('')}</span><span class="pn">${sinAcadP.length}</span>` : '<span class="pn gris">—</span>')}
+      ${celda('Plan 2021', mats2(sinAcadM.filter(m => m.plan === LDG)))}
+      ${celda('LDVN 2027', mats2(sinAcadM.filter(m => m.plan === LDVN)))}
+      ${celda('Captura', '')}${celda('Juntas', '')}${celda('Acuerdos', '')}
+    </article>` : ''}
+  </section>
+  <ul class="pano-ley chico gris">
+    <li><i class="pt lid"></i> líder</li><li><i class="pt"></i> profesor</li>
+    <li><i class="cu on"></i> materia con profesor</li><li><i class="cu"></i> sin profesor</li>
+    <li><i class="jt on"></i> junta con acta cerrada</li><li><i class="jt pas"></i> celebrada sin cerrar</li><li><i class="jt"></i> por venir</li>
+    <li>Captura: profesor, plan de clase, entregables, ejemplos y perfiles de cada materia</li>
+  </ul>`;
+}
+
+function vAcademia(a) {
+  const d = datosAcad(a), puede = puedeAcademia(a.id), ahora = new Date().toISOString();
+  const ms = planAcad === LDG ? d.m21 : d.mvn;
+  const op = (v, t, n) => `<button class="${planAcad === v ? 'on' : ''}" onclick="planAcad='${v}';pintar()">${t}<b>${n}</b></button>`;
+  const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
+  const daDe = p => d.ms.filter(m => imparten(m.clave).some(x => (x.correo && x.correo === p.correo) || mismoNombre(x.nombre, p.nombre)));
+  const persona = (nombre, rol, extra = '', boton = '') => `<li class="persona">${retrato(nombre, 'mini')}<span><b>${esc(nombre)}</b><span class="clave">${rol}${extra}</span></span>${boton}</li>`;
+  const fuera = [...profes()].sort(porNombre).filter(p => !d.eq.some(x => x.id === p.id));
+  const abiertos = d.js.flatMap(x => x.acuerdos.filter(k => !k.hecho).map(k => ({ ...k, j: x })));
+  const liga = x => `<a href="javascript:irJunta(${x.id})">${esc(x.titulo)}</a>`;
+  const sinProf = d.ms.length - d.conProf;
+  return `<p class="volver"><a href="#academias">← Academias</a></p>
+  <div class="encabezado"><h1>${esc(a.nombre)}</h1></div>
+  ${a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
+  <dl class="datos pano-datos">
+    ${dato('Equipo', d.ls.length + d.eq.length, `${d.ls.length} ${d.ls.length === 1 ? 'líder' : 'líderes'}`)}
+    ${dato('Materias', d.ms.length, `${d.m21.length} plan 2021 · ${d.mvn.length} LDVN`)}
+    ${dato('Con profesor', `${d.conProf}<small>/${d.ms.length}</small>`, sinProf ? `<b class="falta">${sinProf} sin profesor</b>` : 'todas atendidas')}
+    ${dato('Captura', `${pctDe(d.capHechas, d.capTotal)}<small>%</small>`, `${d.capHechas} de ${d.capTotal} datos`)}
+    ${dato('Juntas', d.celebradas.length, `${d.proximas.length} por venir`)}
+    ${dato('Acuerdos abiertos', d.acs.length - d.hechos, `${d.hechos} cumplidos`)}
+  </dl>
+  <div class="dos acad-pag">
+    <div>
+      <section class="bloque"><h2>Materias</h2>
+        <div class="segmento" style="margin-bottom:14px">${op(LDG, 'Plan 2021', d.m21.length)}${op(LDVN, 'LDVN 2027', d.mvn.length)}</div>
+        ${ms.length ? `<table class="mats-a"><thead><tr><th>Sem.</th><th>Materia</th><th>Quién la imparte</th><th>Captura</th></tr></thead><tbody>
+          ${[...ms].sort((x, y) => (x.semestre ?? 99) - (y.semestre ?? 99) || porNombre(x, y)).map(m => { const cp = captura(m), im = imparten(m.clave);
+            return `<tr><td class="num">${m.semestre ?? '—'}</td><td>${enlaceMat(m.clave)}<span class="clave">${m.clave}</span></td>
+              <td>${im.length ? im.map(x => esc(x.nombre || x.correo)).join('<br>') : '<span class="falta">Sin profesor</span>'}</td>
+              <td><span class="cus">${cp.map(([r, ok]) => `<i class="cu ${ok ? 'on' : ''}" title="${r}: ${ok ? 'capturado' : 'falta'}"></i>`).join('')}</span><span class="clave">${cp.filter(x => !x[1]).length ? 'Falta: ' + cp.filter(x => !x[1]).map(x => x[0].toLowerCase()).join(', ') : 'Completa'}</span></td></tr>`; }).join('')}
+        </tbody></table>` : '<p class="gris">Esta academia no tiene materias en este plan.</p>'}
+      </section>
+    </div>
+    <div>
+      <section class="bloque"><h2>Equipo <span class="gris">${d.ls.length + d.eq.length}</span></h2>
+        <ul class="filas-p">${d.ls.map(l => persona(l, 'Líder de academia')).join('')}
+        ${d.eq.map(p => { const da = daDe(p); return persona(p.nombre, da.length ? 'Imparte ' + da.map(m => esc(m.nombre)).join(', ') : 'Sin materia asignada en esta academia', '', puede ? `<button type="button" class="suave mini" onclick="quitarProfesor(${p.id},${a.id})">Quitar</button>` : ''); }).join('')}</ul>
+        ${!d.ls.length && !d.eq.length ? '<p class="gris">Aún no hay nadie en esta academia.</p>' : ''}
+        ${puede && fuera.length ? `<select class="mas-lider mas-prof" aria-label="Agregar profesor a ${esc(a.nombre)}" onchange="if(this.value)ponerProfesor(+this.value,${a.id})"><option value="">+ Agregar profesor</option>${fuera.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>` : ''}
+      </section>
+      <section class="bloque"><h2>Juntas <span class="gris">${d.js.length}</span></h2>
+        ${d.proximas.length ? `<h3>Por venir</h3><ul class="lista">${d.proximas.map(x => `<li>${liga(x)}<span class="clave">${fecha(x.fecha)}${x.lugar ? ' · ' + esc(x.lugar) : ''}</span></li>`).join('')}</ul>` : ''}
+        ${d.celebradas.length ? `<h3>Celebradas</h3><ul class="lista">${[...d.celebradas].reverse().slice(0, 5).map(x => `<li>${liga(x)}<span class="clave">${fecha(x.fecha, false)} · ${x.cerrada ? `acta cerrada · ${x.firmas.length} firmas` : 'minuta sin cerrar'}</span></li>`).join('')}</ul>` : ''}
+        ${!d.js.length ? '<p class="gris">Esta academia no ha tenido juntas.</p>' : ''}
+        ${abiertos.length ? `<h3>Acuerdos abiertos</h3><ul class="lista">${abiertos.map(k => `<li>${esc(k.texto)}<span class="clave">${k.responsable ? esc(k.responsable) + ' · ' : ''}${k.fecha_limite ? 'para el ' + fecha(k.fecha_limite + 'T12:00', false) + ' · ' : ''}${liga(k.j)}</span></li>`).join('')}</ul>` : ''}
+        <p class="chico" style="margin-top:14px">${puedeConvocar() && (esDireccion() || YO.academia === a.id) ? `<a href="#juntas" onclick="convocando=true">Convocar una junta</a> · ` : ''}<a href="#juntas" onclick="juntasTab='historial';histAcad='${a.id}'">Historial y reporte</a></p>
+      </section>
+    </div>
+  </div>`;
+}
+
 function vAcademias() {
+  const idA = acadHash(); if (idA != null) return vAcademia(A[idA]);
+  if (modoAcad === 'panorama') return vPanorama();
   const op = (v, t) => `<button class="${planMatriz === v ? 'on' : ''}" onclick="planMatriz='${v}';selMat=null;pintar()">${t}</button>`;
   const edita = puedeAlta(), dir = esDireccion();
   const elegido = profes().find(p => p.id === selProf) || null, matEl = selMat && M[selMat] ? M[selMat] : null;
@@ -586,14 +709,14 @@ function vAcademias() {
     ? `<form class="alta nueva-acad" onsubmit="altaAcademia(event)"><input type="text" name="nombre" required placeholder="Nombre de la academia" aria-label="Nombre de la academia" autocomplete="off"><button>Crear</button><button type="button" class="suave" onclick="nuevaAcad=false;pintar()">Cancelar</button></form>`
     : `<button type="button" class="suave" onclick="nuevaAcad=true;pintar();document.querySelector('.nueva-acad input')?.focus()">Nueva academia</button>`);
 
-  return `<div class="encabezado"><h1>Academias</h1><div class="acciones-acad">${alta}<div class="segmento">${op(LDG, 'Plan 2021')}${op(LDVN, 'LDVN 2027')}</div></div></div>${falta}
+  return `${cabAcad(alta + `<div class="segmento">${op(LDG, 'Plan 2021')}${op(LDVN, 'LDVN 2027')}</div>`)}${falta}
   <div class="tablero ${edita ? '' : 'solo'}">${plantel}
   <div class="matriz">${D.academias.map(a => {
     const ms = mats(planMatriz).filter(m => academiaDe(m) === a.id), ls = lideresDe(a), eq = miembros(a.id), puede = puedeAcademia(a.id), admin = dir && TABLERO;
     const dentro = elegido && eq.some(p => p.id === elegido.id);
     return `<article class="celda ${puede ? 'mia' : ''}" data-zona="${a.id}" ${puede ? 'data-puede' : ''}>
       ${ls.length ? `<div class="fotos">${ls.map(l => retrato(l)).join('')}</div>` : ''}
-      <h2>${esc(a.nombre)}</h2>
+      <h2><a class="pa" href="#academia-${a.id}">${esc(a.nombre)}</a></h2>
       <div class="lideres" ${admin ? `data-lider="${a.id}"` : ''}>
         ${ls.length ? ls.map((l, i) => `<span class="lider-n">${esc(l)}${admin ? `<button type="button" class="x" aria-label="Quitar a ${esc(l)} como líder de ${esc(a.nombre)}" onclick="quitarLider(${a.id},${i})">×</button>` : ''}</span>`).join('') : `<span class="gris chico">Sin líder</span>`}
         ${admin ? `<span class="hueco-l">${ls.length ? 'Suelta aquí otro líder' : 'Suelta aquí al líder'}</span>` : ''}
