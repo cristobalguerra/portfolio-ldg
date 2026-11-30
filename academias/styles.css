@@ -552,3 +552,53 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
 }
 
 .cu.med { background: linear-gradient(135deg, var(--tinta) 50%, transparent 50%); }
+
+/* ---------- panorama v2: una ficha visual por academia ---------- */
+.pano-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.ats { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0; border-top: 1px solid var(--tinta); border-left: 1px solid var(--linea); }
+.at { padding: 22px 22px 20px; border-right: 1px solid var(--linea); border-bottom: 1px solid var(--linea); min-width: 0; display: flex; flex-direction: column; }
+.at h2 { font-size: 1.5rem; font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: .95; letter-spacing: -.005em; min-height: 1.9em; }
+.at.sin { background: var(--sutil); }
+.at-e { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 14px 0 8px; min-height: 40px; }
+.av { display: inline-flex; width: 26px; height: 26px; border-radius: 50% !important; flex: none; }
+.av .retrato.mini { width: 100%; height: 100%; font-size: .56rem !important; letter-spacing: 0; }
+.av.lid { width: 40px; height: 40px; box-shadow: 0 0 0 2px var(--fondo), 0 0 0 3.5px var(--tinta); margin-right: 5px; }
+.av.lid .retrato.mini { font-size: .78rem !important; }
+.at.sin .av.lid { box-shadow: 0 0 0 2px var(--sutil), 0 0 0 3.5px var(--tinta); }
+.at-l { font-size: .9rem; line-height: 1.3; min-height: 2.6em; margin-bottom: 14px; }
+.at-0 { font-family: var(--mono); font-size: .72rem; color: var(--gris); }
+.at-0.falta { color: var(--atencion); }
+.at-m { display: grid; gap: 10px; margin-bottom: 18px; }
+.at-r { display: block; font-family: var(--mono); font-size: .64rem; text-transform: uppercase; letter-spacing: .02em; color: var(--gris); margin-bottom: 5px; }
+.at-r b { font-weight: 400; color: var(--tinta); margin-left: 4px; }
+.at .cu { width: 16px; height: 16px; }
+.at .cus { gap: 4px; }
+.at-j { margin-top: auto; }
+.eje { position: relative; height: 22px; border-bottom: 1.5px solid var(--tinta); }
+.eje .mes { position: absolute; bottom: 0; width: 1px; height: 5px; background: var(--tinta); }
+.eje .hoy { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dotted var(--atencion); }
+.eje .jt { position: absolute; bottom: 0; width: 7px; height: 18px; margin-left: -3.5px; background: var(--fondo); }
+.eje .jt.on { background: var(--tinta); }
+.eje .jt.pas { background: var(--atencion); }
+.eje a.jt:hover, .eje a.jt:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 1px; }
+.eje-m { position: relative; height: 16px; font-family: var(--mono); font-size: .58rem; text-transform: uppercase; color: var(--gris); }
+.eje-m span { position: absolute; top: 4px; padding-left: 3px; }
+.pano-ley .av { width: 14px; height: 14px; margin: 0; }
+.pano-ley .av.lid { box-shadow: 0 0 0 1.5px var(--fondo), 0 0 0 3px var(--tinta); margin: 0 3px; }
+.pano-ley .jt { width: 6px; height: 14px; }
+.hoy-l { display: inline-block; height: 14px; border-left: 1.5px dotted var(--atencion); }
+@media (max-width: 1000px) {
+  .pano-4 > div { border-bottom: 0 !important; }
+  .pano-4 > div:nth-child(n) { border-right: 1px solid var(--linea); padding-left: 16px !important; }
+  .pano-4 > div:first-child { padding-left: 0 !important; }
+  .pano-4 > div:last-child { border-right: 0; }
+}
+@media (max-width: 560px) {
+  .pano-4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .pano-4 > div:nth-child(-n+2) { border-bottom: 1px solid var(--linea) !important; }
+  .pano-4 > div:nth-child(2n) { border-right: 0 !important; }
+  .pano-4 > div:nth-child(2n+1) { padding-left: 0 !important; }
+  .at { padding: 20px 4px; border-right: 0; }
+  .ats { border-left: 0; }
+  .at.sin { padding-inline: 12px; }
+}
