@@ -334,7 +334,7 @@ function vMalla() {
   const pares = sel ? (M[sel].plan === LDG ? [eqDe(sel)?.a] : eqHacia(sel).map(e => e.de)).filter(Boolean) : [];
   const plan = p => {
     const ms = mats(p), mueve = esDireccion();
-    const con = [...new Set(ms.map(m => m.semestre))], tope = Math.max(0, ...con.filter(s => s != null));
+    const con = [...new Set(ms.map(m => m.semestre))], tope = Math.max(9, ...con.filter(s => s != null));   // la carrera tiene nueve semestres
     const sems = (mueve ? [...new Set([...Array.from({ length: tope }, (_, i) => i + 1), ...con])] : con).sort((a, b) => (a ?? 99) - (b ?? 99));
     return `<section class="plan"><h2>${VER_LDVN ? p : 'Plan 2021'} <span class="gris">${ms.length} materias</span></h2><div class="rejilla">${sems.map(s => `<div class="col" ${mueve ? `data-sem="${s ?? ''}"` : ''}><div class="sem">${s == null ? 'Sin semestre' : 'Semestre ' + s}</div>${
       ms.filter(m => m.semestre === s).map(m => {
