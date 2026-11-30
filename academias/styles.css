@@ -667,7 +667,7 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
 /* la malla: los semestres se reparten el ancho disponible; lo que no tiene semestre va en una bandeja debajo */
 .rejilla { grid-auto-columns: minmax(104px, 1fr); }
 .rejilla .mat { width: 100%; }
-.rejilla .mat .n { overflow-wrap: anywhere; hyphens: auto; }
+.rejilla .mat .n { overflow-wrap: break-word; }
 .sin-sem { margin-top: 28px; min-height: 0 !important; }
 .bandeja { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; align-items: start; }
 .arrastrando .sin-sem.vale { outline-offset: 6px; }
