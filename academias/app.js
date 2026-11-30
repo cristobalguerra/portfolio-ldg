@@ -1189,19 +1189,22 @@ async function bajaPef(id) {
 /* ---------- premios y reconocimientos ----------
    Un premio puede venir de un proyecto de PEF, de un trabajo de una materia, o de ningún lado en particular.
    Lo registran Dirección, líderes y profesores; lo edita Dirección o quien lo registró. */
-let premioNuevo = false, premioEdita = null, premioAnio = '', premioOrigen = '';
+let premioNuevo = false, premioEdita = null, premioAnio = '', premioOrigen = '', premioProf = '';
 const premios = () => S.premios || [];
 const puedePremioAlta = () => PREMIOS_OK && ['direccion', 'lider', 'profesor'].includes(YO.rol);
 const puedePremioEditar = p => PREMIOS_OK && (esDireccion() || (!!YO.correo && p.creado_por === YO.correo && YO.rol !== 'escolares'));
 const premioImg = p => (!p.imagen ? '' : /^data:/.test(p.imagen) ? p.imagen : CFG.url + '/storage/v1/object/public/premios/' + p.imagen);
 const premiosDeMateria = c => premios().filter(p => p.materia === c);
 const premiosDePef = id => premios().filter(p => p.pef_id === id);
+const profesDePremio = p => (p.profesores || []).map(id => profes().find(x => x.id === id)).filter(Boolean);
 
 function vPremios() {
   const todos = [...premios()].sort((a, b) => b.anio - a.anio || b.id - a.id), hoy = new Date().getFullYear();
   const anios = [...new Set(todos.map(p => p.anio))];
   if (premioAnio && !anios.includes(+premioAnio)) premioAnio = '';
-  const ps = premioAnio ? todos.filter(p => p.anio === +premioAnio) : todos;
+  const conProf = profes().filter(x => todos.some(p => (p.profesores || []).includes(x.id))).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  if (premioProf && !conProf.some(x => x.id === +premioProf)) premioProf = '';
+  const ps = todos.filter(p => (!premioAnio || p.anio === +premioAnio) && (!premioProf || (p.profesores || []).includes(+premioProf)));
   const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
   const origenVal = p => (p.pef_id ? 'pef:' + p.pef_id : p.materia ? 'mat:' + p.materia : '');
   const campos = (p = {}) => { const o = p.id ? origenVal(p) : premioOrigen;
@@ -1215,22 +1218,25 @@ function vPremios() {
       </select></label>
       <label class="campo"><span>Trabajo premiado</span><input type="text" name="trabajo" value="${esc(p.trabajo || '')}" placeholder="Si es un proyecto de PEF se toma su título" autocomplete="off"></label>
       <label class="campo"><span>Alumnos (uno por renglón)</span><textarea name="alumnos" rows="3">${esc((p.alumnos || []).join('\n'))}</textarea></label>
+      ${profes().length ? `<fieldset class="campo prem-profs"><legend>Profesores ligados</legend>${[...profes()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(x => `<label><input type="checkbox" name="prof" value="${x.id}" ${(p.profesores || []).includes(x.id) ? 'checked' : ''}> ${esc(x.nombre)}</label>`).join('')}</fieldset>` : ''}
       <label class="campo"><span>Liga (opcional)</span><input type="url" name="liga" placeholder="https://" value="${esc(p.liga || '')}" autocomplete="off"></label>
       <label class="campo"><span>Imagen del trabajo (opcional)</span><input type="file" name="imagen" accept="image/jpeg,image/png,image/webp"></label>`; };
   const origen = p => { const x = p.pef_id ? pefs().find(q => q.id === p.pef_id) : null, m = p.materia ? M[p.materia] : null;
     return x ? `<a href="#pef" onclick="pefPeriodo='${esc(x.periodo)}'">PEF · ${esc(x.periodo)}</a>` : m ? `<a href="javascript:abrir('${m.clave}')">${esc(m.nombre)}</a>` : ''; };
-  const tarjeta = p => (premioEdita === p.id && puedePremioEditar(p)
-    ? `<article class="premio edita"><form class="pef-form" onsubmit="guardarPremio(event,${p.id})">${campos(p)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="premioEdita=null;pintar()">Cancelar</button>${p.imagen ? `<button type="button" class="suave" onclick="quitarImagenPremio(${p.id})">Quitar imagen</button>` : ''}<button type="button" class="suave" onclick="bajaPremio(${p.id})">Eliminar premio</button></p></form></article>`
-    : `<article class="premio">
-      ${p.imagen ? `<div class="premio-i"><img src="${esc(premioImg(p))}" alt="" loading="lazy"></div>` : `<div class="premio-i vacia"><span>${esc(p.distincion || 'Premio')}</span></div>`}
-      <p class="at-r">${p.anio}${p.distincion ? ' · ' + esc(p.distincion) : ''}</p>
-      <h2>${esc(p.premio)}</h2>
-      ${p.trabajo ? `<p class="premio-t">${esc(p.trabajo)}</p>` : ''}
-      ${p.alumnos.length ? `<p class="premio-a">${p.alumnos.map(esc).join(' · ')}</p>` : ''}
-      <p class="chico pef-ac">${origen(p)}${/^https?:\/\//i.test(p.liga) ? `<a href="${esc(p.liga)}" target="_blank" rel="noopener">Ver más</a>` : ''}${puedePremioEditar(p) ? `<a href="javascript:void 0" onclick="premioEdita=${p.id};premioNuevo=false;pintar()">Editar</a>` : ''}</p>
-    </article>`);
+  const fila = p => (premioEdita === p.id && puedePremioEditar(p)
+    ? `<tr class="edita"><td colspan="7"><form class="pef-form" onsubmit="guardarPremio(event,${p.id})">${campos(p)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="premioEdita=null;pintar()">Cancelar</button>${p.imagen ? `<button type="button" class="suave" onclick="quitarImagenPremio(${p.id})">Quitar imagen</button>` : ''}<button type="button" class="suave" onclick="bajaPremio(${p.id})">Eliminar premio</button></p></form></td></tr>`
+    : `<tr>
+      <td class="num">${p.anio}</td>
+      <th scope="row">${/^https?:\/\//i.test(p.liga) ? `<a href="${esc(p.liga)}" target="_blank" rel="noopener">${esc(p.premio)}</a>` : esc(p.premio)}</th>
+      <td>${esc(p.distincion || '—')}</td>
+      <td>${p.imagen ? `<img class="prem-mini" src="${esc(premioImg(p))}" alt="" loading="lazy">` : ''}${p.trabajo ? `<b>${esc(p.trabajo)}</b>` : ''}${origen(p) ? `<span class="prem-o">${origen(p)}</span>` : ''}${!p.trabajo && !origen(p) ? '—' : ''}</td>
+      <td>${p.alumnos.length ? p.alumnos.map(esc).join('<br>') : '—'}</td>
+      <td>${profesDePremio(p).length ? profesDePremio(p).map(x => esc(x.nombre)).join('<br>') : '<span class="gris">Sin ligar</span>'}</td>
+      <td class="acc">${puedePremioEditar(p) ? `<a href="javascript:void 0" onclick="premioEdita=${p.id};premioNuevo=false;pintar()">Editar</a>` : ''}</td>
+    </tr>`);
   return `<div class="encabezado"><h1>Premios</h1><div class="acciones-acad">
       ${puedePremioAlta() && !premioNuevo ? `<button type="button" class="suave" onclick="premioNuevo=true;premioEdita=null;premioOrigen='';pintar();document.querySelector('.pef-form input')?.focus()">Nuevo premio</button>` : ''}
+      ${conProf.length ? `<select aria-label="Profesor" onchange="premioProf=this.value;pintar()"><option value="">Todos los profesores</option>${conProf.map(x => `<option value="${x.id}" ${String(x.id) === String(premioProf) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
       ${anios.length > 1 ? `<select aria-label="Año" onchange="premioAnio=this.value;pintar()"><option value="">Todos los años</option>${anios.map(a => `<option ${String(a) === String(premioAnio) ? 'selected' : ''}>${a}</option>`).join('')}</select>` : ''}
     </div></div>
   ${!PREMIOS_OK ? '<p class="nota-p">El apartado de premios todavía no está activado en la base.</p>' : ''}
@@ -1238,11 +1244,13 @@ function vPremios() {
     ${dato('Premios', todos.length, anios.length ? `desde ${Math.min(...anios)}` : 'ninguno registrado')}
     ${dato(`En ${hoy}`, todos.filter(p => p.anio === hoy).length, `${todos.filter(p => p.anio === hoy - 1).length} en ${hoy - 1}`)}
     ${dato('De proyectos PEF', todos.filter(p => p.pef_id).length)}
-    ${dato('De materias', todos.filter(p => p.materia && !p.pef_id).length, (n => `${n} ${n === 1 ? 'materia' : 'materias'} con premio`)(new Set(todos.filter(p => p.materia).map(p => p.materia)).size))}
+    ${dato('Con profesor ligado', todos.filter(p => (p.profesores || []).length).length, (n => n ? `${n} sin ligar` : 'todos ligados')(todos.filter(p => !(p.profesores || []).length).length))}
   </dl>
   ${premioNuevo && puedePremioAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPremio(event,null)"><h2>Nuevo premio</h2>${campos()}<p class="pef-bot"><button>Registrar premio</button><button type="button" class="suave" onclick="premioNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
-  ${ps.length ? [...new Set(ps.map(p => p.anio))].map(a => `<section class="premios-a"><h2 class="premios-anio">${a} <span class="gris">${ps.filter(p => p.anio === a).length}</span></h2><div class="premios">${ps.filter(p => p.anio === a).map(tarjeta).join('')}</div></section>`).join('')
-    : `<p class="gris">Aún no hay premios registrados.${puedePremioAlta() ? ' Empieza con «Nuevo premio».' : ''}</p>`}`;
+  ${ps.length ? `<div class="prem-caja"><table class="prem-t">
+      <thead><tr><th scope="col">Año</th><th scope="col">Premio</th><th scope="col">Distinción</th><th scope="col">Trabajo</th><th scope="col">Alumnos</th><th scope="col">Profesores</th><th scope="col"><span class="oculto">Acciones</span></th></tr></thead>
+      <tbody>${ps.map(fila).join('')}</tbody></table></div>`
+    : `<p class="gris">${todos.length ? 'Ningún premio con ese filtro.' : 'Aún no hay premios registrados.' + (puedePremioAlta() ? ' Empieza con «Nuevo premio».' : '')}</p>`}`;
 }
 async function guardarPremio(ev, id) {
   ev.preventDefault();
@@ -1250,7 +1258,7 @@ async function guardarPremio(ev, id) {
   if (liga && !/^https?:\/\//i.test(liga)) return aviso('La liga debe empezar con https://');
   const pefId = o.startsWith('pef:') ? +o.slice(4) : null, proy = pefId ? pefs().find(x => x.id === pefId) : null;
   const fila = { premio: f.premio.value.trim().replace(/\s+/g, ' '), distincion: f.distincion.value.trim(), anio: +f.anio.value, trabajo: f.trabajo.value.trim() || (proy ? proy.titulo : ''),
-    alumnos: lineas(f.alumnos.value).length ? lineas(f.alumnos.value) : (proy ? proy.alumnos : []), materia: o.startsWith('mat:') ? o.slice(4) : null, pef_id: pefId, liga };
+    alumnos: lineas(f.alumnos.value).length ? lineas(f.alumnos.value) : (proy ? proy.alumnos : []), materia: o.startsWith('mat:') ? o.slice(4) : null, pef_id: pefId, liga, profesores: [...f.querySelectorAll('input[name=prof]:checked')].map(i => +i.value) };
   if (!fila.premio || !fila.anio) return;
   const viejo = id == null ? null : premios().find(x => x.id === id);
   if (id == null ? !puedePremioAlta() : !viejo || !puedePremioEditar(viejo)) return;
