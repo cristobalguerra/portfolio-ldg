@@ -38,3 +38,6 @@ assets/egel-banco.js
 assets/egel-biblioteca.js
 assets/egel-glosario.js
 database.rules.json.respaldo-*
+
+# --- SQL de la base de Academias (se corre en Supabase; NO publicar) ---
+supabase-*.sql

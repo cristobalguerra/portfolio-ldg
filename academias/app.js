@@ -3,13 +3,14 @@
    Sin él, usa data.js y guarda las capturas en este navegador. */
 const CFG = new URLSearchParams(location.search).has('local') ? null : window.SUPABASE || null;
 const LS = 'ldvn-capturas-v1';
-const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [] };
+const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [] };
 const LDG = 'LDG 2021', LDVN = 'LDVN 2027';
 const ROLES = { direccion: 'Dirección', lider: 'Líder de academia', profesor: 'Profesor', escolares: 'Servicios Escolares', pendiente: 'Sin rol' };
 
 let D = null, S = structuredClone(VACIO), M = {}, A = {};
 let sb = null, YO = { rol: 'direccion', academia: null, correo: '', nombre: '' };
 let USUARIOS = [], INVITACIONES = [];
+let TABLERO = true;   // false mientras la base no tenga las tablas del tablero de profesores
 
 const $ = id => document.getElementById(id);
 const mats = plan => D.materias.filter(m => m.plan === plan);
@@ -69,6 +70,10 @@ async function cargarRemoto() {
   for (const r of cu.data) S.curso[r.materia] = { cliente: r.cliente, plan: r.plan };
   for (const r of ej.data) (S.ejemplos[r.materia] = S.ejemplos[r.materia] || []).push(r);
   S.juntas = ju.data.map(j => ({ ...j, acuerdos: acu.data.filter(a => a.junta === j.id), firmas: fi.data.filter(f => f.junta === j.id) }));
+  const [pr, mi] = await Promise.all([t('profesores').order('nombre'), t('academia_profesores')]);
+  TABLERO = !pr.error && !mi.error;
+  S.profesores = TABLERO ? pr.data.map(p => ({ id: p.id, nombre: p.nombre, correo: p.correo || '' })) : [];
+  S.miembros = TABLERO ? mi.data.map(x => ({ academia_id: x.academia_id, profesor_id: x.profesor_id })) : [];
   indexar();
   if (esDireccion()) {
     const [u, i] = await Promise.all([sb.from('usuarios').select('*').order('correo'), sb.from('invitaciones').select('*').order('correo')]);
@@ -515,17 +520,172 @@ const retrato = (nombre, cls = '') => {
   return f ? `<img class="retrato ${cls}" src="${FOTOS}${f[1]}.jpg" alt="" loading="lazy">` : `<span class="retrato sin ${cls}">${esc(nombre.split(/\s+/).slice(0, 2).map(x => x[0]).join(''))}</span>`;
 };
 let planMatriz = LDG;
+
+/* ---------- tablero de profesores ----------
+   Dirección y líderes dan de alta profesores y los ponen en una academia arrastrando la tarjeta
+   (o eligiéndola y pulsando «Poner aquí»). Un líder solo mueve en su academia; la base lo vuelve a comprobar. */
+let selProf = null, buscaProf = '';
+const porNombre = (x, y) => x.nombre.localeCompare(y.nombre, 'es');
+const profes = () => S.profesores || [];
+const miembros = id => (S.miembros || []).filter(x => x.academia_id === id).map(x => profes().find(p => p.id === x.profesor_id)).filter(Boolean).sort(porNombre);
+const academiasDe = pid => (S.miembros || []).filter(x => x.profesor_id === pid).map(x => x.academia_id).sort((x, y) => x - y);
+const puedeAcademia = id => TABLERO && (esDireccion() || (YO.rol === 'lider' && YO.academia === id));
+const puedeAlta = () => TABLERO && (esDireccion() || (YO.rol === 'lider' && YO.academia != null));
+
 function vAcademias() {
   const op = (v, t) => `<button class="${planMatriz === v ? 'on' : ''}" onclick="planMatriz='${v}';pintar()">${t}</button>`;
-  return `<div class="encabezado"><h1>Academias</h1><div class="segmento">${op(LDG, 'Plan 2021')}${op(LDVN, 'LDVN 2027')}</div></div>
+  const edita = puedeAlta(), elegido = profes().find(p => p.id === selProf) || null;
+  if (!elegido) selProf = null;
+  const q = norm(buscaProf);
+  const plantel = !edita ? '' : `<section class="plantel" data-zona="" aria-label="Profesores">
+    <h2>Profesores <span class="cuenta-p">${profes().length}</span></h2>
+    <form class="alta-p" onsubmit="altaProfesor(event)">
+      <input type="text" name="nombre" required placeholder="Nombre completo" aria-label="Nombre completo" autocomplete="off">
+      <input type="email" name="correo" placeholder="Correo (opcional)" aria-label="Correo" autocomplete="off">
+      <button>Dar de alta</button>
+    </form>
+    ${profes().length > 6 ? `<input class="busca-p" type="search" placeholder="Buscar" aria-label="Buscar profesor" value="${esc(buscaProf)}" oninput="filtraProf(this.value)">` : ''}
+    ${profes().length ? `<ul class="lista-p">${[...profes()].sort(porNombre).map(p => {
+      const en = academiasDe(p.id);
+      return `<li class="tarjeta-p ${p.id === selProf ? 'elegida' : ''}" data-prof="${p.id}" data-de="" data-mueve data-n="${esc(norm(p.nombre + ' ' + p.correo))}" ${q && !norm(p.nombre + ' ' + p.correo).includes(q) ? 'hidden' : ''}>
+        <span class="asa" aria-hidden="true"></span>${retrato(p.nombre, 'mini')}
+        <button type="button" class="elige" aria-pressed="${p.id === selProf}" onclick="elegirProf(${p.id})"><b>${esc(p.nombre)}</b><span class="clave ${en.length ? '' : 'falta'}">${en.length ? en.map(i => esc(A[i]?.nombre || i)).join(' · ') : 'Sin academia'}</span></button>
+        ${esDireccion() && p.id === selProf ? `<button type="button" class="suave mini" onclick="bajaProfesor(${p.id})">Dar de baja</button>` : ''}</li>`; }).join('')}</ul>`
+      : `<p class="gris chico">Aún no hay profesores dados de alta.</p>${esDireccion() && semilla().length ? `<button type="button" class="suave" onclick="sembrar()">Traer los ${semilla().length} nombres ya capturados</button>` : ''}`}
+    ${elegido ? `<p class="chico pista-p">Elegiste a <b>${esc(elegido.nombre)}</b>. Pulsa «Poner aquí» en una academia.</p>` : (profes().length ? '<p class="chico gris pista-p">Arrastra una tarjeta a una academia, o elígela y pulsa «Poner aquí».</p>' : '')}
+  </section>`;
+  const falta = !TABLERO && (esDireccion() || YO.rol === 'lider') ? '<p class="nota-p">El tablero de profesores todavía no está activado en la base. Mientras tanto, las academias se ven como antes.</p>' : '';
+  return `<div class="encabezado"><h1>Academias</h1><div class="segmento">${op(LDG, 'Plan 2021')}${op(LDVN, 'LDVN 2027')}</div></div>${falta}
+  <div class="tablero ${edita ? '' : 'solo'}">${plantel}
   <div class="matriz">${D.academias.map(a => {
-    const ms = mats(planMatriz).filter(m => academiaDe(m) === a.id), ls = a.lider.split(' y ');
-    return `<article class="celda"><div class="fotos">${ls.map(l => retrato(l)).join('')}</div>
+    const ms = mats(planMatriz).filter(m => academiaDe(m) === a.id), ls = a.lider.split(' y '), eq = miembros(a.id), puede = puedeAcademia(a.id);
+    const dentro = elegido && eq.some(p => p.id === elegido.id);
+    return `<article class="celda ${puede ? 'mia' : ''}" data-zona="${a.id}" ${puede ? 'data-puede' : ''}><div class="fotos">${ls.map(l => retrato(l)).join('')}</div>
       <h2>${esc(a.nombre)}</h2><p class="lider">${ls.map(esc).join('<br>')}</p>
-      ${a.apoyo.length ? `<p class="chico gris">Apoyo: ${esc(a.apoyo.join(', '))}</p>` : ''}
+      ${eq.length ? `<ul class="equipo">${eq.map(p => `<li class="chip-p" data-prof="${p.id}" data-de="${a.id}" ${puede ? 'data-mueve' : ''} title="${esc(p.correo)}">${puede ? '<span class="asa" aria-hidden="true"></span>' : ''}<span>${esc(p.nombre)}</span>${puede ? `<button type="button" class="x" aria-label="Quitar a ${esc(p.nombre)} de ${esc(a.nombre)}" onclick="quitarProfesor(${p.id},${a.id})">×</button>` : ''}</li>`).join('')}</ul>`
+        : (a.apoyo.length ? `<p class="chico gris">Apoyo: ${esc(a.apoyo.join(', '))}</p>` : '')}
+      ${puede && !eq.length ? '<p class="hueco">Suelta aquí a un profesor</p>' : ''}
+      ${puede && elegido && !dentro ? `<button type="button" class="pon" onclick="ponerProfesor(${elegido.id},${a.id})">Poner aquí</button>` : ''}
       ${ms.length ? `<ul class="simple chico">${ms.map(m => `<li>${enlaceMat(m.clave)}</li>`).join('')}</ul>` : ''}</article>`;
-  }).join('')}</div>`;
+  }).join('')}</div></div>`;
 }
+function elegirProf(id) { if (arrastro) return; selProf = selProf === id ? null : id; pintar(); }
+function filtraProf(v) {
+  buscaProf = v; const q = norm(v);
+  for (const li of document.querySelectorAll('.lista-p .tarjeta-p')) li.hidden = !!q && !li.dataset.n.includes(q);
+}
+async function altaProfesor(ev) {
+  ev.preventDefault();
+  const f = ev.target, nombre = f.nombre.value.trim().replace(/\s+/g, ' '), correo = f.correo.value.trim().toLowerCase();
+  if (!nombre) return;
+  if (profes().some(p => (correo && p.correo === correo) || norm(p.nombre) === norm(nombre))) return aviso('Ese profesor ya está dado de alta');
+  let p;
+  if (sb) {
+    const { data, error } = await sb.from('profesores').insert({ nombre, correo: correo || null }).select().single();
+    if (error) return aviso('No se guardó: ' + error.message);
+    p = { id: data.id, nombre: data.nombre, correo: data.correo || '' }; S.profesores.push(p); guardado();
+  } else { p = { id: Date.now(), nombre, correo }; S.profesores.push(p); guardar(); }
+  buscaProf = '';
+  if (YO.rol === 'lider' && !esDireccion()) await ponerProfesor(p.id, YO.academia);   // el líder da de alta para su academia
+  else { selProf = p.id; pintar(); }
+  document.querySelector('.alta-p input')?.focus();
+}
+/* de: academia de la que viene la tarjeta (mover); null si viene de la lista (se agrega) */
+async function ponerProfesor(pid, aid, de = null) {
+  if (!puedeAcademia(aid)) return aviso('Solo puedes poner profesores en tu academia');
+  const ya = S.miembros.some(x => x.academia_id === aid && x.profesor_id === pid);
+  const mueve = de != null && de !== aid && puedeAcademia(de);
+  if (!ya) S.miembros.push({ academia_id: aid, profesor_id: pid });
+  if (mueve) S.miembros = S.miembros.filter(x => !(x.academia_id === de && x.profesor_id === pid));
+  selProf = null; pintar();
+  if (!sb) return guardar();
+  if (!ya && await guardar(sb.from('academia_profesores').insert({ academia_id: aid, profesor_id: pid })) === false) return;
+  if (mueve) await guardar(sb.from('academia_profesores').delete().eq('academia_id', de).eq('profesor_id', pid));
+}
+async function quitarProfesor(pid, aid) {
+  if (!puedeAcademia(aid)) return aviso('Solo puedes quitar profesores de tu academia');
+  S.miembros = S.miembros.filter(x => !(x.academia_id === aid && x.profesor_id === pid));
+  pintar();
+  await guardar(sb && sb.from('academia_profesores').delete().eq('academia_id', aid).eq('profesor_id', pid));
+}
+async function bajaProfesor(pid) {
+  const p = profes().find(x => x.id === pid);
+  if (!p || !esDireccion() || !confirm(`¿Dar de baja a ${p.nombre}? Sale de todas sus academias.`)) return;
+  S.profesores = S.profesores.filter(x => x.id !== pid);
+  S.miembros = S.miembros.filter(x => x.profesor_id !== pid);
+  selProf = null; pintar();
+  await guardar(sb && sb.from('profesores').delete().eq('id', pid));
+}
+/* Punto de partida: los apoyos de cada academia y quienes ya imparten sus materias */
+function semilla() {
+  const r = [];
+  const add = (nombre, correo, aid) => {
+    nombre = (nombre || correo || '').trim(); if (!nombre) return;
+    let p = r.find(x => (correo && x.correo === correo) || mismoNombre(x.nombre, nombre) || norm(x.nombre) === norm(nombre));
+    if (!p) r.push(p = { nombre, correo: correo || '', academias: [] });
+    p.correo = p.correo || correo || '';
+    if (aid != null && !p.academias.includes(aid)) p.academias.push(aid);
+  };
+  for (const a of D.academias) a.apoyo.forEach(x => add(x, '', a.id));
+  for (const m of D.materias) if (m.academia != null) imparten(m.clave).forEach(x => add(x.nombre, x.correo, m.academia));
+  return r;
+}
+async function sembrar() {
+  const lista = semilla();
+  if (!lista.length || !esDireccion()) return;
+  if (sb) {
+    const { data, error } = await sb.from('profesores').insert(lista.map(p => ({ nombre: p.nombre, correo: p.correo || null }))).select();
+    if (error) return aviso('No se guardó: ' + error.message);
+    const filas = lista.flatMap(p => { const d = data.find(x => x.nombre === p.nombre); return d ? p.academias.map(a => ({ academia_id: a, profesor_id: d.id })) : []; });
+    if (filas.length) await guardar(sb.from('academia_profesores').insert(filas));
+    await cargarRemoto();
+  } else {
+    lista.forEach((p, i) => { const id = Date.now() + i; S.profesores.push({ id, nombre: p.nombre, correo: p.correo }); p.academias.forEach(a => S.miembros.push({ academia_id: a, profesor_id: id })); });
+    guardar();
+  }
+  pintar();
+}
+
+/* arrastre con puntero: ratón sobre toda la tarjeta, dedo sobre el asa (para no estorbar el desplazamiento) */
+let arr = null, arrastro = false;
+const zonaVale = (z, de) => !!z && (z.dataset.zona === '' ? de != null && puedeAcademia(de) : puedeAcademia(+z.dataset.zona) && +z.dataset.zona !== de);
+document.addEventListener('pointerdown', e => {
+  const c = e.target.closest && e.target.closest('[data-prof][data-mueve]');
+  if (!c || e.button !== 0 || e.target.closest('button:not(.elige), a, input')) return;
+  if (e.pointerType === 'touch' && !e.target.closest('.asa')) return;
+  const r = c.getBoundingClientRect();
+  arr = { el: c, pid: +c.dataset.prof, de: c.dataset.de === '' ? null : +c.dataset.de, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, id: e.pointerId, on: false, zona: null };
+});
+document.addEventListener('pointermove', e => {
+  if (!arr || e.pointerId !== arr.id) return;
+  if (!arr.on) {
+    if (Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 6) return;
+    arr.on = true;
+    arr.sombra = arr.el.cloneNode(true);
+    arr.sombra.classList.add('fantasma'); arr.sombra.style.width = arr.w + 'px';
+    document.body.appendChild(arr.sombra);
+    document.body.classList.add('arrastrando'); arr.el.classList.add('origen');
+    for (const z of document.querySelectorAll('[data-zona]')) z.classList.toggle('vale', zonaVale(z, arr.de));
+  }
+  arr.sombra.style.transform = `translate(${e.clientX - arr.dx}px,${e.clientY - arr.dy}px)`;
+  const z = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-zona]') || null;
+  const vale = zonaVale(z, arr.de) ? z : null;
+  if (vale !== arr.zona) { arr.zona?.classList.remove('sobre'); vale?.classList.add('sobre'); arr.zona = vale; }
+  if (e.clientY < 70) scrollBy(0, -14); else if (e.clientY > innerHeight - 70) scrollBy(0, 14);
+});
+function soltarArrastre(e) {
+  if (!arr || e.pointerId !== arr.id) return;
+  const a = arr; arr = null;
+  if (!a.on) return;
+  a.sombra.remove(); a.el.classList.remove('origen');
+  document.body.classList.remove('arrastrando');
+  for (const z of document.querySelectorAll('[data-zona]')) z.classList.remove('vale', 'sobre');
+  arrastro = true; setTimeout(() => (arrastro = false), 0);   // el clic que sigue al soltar no elige la tarjeta
+  if (e.type !== 'pointerup' || !a.zona) return;
+  if (a.zona.dataset.zona === '') quitarProfesor(a.pid, a.de); else ponerProfesor(a.pid, +a.zona.dataset.zona, a.de);
+}
+document.addEventListener('pointerup', soltarArrastre);
+document.addEventListener('pointercancel', soltarArrastre);
 
 /* ---------- juntas, minutas y firmas ---------- */
 let selJunta = null, fichaTab = null;   // fichaTab: pestaña elegida en la ficha; null = la que toca según el plan
@@ -600,6 +760,7 @@ function convocados(j) {
     const lideres = a.lider.split(' y ').map(l => l.trim()).filter(Boolean);
     lideres.forEach(l => add(l, '', 'Líder de academia'));
     a.apoyo.forEach(x => add(x, '', 'Apoyo'));
+    miembros(a.id).forEach(p => add(p.nombre, p.correo, 'Profesor'));
     for (const m of D.materias) if (m.academia === a.id) imparten(m.clave).forEach(x => add(x.nombre, x.correo, 'Profesor'));
     /* la lista de acceso (solo la ve Dirección) da el correo de líderes y profesores de la academia */
     const us = USUARIOS.filter(u => u.academia_id === a.id && u.correo), ul = us.filter(u => u.rol === 'lider');

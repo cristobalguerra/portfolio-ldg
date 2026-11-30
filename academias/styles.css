@@ -396,3 +396,51 @@ a.boton:hover { background: var(--tinta); color: var(--fondo); }
 .barra .pleca { position: absolute; top: 0; right: 0; width: 120px; height: 60px; line-height: 0; }
 .barra .pleca img { width: 100%; height: 100%; display: block; }
 @media (max-width: 700px) { .barra { padding-right: calc(104px + 12px); } .barra .pleca { width: 104px; height: 52px; } }
+
+/* ---------- tablero de profesores (vista Academias) ---------- */
+.tablero { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 36px; align-items: start; }
+.tablero.solo { display: block; }
+.nota-p { background: var(--sutil); padding: 10px 14px; margin: 0 0 24px; font-size: .9rem; }
+.plantel { position: sticky; top: 76px; max-height: calc(100vh - 96px); display: flex; flex-direction: column; background: var(--campo); border: 1px solid var(--linea); padding: 16px; min-width: 0; }
+.plantel h2 { font-size: 1.1rem; display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+.cuenta-p { font-family: var(--mono); font-size: .72rem; color: var(--gris); font-weight: 400; }
+.alta-p { display: grid; gap: 6px; margin-bottom: 12px; }
+.alta-p input, .busca-p { width: 100%; border: 1px solid var(--linea); border-radius: 4px; padding: 8px 9px; background: var(--fondo); }
+.busca-p { margin-bottom: 8px; }
+.lista-p { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; flex: 1; border-top: 1px solid var(--linea); }
+.tarjeta-p { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--linea); cursor: grab; user-select: none; -webkit-user-select: none; flex-wrap: wrap; }
+.tarjeta-p[hidden] { display: none; }
+.tarjeta-p .retrato.mini { width: 34px; height: 34px; }
+.tarjeta-p .elige { flex: 1; min-width: 0; text-align: left; background: none !important; color: var(--tinta) !important; border: 0; padding: 2px 0; font-family: var(--sans); font-size: .95rem; text-transform: none; letter-spacing: 0; cursor: inherit; }
+.tarjeta-p .elige b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.tarjeta-p .elige .falta { color: var(--atencion); }
+.tarjeta-p.elegida { background: var(--amarillo); box-shadow: -8px 0 0 var(--amarillo), 8px 0 0 var(--amarillo); }
+.tarjeta-p.elegida .clave { color: var(--tinta); }
+.tarjeta-p .elige:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.asa { flex: none; width: 10px; height: 18px; touch-action: none; cursor: grab; opacity: .45;
+  background: radial-gradient(circle, currentColor 1.2px, transparent 1.6px) 0 0 / 5px 6px; }
+.pista-p { margin: 10px 0 0; }
+.celda[data-zona] { position: relative; }
+.celda .equipo { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--linea); display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-p { display: inline-flex; align-items: center; gap: 6px; background: var(--campo); border: 1px solid var(--linea); border-radius: 4px; padding: 4px 4px 4px 8px; font-size: .88rem; user-select: none; -webkit-user-select: none; max-width: 100%; }
+.chip-p:not([data-mueve]) { padding-right: 8px; }
+.chip-p[data-mueve] { cursor: grab; }
+.chip-p > span:not(.asa) { overflow-wrap: anywhere; }
+.chip-p .x { background: none; color: var(--gris); border: 0; padding: 0; width: 24px; height: 24px; font-size: 1.05rem; line-height: 1; font-family: var(--sans); border-radius: 4px; }
+.chip-p .x:hover, .chip-p .x:focus-visible { background: var(--tinta) !important; color: var(--fondo) !important; }
+.hueco { margin: 10px 0 0; padding: 14px 10px; border: 1px dashed var(--linea); color: var(--gris); font-size: .86rem; text-align: center; }
+.celda .pon { margin-top: 10px; width: 100%; background: var(--amarillo); color: #000; border-color: var(--amarillo); }
+.arrastrando, .arrastrando * { cursor: grabbing !important; }
+.arrastrando [data-zona].vale { outline: 2px dashed var(--tinta); outline-offset: 8px; }
+.arrastrando [data-zona].sobre { outline-style: solid; background: var(--amarillo); box-shadow: 0 0 0 8px var(--amarillo); }
+.arrastrando .plantel.sobre { background: var(--amarillo); box-shadow: none; outline-offset: 0; }
+.origen { opacity: .35; }
+.fantasma { position: fixed; left: 0; top: 0; z-index: 100; pointer-events: none; margin: 0; background: var(--campo); border: 1px solid var(--tinta); border-radius: 4px; padding: 6px 8px; box-shadow: 0 10px 24px rgba(0, 0, 0, .22); opacity: .96; list-style: none; }
+.fantasma .x { display: none; }
+@media (max-width: 900px) {
+  .tablero { grid-template-columns: 1fr; gap: 28px; }
+  .plantel { position: static; max-height: none; }
+  .lista-p { max-height: 46vh; }
+  .asa { width: 20px; height: 30px; background-position: 5px 6px; }
+}
+@media print { .plantel, .pon, .hueco, .chip-p .x, .asa { display: none !important; } }
