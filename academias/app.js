@@ -386,8 +386,10 @@ function pintarFicha() {
     ${area("setCurso('plan',this.value)", edCurso, 'Cómo se trabaja cada tema este periodo')}${esc(cu.plan)}</textarea>
     <div class="campo"><span>Cliente o colaboración</span><input type="text" ${no(edCurso)} placeholder="${edCurso ? 'Con quién se trabaja este periodo' : 'Ninguno'}" value="${esc(cu.cliente)}" onchange="setCurso('cliente',this.value)"></div>
     <h3>Ejemplos</h3>
-    ${ejemplos(sel).length ? `<ul class="simple">${ejemplos(sel).filter(e => /^https?:\/\//i.test(e.url)).map(e => `<li><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.titulo)}</a>${edCurso ? ` <button class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
-    ${edCurso ? `<form class="alta" style="margin:8px 0 0" onsubmit="addEjemplo(event)"><input type="text" name="titulo" required placeholder="Título" style="flex:1;min-width:120px"><input type="text" name="url" required placeholder="Liga" style="flex:1;min-width:120px"><button class="suave">Agregar</button></form>` : ''}
+    ${ejemplos(sel).length ? `<ul class="ejs">${ejemplos(sel).map(e => `<li class="ej">
+      <button type="button" class="ej-v" onclick="verEjemplo(${e.id})" aria-label="Ver ${esc(e.titulo || 'ejemplo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : `<span class="ej-doc">${ejTipo(e) === 'pdf' ? 'PDF' : 'Liga'}</span>`}</button>
+      <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${edCurso ? `<button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
+    ${edCurso ? `<p class="ej-alta"><label class="boton-foto">Subir ejemplos<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this)"></label><span class="ayuda">Imágenes o PDF, hasta 20 MB cada uno. Puedes elegir varios.</span></p>` : ''}
     <h3>Entregables</h3>
     ${entregables(sel).length ? `<ul class="filas">${entregables(sel).map(e => `<li><span>${esc(e.nombre)}${e.competencia ? `<span class="clave">${esc(e.competencia)}</span>` : ''}</span>${quita(puedeEntregables(m), `quitarEntregable(${e.id})`)}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
     ${puedeEntregables(m) ? `<form class="alta corta" data-f="entregables" onsubmit="addEntregable(event)"><input type="text" name="nombre" required placeholder="Entregable" aria-label="Entregable"><input type="text" name="competencia" placeholder="Competencia que evidencia" aria-label="Competencia que evidencia"><button class="suave">Agregar</button></form>` : ''}
@@ -502,18 +504,105 @@ function setCurso(campo, v) {
   S.curso[sel] = { ...curso(sel), [campo]: v.trim() };
   guardar(sb && sb.from('cursos').upsert({ materia: sel, ...S.curso[sel] })); pintar();
 }
-async function addEjemplo(ev) {
-  ev.preventDefault();
-  const f = ev.target, url = f.url.value.trim();
-  if (!/^https?:\/\//i.test(url)) return aviso('La liga debe empezar con https://');
-  const fila = await crear('ejemplos', { materia: sel, titulo: f.titulo.value.trim(), url });
-  if (fila) { (S.ejemplos[sel] = ejemplos(sel)).push(fila); guardar(); }
+/* Un ejemplo es un archivo subido (imagen o PDF); los que venían como liga se siguen abriendo. */
+const ejTipo = e => e.tipo && e.tipo !== 'liga' ? e.tipo : (e.archivo ? (/\.pdf$/i.test(e.archivo) ? 'pdf' : 'imagen') : 'liga');
+const ejUrl = e => (!e.archivo ? e.url : /^(data|blob):/.test(e.archivo) ? e.archivo : CFG.url + '/storage/v1/object/public/ejemplos/' + e.archivo);
+const EJ_MAX = 20 * 1024 * 1024;
+/* las imágenes se achican a 1800 px por lado como máximo, sin recortar */
+async function achicarEjemplo(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bmp, 0, 0, cv.width, cv.height);
+  return new Promise((ok, no) => cv.toBlob(x => (x ? ok(x) : no(new Error('sin imagen'))), 'image/jpeg', 0.86));
+}
+const aDataUrl = blob => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+async function subirEjemplos(input) {
+  const archivos = [...input.files], c = sel; input.value = '';
+  if (!archivos.length || !M[c] || !puedeCurso(M[c])) return;
+  let hechos = 0; const fallas = [];
+  for (const [i, file] of archivos.entries()) {
+    const pdf = file.type === 'application/pdf', titulo = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Ejemplo';
+    if (!pdf && !/^image\/(jpeg|png|webp)$/.test(file.type)) { fallas.push(`${file.name}: usa JPG, PNG o PDF`); continue; }
+    if (file.size > EJ_MAX) { fallas.push(`${file.name}: pesa más de 20 MB`); continue; }
+    aviso(`Subiendo ${i + 1} de ${archivos.length}…`, true);
+    let blob = file;
+    if (!pdf) { try { blob = await achicarEjemplo(file); } catch (e) { fallas.push(`${file.name}: no se pudo leer`); continue; } }
+    let fila;
+    if (sb) {
+      const ruta = `${c}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${pdf ? 'pdf' : 'jpg'}`;
+      const up = await sb.storage.from('ejemplos').upload(ruta, blob, { contentType: pdf ? 'application/pdf' : 'image/jpeg', cacheControl: '31536000' });
+      if (up.error) { fallas.push(`${file.name}: ${up.error.message}`); continue; }
+      const ins = await sb.from('ejemplos').insert({ materia: c, titulo, url: '', archivo: ruta, tipo: pdf ? 'pdf' : 'imagen' }).select().single();
+      if (ins.error) { sb.storage.from('ejemplos').remove([ruta]); fallas.push(`${file.name}: ${ins.error.message}`); continue; }
+      fila = ins.data;
+    } else fila = { id: Date.now() + i, materia: c, titulo, url: '', archivo: await aDataUrl(blob), tipo: pdf ? 'pdf' : 'imagen' };
+    (S.ejemplos[c] = ejemplos(c)).push(fila); hechos++;
+  }
+  if (!sb) { try { guardar(); } catch (e) { /* en modo local el navegador puede quedarse sin espacio */ } }
   pintar();
+  if (fallas.length) aviso('No se subió: ' + fallas.join(' · '));
+  else if (hechos) aviso(hechos === 1 ? 'Ejemplo subido' : `${hechos} ejemplos subidos`, true);
 }
 function quitarEjemplo(id) {
-  S.ejemplos[sel] = ejemplos(sel).filter(e => e.id !== id);
+  const e = ejemplos(sel).find(x => x.id === id);
+  S.ejemplos[sel] = ejemplos(sel).filter(x => x.id !== id);
   guardar(sb && sb.from('ejemplos').delete().eq('id', id)); pintar();
+  if (sb && e && e.archivo) sb.storage.from('ejemplos').remove([e.archivo]);
 }
+
+/* vista previa: la imagen a pantalla completa, o el PDF en el visor del navegador */
+let visorEj = null, visorBlob = null;
+function cerrarVisor() {
+  const v = $('visor'); if (!v) return;
+  v.hidden = true; v.querySelector('.visor-c').innerHTML = ''; document.documentElement.style.overflow = '';
+  if (visorBlob) { URL.revokeObjectURL(visorBlob); visorBlob = null; }
+  visorEj = null;
+}
+async function verEjemplo(id, clave = sel) {
+  const lista = ejemplos(clave), e = lista.find(x => x.id === id);
+  if (!e) return;
+  const tipo = ejTipo(e), url = ejUrl(e);
+  if (tipo === 'liga') { if (/^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener'); return; }
+  let v = $('visor');
+  if (!v) {
+    v = document.createElement('div'); v.id = 'visor'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', 'Vista previa del ejemplo');
+    v.innerHTML = '<div class="visor-b"><p class="visor-t"></p><span class="visor-n"></span><button type="button" class="suave mini" data-v="-1" aria-label="Ejemplo anterior">←</button><button type="button" class="suave mini" data-v="1" aria-label="Ejemplo siguiente">→</button><a class="visor-a" target="_blank" rel="noopener">Abrir aparte</a><button type="button" class="mini" data-v="0">Cerrar</button></div><div class="visor-c"></div>';
+    v.addEventListener('click', ev => { const d = ev.target.closest('[data-v]'); if (d) { const k = +d.dataset.v; if (!k) cerrarVisor(); else pasoVisor(k); } else if (ev.target.classList.contains('visor-c')) cerrarVisor(); });
+    document.body.appendChild(v);
+  }
+  if (visorBlob) { URL.revokeObjectURL(visorBlob); visorBlob = null; }
+  visorEj = { id, clave };
+  const vistos = lista.filter(x => ejTipo(x) !== 'liga'), i = vistos.findIndex(x => x.id === id);
+  v.querySelector('.visor-t').textContent = e.titulo || 'Ejemplo';
+  v.querySelector('.visor-n').textContent = vistos.length > 1 ? `${i + 1} de ${vistos.length}` : '';
+  for (const b of v.querySelectorAll('[data-v="-1"], [data-v="1"]')) b.hidden = vistos.length < 2;
+  const abre = v.querySelector('.visor-a'); abre.href = url; abre.hidden = /^data:/.test(url);
+  const caja = v.querySelector('.visor-c');
+  v.hidden = false; document.documentElement.style.overflow = 'hidden';
+  if (tipo === 'imagen') { caja.innerHTML = ''; const im = new Image(); im.alt = e.titulo || ''; im.src = url; caja.appendChild(im); }
+  else {
+    /* el PDF se baja y se muestra desde el propio navegador: así no depende de cómo lo sirva el almacén */
+    caja.innerHTML = '<p class="visor-e">Cargando el PDF…</p>';
+    try {
+      const blob = /^data:/.test(url) ? new Blob([Uint8Array.from(atob(url.split(',')[1]), ch => ch.charCodeAt(0))], { type: 'application/pdf' }) : await (await fetch(url)).blob();
+      if (!visorEj || visorEj.id !== id) return;
+      visorBlob = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+      caja.innerHTML = ''; const f = document.createElement('iframe'); f.title = e.titulo || 'PDF'; f.src = visorBlob; caja.appendChild(f);
+    } catch (err) { caja.innerHTML = '<p class="visor-e">No se pudo mostrar aquí. Usa «Abrir aparte».</p>'; }
+  }
+  v.querySelector('[data-v="0"]').focus();
+}
+function pasoVisor(k) {
+  if (!visorEj) return;
+  const vistos = ejemplos(visorEj.clave).filter(x => ejTipo(x) !== 'liga'), i = vistos.findIndex(x => x.id === visorEj.id);
+  if (vistos.length > 1) verEjemplo(vistos[(i + k + vistos.length) % vistos.length].id, visorEj.clave);
+}
+document.addEventListener('keydown', e => {
+  if (!visorEj) return;
+  if (e.key === 'Escape') { e.stopImmediatePropagation(); cerrarVisor(); }
+  else if (e.key === 'ArrowRight') pasoVisor(1);
+  else if (e.key === 'ArrowLeft') pasoVisor(-1);
+}, true);
 
 /* ---------- matriz de academias ---------- */
 /* Fotos: las mismas del directorio del CRGS que ya usa el sitio (assets/profes). */
