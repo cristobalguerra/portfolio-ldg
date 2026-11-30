@@ -789,11 +789,9 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
 .mat.estudio { border-color: var(--tinta); border-top: 5px solid var(--tinta); }
 .mat.estudio .n { font-weight: 800; }
 
-/* alcance por año, en renglones a todo lo ancho */
-.alcs { margin: 0 0 14px; }
-.alcs .alc { display: grid; grid-template-columns: 190px 1fr; gap: 0 6px; padding: 9px 0 10px; border-bottom: 1px solid var(--linea); }
-.alcs dt { font-family: var(--mono); font-size: .68rem; text-transform: uppercase; letter-spacing: .02em; padding-top: 2px; }
-.alcs dt .gris { display: block; margin-top: 2px; }
-.alcs dd { margin: 0; font-size: .92rem; line-height: 1.4; max-width: 78ch; }
-.alcs textarea { width: 100%; min-height: 4.6em; font-family: var(--sans); font-size: .92rem; line-height: 1.4; padding: 6px 8px; border: 1px solid var(--linea); background: var(--campo); color: var(--tinta); resize: vertical; field-sizing: content; }
-@media (max-width: 640px) { .alcs .alc { grid-template-columns: 1fr; gap: 4px; } }
+/* alcance por año, encima de las columnas de sus semestres */
+.rejilla.con-anios { grid-auto-flow: row; grid-template-columns: repeat(var(--sems), minmax(104px, 1fr)); }
+.anio { min-width: 0; padding: 0 0 12px; border-top: 3px solid var(--tinta); margin-bottom: 6px; }
+.anio-r { font-family: var(--sans); font-stretch: 62%; font-weight: 900; font-size: 1.25rem; text-transform: uppercase; line-height: 1; padding: 7px 0 8px; }
+.anio p { margin: 0; font-size: .8rem; line-height: 1.35; overflow-wrap: break-word; }
+.anio textarea { width: 100%; min-height: 5em; font-family: var(--sans); font-size: .8rem; line-height: 1.35; padding: 5px 6px; border: 1px solid var(--linea); background: var(--campo); color: var(--tinta); resize: vertical; field-sizing: content; }

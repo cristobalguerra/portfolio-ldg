@@ -359,10 +359,16 @@ function vMalla() {
           ${laMia ? `<span class="etq-m una">${puntos(laMia.nivel)}<span>${NIVELES[laMia.nivel]}</span></span>` : !etqMalla && es.length ? `<span class="etq-m">${es.map(x => `<span>${puntos(x.nivel)}${esc(x.e.nombre)}</span>`).join('')}</span>` : ''}</button>`;
     };
     const sin = ms.filter(m => m.semestre == null);
+    /* encima de las columnas de cada año, su alcance: qué hace ya el alumno al terminarlo. Lo escribe el administrador */
+    const ORD = ['1.er', '2.º', '3.er', '4.º', '5.º', '6.º'], porAnio = [...new Set(sems.map(s => Math.ceil(s / 2)))], edAlc = mueve && ALC_OK;
+    const anios = p !== LDG || !ALC_OK || !(edAlc || porAnio.some(a => S.alcances[a])) ? '' : porAnio.map(a => { const t = S.alcances[a] || '';
+      return `<div class="anio" style="grid-column:span ${sems.filter(s => Math.ceil(s / 2) === a).length}"><div class="anio-r">${ORD[a - 1]} año</div>${edAlc
+        ? `<textarea rows="4" maxlength="400" aria-label="Alcance del ${ORD[a - 1]} año" placeholder="Qué hace ya el alumno al terminar el año" onchange="setAlcance(${a},this.value)">${esc(t)}</textarea>`
+        : `<p>${esc(t)}</p>`}</div>`; }).join('');
     /* las materias sin semestre van en una bandeja aparte, debajo: así los nueve semestres caben a lo ancho */
     return `<section class="plan"><h2>${VER_LDVN ? p : 'Plan 2021'} <span class="gris">${ms.length} materias</span></h2>
       ${ETQ_OK && p === LDG ? progresion(ms) : ''}
-      <div class="rejilla" style="--sems:${sems.length}">${sems.map(s => `<div class="col" ${mueve ? `data-sem="${s}"` : ''}><div class="sem">Semestre ${s}</div>${ms.filter(m => m.semestre === s).sort((x, y) => esEstudio(y) - esEstudio(x)).map(boton).join('')}</div>`).join('')}</div>
+      <div class="rejilla ${anios ? 'con-anios' : ''}" style="--sems:${sems.length}">${anios}${sems.map(s => `<div class="col" ${mueve ? `data-sem="${s}"` : ''}><div class="sem">Semestre ${s}</div>${ms.filter(m => m.semestre === s).sort((x, y) => esEstudio(y) - esEstudio(x)).map(boton).join('')}</div>`).join('')}</div>
       ${sin.length || mueve ? `<div class="col sin-sem" ${mueve ? 'data-sem=""' : ''}><div class="sem">Sin semestre <span class="gris">${sin.length}</span></div><div class="bandeja">${sin.map(boton).join('') || '<span class="gris chico">Suelta aquí una materia para dejarla sin semestre.</span>'}</div></div>` : ''}
     </section>`;
   };
@@ -1325,13 +1331,7 @@ function progresion(ms) {
       const quien = aqui.map(x => `${M[x.materia].nombre} (${x.nivel})`).join(', ');
       return `<td class="${sube ? 'sube' : tope ? 'trae' : ''} ${s % 2 ? '' : 'fin'}" ${tope ? `title="${esc(e.nombre)}: ${NIVELES[tope].toLowerCase()}${quien ? ' · ' + esc(quien) : ''}"` : ''}>${tope ? puntos(tope) : ''}</td>`; }).join('');
     return `<tr class="${String(e.id) === String(etqMalla) ? 'sel' : ''}"><th scope="row"><button type="button" class="liga" aria-pressed="${String(e.id) === String(etqMalla)}" onclick="etqMalla=etqMalla==='${e.id}'?'':'${e.id}';pintar()">${esc(e.nombre)}</button></th>${celdas}</tr>`; };
-  /* el alcance de cada año va en renglones a todo lo ancho: se lee completo; en la tabla solo queda el rótulo del año */
-  const alc = (i, ss) => { const t = (S.alcances || {})[i + 1] || '', ed = esDireccion() && ALC_OK;
-    return !ed && !t ? '' : `<div class="alc"><dt>${ORD[i]} año <span class="gris">sem. ${ss.join(' y ')}</span></dt><dd>${ed
-      ? `<textarea rows="3" maxlength="400" aria-label="Alcance del ${ORD[i]} año" placeholder="Qué hace ya el alumno al terminar el año" onchange="setAlcance(${i + 1},this.value)">${esc(t)}</textarea>`
-      : esc(t)}</dd></div>`; };
   return `<details class="prog" ${verProg ? 'open' : ''} ontoggle="verProg=this.open"><summary>Lo que el alumno ya trae <span class="gris">al terminar cada semestre</span></summary>
-    <dl class="alcs">${ANIOS.map((ss, i) => alc(i, ss)).join('')}</dl>
     <div class="prog-caja"><table class="prog-t">
       <thead><tr><td></td>${ANIOS.map((ss, i) => `<th scope="colgroup" colspan="${ss.length}" class="fin">${ORD[i]} año</th>`).join('')}</tr>
         <tr><td></td>${S9.map(s => `<th scope="col" class="${s % 2 ? '' : 'fin'}">${s}</th>`).join('')}</tr></thead>
