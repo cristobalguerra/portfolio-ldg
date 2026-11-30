@@ -1238,7 +1238,7 @@ function vPremios() {
     ${dato('Premios', todos.length, anios.length ? `desde ${Math.min(...anios)}` : 'ninguno registrado')}
     ${dato(`En ${hoy}`, todos.filter(p => p.anio === hoy).length, `${todos.filter(p => p.anio === hoy - 1).length} en ${hoy - 1}`)}
     ${dato('De proyectos PEF', todos.filter(p => p.pef_id).length)}
-    ${dato('De materias', todos.filter(p => p.materia && !p.pef_id).length, `${new Set(todos.filter(p => p.materia).map(p => p.materia)).size} materias con premio`)}
+    ${dato('De materias', todos.filter(p => p.materia && !p.pef_id).length, (n => `${n} ${n === 1 ? 'materia' : 'materias'} con premio`)(new Set(todos.filter(p => p.materia).map(p => p.materia)).size))}
   </dl>
   ${premioNuevo && puedePremioAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPremio(event,null)"><h2>Nuevo premio</h2>${campos()}<p class="pef-bot"><button>Registrar premio</button><button type="button" class="suave" onclick="premioNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
   ${ps.length ? [...new Set(ps.map(p => p.anio))].map(a => `<section class="premios-a"><h2 class="premios-anio">${a} <span class="gris">${ps.filter(p => p.anio === a).length}</span></h2><div class="premios">${ps.filter(p => p.anio === a).map(tarjeta).join('')}</div></section>`).join('')
