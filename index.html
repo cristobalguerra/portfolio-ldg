@@ -184,8 +184,8 @@ a{color:inherit;text-decoration:none}
 .portada-t > span{display:block}
 .pt-sobre{font-stretch:75%;font-weight:800;letter-spacing:0;font-size:.2em;line-height:1;margin-bottom:.35em}
 .pt-l1{display:flex !important;align-items:center;gap:.12em}
-.pt-forma{display:inline-block;height:.74em;aspect-ratio:1;flex:none;background:#0C0C0C}
-.pt-forma img{width:100%;height:100%;display:block}
+.pt-forma{display:inline-block;height:1em;aspect-ratio:3/4;flex:none;margin-block:-.2em}   /* hueco donde descansa la carpeta (assets/carpeta.js) */
+.pt-espera .portada-t,.pt-espera .portada-u{visibility:hidden}   /* el titular espera a su tipografía y entra de golpe */
 .pt-l2{padding-left:.9em}
 .portada-u{
   max-width:var(--max);margin:clamp(22px,4vh,44px) auto 0;width:100%;
@@ -195,6 +195,8 @@ a{color:inherit;text-decoration:none}
 @media(max-width:720px){
   .portada{min-height:88svh}
   .pt-l2{padding-left:.5em}
+  .pt-forma{position:absolute;right:var(--pad);bottom:11svh;height:28svh;margin:0}
+  .portada{justify-content:flex-start}
 }
 @media(max-width:760px){
   #proyectos .works{gap:36px 14px}
@@ -347,6 +349,8 @@ footer nav a:hover{color:var(--ink)}
 <link rel="preload" href="assets/fonts/NewJune-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/NewJune-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/ldvn.css?v=20261129e">
+<link rel="stylesheet" href="assets/carpeta.css?v=20261130a">
+<script>document.documentElement.classList.add('pt-espera')</script>
 </head>
 <body>
 
@@ -368,19 +372,29 @@ footer nav a:hover{color:var(--ink)}
 <section class="portada" aria-label="Licenciatura en Diseño Gráfico">
   <h1 class="portada-t" aria-label="Licenciatura en Diseño Gráfico">
     <span class="pt-sobre" aria-hidden="true">Licenciatura en</span>
-    <span class="pt-l1" aria-hidden="true">Diseño<span class="pt-forma"><img id="ptForma" src="assets/formas/ojo.svg?v=2" alt=""></span></span>
+    <span class="pt-l1" aria-hidden="true">Diseño<span class="pt-forma" id="ptHueco"></span></span>
     <span class="pt-l2" aria-hidden="true">Gráfico</span>
   </h1>
   <p class="portada-u">Universidad de Monterrey</p>
+  <div id="ptCarpeta"></div>
 </section>
+<script src="assets/carpeta.js?v=20261130a"></script>
 <script>
 (function(){
-  /* la forma junto al titular cambia cada cierto tiempo; con movimiento reducido se queda fija */
-  var im = document.getElementById('ptForma');
-  if(!im || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-  var f = ['ojo','circulo','flecha','asterisco','medio','ojo-cerrado','cuarto','barras','cruz'], i = 0;
-  f.forEach(function(n){ new Image().src = 'assets/formas/' + n + '.svg?v=2'; });
-  setInterval(function(){ i = (i + 1) % f.length; im.src = 'assets/formas/' + f[i] + '.svg?v=2'; }, 1400);
+  /* el titular aparece ya con su tipografía, sin el brinco de la fuente de respaldo */
+  var d = document.documentElement, listo = function(){ d.classList.remove('pt-espera'); };
+  if(document.fonts && document.fonts.load){ Promise.all([document.fonts.load("900 62% 100px Archivo"), document.fonts.load("800 75% 40px Archivo")]).then(listo, listo); setTimeout(listo, 1800); } else listo();
+  /* carpeta con proyectos del Showcase, en el hueco junto a «Diseño» */
+  if(window.Carpeta) Carpeta(document.getElementById('ptCarpeta'), {
+    ancla: document.getElementById('ptHueco'), zona: document.querySelector('.portada'),
+    titulo: 'LDG', subtitulo: 'Proyectos de Evaluación Final', linea: 'Showcase · Otoño 2026', pie: 'UDEM', marca: 'LDG',
+    laminas: [
+      { img: 'proyectos/thumbnails/sana-sana.jpg', titulo: 'Sana Sana', detalle: 'Pérez · Jiménez · Delgado', codigo: 'OT26', href: 'showcase.html#p-ot26-05' },
+      { img: 'proyectos/thumbnails/curiel-colyer.jpg', titulo: 'Curiel Colyer', detalle: 'Gaona · Durán', codigo: 'OT26', href: 'showcase.html#p-ot26-19' },
+      { img: 'proyectos/thumbnails/intervalo.jpg', titulo: 'Intervalo', detalle: 'Rubio · Touche', codigo: 'OT26', href: 'showcase.html#p-ot26-07' },
+      { img: 'proyectos/thumbnails/yours-truly.jpg', titulo: 'Yours Truly', detalle: 'López · González', codigo: 'OT26', href: 'showcase.html#p-ot26-12' }
+    ]
+  });
 })();
 </script>
 
