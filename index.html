@@ -169,6 +169,39 @@ a{color:inherit;text-decoration:none}
   font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);
 }
 
+/* ---------- portada: titular sobre la foto del CRGS ---------- */
+.portada{
+  position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:center;
+  padding:calc(60px + 6vh) var(--pad) 10vh;
+  background:#0C0C0C url('LDVN/img/portada.jpg') center/cover no-repeat;isolation:isolate;
+}
+.portada::before{content:"";position:absolute;inset:0;background:rgba(12,12,12,.52);z-index:-1}
+.portada-t{
+  font-family:'Archivo',system-ui,sans-serif;font-stretch:62%;font-weight:900;text-transform:uppercase;
+  letter-spacing:-.01em;line-height:.84;font-size:clamp(84px,19.5vw,330px);
+  max-width:var(--max);margin:0 auto;width:100%;
+}
+.portada-t > span{display:block}
+.pt-sobre{font-stretch:75%;font-weight:800;letter-spacing:0;font-size:.2em;line-height:1;margin-bottom:.35em}
+.pt-l1{display:flex !important;align-items:center;gap:.12em}
+.pt-forma{display:inline-block;height:.74em;aspect-ratio:1;flex:none;background:#0C0C0C}
+.pt-forma img{width:100%;height:100%;display:block}
+.pt-l2{padding-left:.9em}
+.portada-u{
+  max-width:var(--max);margin:clamp(22px,4vh,44px) auto 0;width:100%;
+  font-family:'Martian Mono',ui-monospace,monospace;font-stretch:87.5%;font-size:clamp(11px,1vw,14px);
+  text-transform:uppercase;letter-spacing:.02em;
+}
+@media(max-width:720px){
+  .portada{min-height:88svh}
+  .pt-l2{padding-left:.5em}
+}
+@media(max-width:760px){
+  #proyectos .works{gap:36px 14px}
+  #proyectos .work{grid-column:span 6}
+  #proyectos .work .who{display:none}
+}
+
 /* ---------- statement ---------- */
 .statement{padding:clamp(110px,16vh,180px) 0 clamp(70px,10vh,120px);text-align:center}
 .statement .pill{
@@ -313,7 +346,6 @@ footer nav a:hover{color:var(--ink)}
 <link rel="preload" href="LDVN/img/portada.jpg" as="image">
 <link rel="preload" href="assets/fonts/NewJune-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/NewJune-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/helix-hero.css?v=20261127e">
 <link rel="stylesheet" href="assets/ldvn.css?v=20261129d">
 </head>
 <body>
@@ -333,18 +365,23 @@ footer nav a:hover{color:var(--ink)}
 </header>
 
 <!-- HERO · hélice -->
-<section id="helice" aria-label="Diseño Gráfico"></section>
-<script src="assets/helix-hero.js?v=20261129a"></script>
+<section class="portada" aria-label="Licenciatura en Diseño Gráfico">
+  <h1 class="portada-t" aria-label="Licenciatura en Diseño Gráfico">
+    <span class="pt-sobre" aria-hidden="true">Licenciatura en</span>
+    <span class="pt-l1" aria-hidden="true">Diseño<span class="pt-forma"><img id="ptForma" src="assets/formas/ojo.svg?v=2" alt=""></span></span>
+    <span class="pt-l2" aria-hidden="true">Gráfico</span>
+  </h1>
+  <p class="portada-u">Universidad de Monterrey</p>
+</section>
 <script>
-  HelixHero(document.getElementById('helice'), {
-    sobre: 'Licenciatura en', linea1: 'Diseño', linea2: 'Gráfico', sangria: .34,
-    imagenes: ['assets/formas/ojo.svg?v=2', 'assets/formas/circulo.svg?v=2', 'assets/formas/flecha.svg?v=2', 'assets/formas/asterisco.svg?v=2', 'assets/formas/medio.svg?v=2', 'assets/formas/ojo-cerrado.svg?v=2', 'assets/formas/cuarto.svg?v=2', 'assets/formas/barras.svg?v=2', 'assets/formas/cruz.svg?v=2'],
-    proyectos: [{"src": "proyectos/thumbnails/sana-sana.jpg", "titulo": "Sana Sana"}, {"src": "proyectos/thumbnails/curiel-colyer.jpg", "titulo": "Curiel Colyer"}, {"src": "proyectos/thumbnails/intervalo.jpg", "titulo": "Intervalo"}, {"src": "proyectos/thumbnails/yours-truly.jpg", "titulo": "Yours Truly"}, {"src": "proyectos/thumbnails/suena-familiar.jpg", "titulo": "Suena Familiar"}, {"src": "proyectos/thumbnails/la-maquina-del-souvenir.jpg", "titulo": "La Máquina del Souvenir"}, {"src": "proyectos/thumbnails/entretiempo.jpg", "titulo": "Entretiempo"}, {"src": "proyectos/thumbnails/comer-con-los-ojos.jpg", "titulo": "Comer con los ojos"}, {"src": "proyectos/thumbnails/by-eye.jpg", "titulo": "By Eye"}, {"src": "proyectos/thumbnails/atli.jpg", "titulo": "Atli"}, {"src": "proyectos/thumbnails/monterrey-revelado.jpg", "titulo": "Monterrey Revelado"}, {"src": "proyectos/thumbnails/ruta-deseada.jpg", "titulo": "Ruta Deseada"}],
-    cuenta: 'Universidad de Monterrey',
-    pie: '',
-    pista: 'Desplázate',
-    navAlto: 60
-  });
+(function(){
+  /* la forma junto al titular cambia cada cierto tiempo; con movimiento reducido se queda fija */
+  var im = document.getElementById('ptForma');
+  if(!im || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  var f = ['ojo','circulo','flecha','asterisco','medio','ojo-cerrado','cuarto','barras','cruz'], i = 0;
+  f.forEach(function(n){ new Image().src = 'assets/formas/' + n + '.svg?v=2'; });
+  setInterval(function(){ i = (i + 1) % f.length; im.src = 'assets/formas/' + f[i] + '.svg?v=2'; }, 1400);
+})();
 </script>
 
 <!-- STATEMENT -->
@@ -355,6 +392,32 @@ footer nav a:hover{color:var(--ink)}
 
 <!-- PROYECTOS -->
 <section class="wrap" id="proyectos">
+  <div class="works">
+    <a class="work rv" href="showcase.html#p-ot26-05">
+      <figure><div class="ph"><img src="proyectos/thumbnails/sana-sana.jpg" alt="" loading="lazy"></div>
+      <figcaption><div><h3>Sana Sana</h3><span class="who">Ana Valeria Pérez, Sofía Jiménez, Cristina Delgado</span></div></figcaption></figure>
+    </a>
+    <a class="work rv" href="showcase.html#p-ot26-19">
+      <figure><div class="ph"><img src="proyectos/thumbnails/curiel-colyer.jpg" alt="" loading="lazy"></div>
+      <figcaption><div><h3>Curiel Colyer</h3><span class="who">María José Gaona, María Durán</span></div></figcaption></figure>
+    </a>
+    <a class="work rv" href="showcase.html#p-ot26-07">
+      <figure><div class="ph"><img src="proyectos/thumbnails/intervalo.jpg" alt="" loading="lazy"></div>
+      <figcaption><div><h3>Intervalo</h3><span class="who">Mariana Rubio, Eugenia Touche</span></div></figcaption></figure>
+    </a>
+    <a class="work rv" href="showcase.html#p-ot26-12">
+      <figure><div class="ph"><img src="proyectos/thumbnails/yours-truly.jpg" alt="" loading="lazy"></div>
+      <figcaption><div><h3>Yours Truly</h3><span class="who">Ana Sofía López, Valeria González</span></div></figcaption></figure>
+    </a>
+    <a class="work rv" href="showcase.html#p-ot26-11">
+      <figure><div class="ph"><img src="proyectos/thumbnails/suena-familiar.jpg" alt="" loading="lazy"></div>
+      <figcaption><div><h3>Suena Familiar</h3><span class="who">Mariana Rodríguez, Ana Lucía Herrera, Ana Lucía Recio</span></div></figcaption></figure>
+    </a>
+    <a class="work rv" href="showcase.html#p-pr26-03">
+      <figure><div class="ph"><img src="proyectos/thumbnails/la-maquina-del-souvenir.jpg" alt="" loading="lazy"></div>
+      <figcaption><div><h3>La Máquina del Souvenir</h3><span class="who">Abraham Espinosa, Alejandra García, Paloma Valdes</span></div></figcaption></figure>
+    </a>
+  </div>
   <div class="more rv"><a href="showcase.html">Ver todo el showcase</a></div>
 </section>
 
