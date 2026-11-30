@@ -487,7 +487,7 @@ a.boton:hover { background: var(--tinta); color: var(--fondo); }
 .falta { color: var(--atencion); }
 a.pa { text-decoration: none; color: inherit; }
 a.pa:hover, a.pa:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
-.pano-datos { padding: 0; border-block: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; border-top: 2px solid var(--tinta); border-bottom: 1px solid var(--tinta); margin: 0 0 40px; }
+.pano-datos { padding: 0; border-block: 0; max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; border-top: 2px solid var(--tinta); border-bottom: 1px solid var(--tinta); margin: 0 0 40px; }
 .pano-datos > div { padding: 14px 16px 16px 0; border-right: 1px solid var(--linea); padding-left: 16px; min-width: 0; }
 .pano-datos > div:first-child { padding-left: 0; }
 .pano-datos > div:last-child { border-right: 0; }
@@ -523,7 +523,7 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
 .acad-pag { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
 .filas-p { list-style: none; margin: 0; padding: 0; }
 .filas-p .persona { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--linea); }
-.filas-p .persona > span { flex: 1; min-width: 0; }
+.filas-p .persona > span:not(.retrato) { flex: 1; min-width: 0; }
 .mas-prof { margin-top: 12px; }
 .mats-a td .cus { margin-bottom: 3px; }
 .mats-a .cu { width: 10px; height: 10px; }

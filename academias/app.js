@@ -579,7 +579,7 @@ function vPanorama() {
     ${dato('Materias con profesor', `${conProf}<small>/${todas.length}</small>`, `${pctDe(conProf, todas.length)}% atendidas`)}
     ${dato('Captura', `${pctDe(capH, caps.length)}<small>%</small>`, `${capH} de ${caps.length} datos`)}
     ${dato('Juntas', js.filter(x => x.cerrada || x.fecha < ahora).length, `${js.filter(x => !x.cerrada && x.fecha >= ahora).length} por venir`)}
-    ${dato('Acuerdos abiertos', abiertos, `${acs.length - abiertos} cumplidos`)}
+    ${dato('Acuerdos abiertos', abiertos, `${acs.length - abiertos} ${acs.length - abiertos === 1 ? 'cumplido' : 'cumplidos'}`)}
   </dl>
   <section class="pano" aria-label="Panorama por academia">
     <div class="pf pcab" aria-hidden="true"><div>Academia</div><div>Equipo</div><div>Plan 2021</div><div>LDVN 2027</div><div>Captura</div><div>Juntas</div><div>Acuerdos</div></div>
@@ -628,7 +628,7 @@ function vAcademia(a) {
     ${dato('Con profesor', `${d.conProf}<small>/${d.ms.length}</small>`, sinProf ? `<b class="falta">${sinProf} sin profesor</b>` : 'todas atendidas')}
     ${dato('Captura', `${pctDe(d.capHechas, d.capTotal)}<small>%</small>`, `${d.capHechas} de ${d.capTotal} datos`)}
     ${dato('Juntas', d.celebradas.length, `${d.proximas.length} por venir`)}
-    ${dato('Acuerdos abiertos', d.acs.length - d.hechos, `${d.hechos} cumplidos`)}
+    ${dato('Acuerdos abiertos', d.acs.length - d.hechos, `${d.hechos} ${d.hechos === 1 ? 'cumplido' : 'cumplidos'}`)}
   </dl>
   <div class="dos acad-pag">
     <div>
@@ -651,7 +651,7 @@ function vAcademia(a) {
       </section>
       <section class="bloque"><h2>Juntas <span class="gris">${d.js.length}</span></h2>
         ${d.proximas.length ? `<h3>Por venir</h3><ul class="lista">${d.proximas.map(x => `<li>${liga(x)}<span class="clave">${fecha(x.fecha)}${x.lugar ? ' · ' + esc(x.lugar) : ''}</span></li>`).join('')}</ul>` : ''}
-        ${d.celebradas.length ? `<h3>Celebradas</h3><ul class="lista">${[...d.celebradas].reverse().slice(0, 5).map(x => `<li>${liga(x)}<span class="clave">${fecha(x.fecha, false)} · ${x.cerrada ? `acta cerrada · ${x.firmas.length} firmas` : 'minuta sin cerrar'}</span></li>`).join('')}</ul>` : ''}
+        ${d.celebradas.length ? `<h3>Celebradas</h3><ul class="lista">${[...d.celebradas].reverse().slice(0, 5).map(x => `<li>${liga(x)}<span class="clave">${fecha(x.fecha, false)} · ${x.cerrada ? `acta cerrada · ${x.firmas.length} ${x.firmas.length === 1 ? 'firma' : 'firmas'}` : 'minuta sin cerrar'}</span></li>`).join('')}</ul>` : ''}
         ${!d.js.length ? '<p class="gris">Esta academia no ha tenido juntas.</p>' : ''}
         ${abiertos.length ? `<h3>Acuerdos abiertos</h3><ul class="lista">${abiertos.map(k => `<li>${esc(k.texto)}<span class="clave">${k.responsable ? esc(k.responsable) + ' · ' : ''}${k.fecha_limite ? 'para el ' + fecha(k.fecha_limite + 'T12:00', false) + ' · ' : ''}${liga(k.j)}</span></li>`).join('')}</ul>` : ''}
         <p class="chico" style="margin-top:14px">${puedeConvocar() && (esDireccion() || YO.academia === a.id) ? `<a href="#juntas" onclick="convocando=true">Convocar una junta</a> · ` : ''}<a href="#juntas" onclick="juntasTab='historial';histAcad='${a.id}'">Historial y reporte</a></p>
