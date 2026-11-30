@@ -3,13 +3,14 @@
    Sin él, usa data.js y guarda las capturas en este navegador. */
 const CFG = new URLSearchParams(location.search).has('local') ? null : window.SUPABASE || null;
 const LS = 'ldvn-capturas-v1';
-const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [] };
+const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [] };
 const LDG = 'LDG 2021', LDVN = 'LDVN 2027';
 const ROLES = { direccion: 'Dirección', lider: 'Líder de academia', profesor: 'Profesor', escolares: 'Servicios Escolares', pendiente: 'Sin rol' };
 
 let D = null, S = structuredClone(VACIO), M = {}, A = {};
 let sb = null, YO = { rol: 'direccion', academia: null, correo: '', nombre: '' };
 let USUARIOS = [], INVITACIONES = [];
+let PREMIOS_OK = true;   // false mientras la base no tenga la tabla de premios
 let PEF_OK = true;    // false mientras la base no tenga la tabla de proyectos PEF
 let TABLERO = true;   // false mientras la base no tenga las tablas del tablero de profesores
 
@@ -78,6 +79,8 @@ async function cargarRemoto() {
   S.miembros = TABLERO ? mi.data.map(x => ({ academia_id: x.academia_id, profesor_id: x.profesor_id })) : [];
   const pf = await t('pef_proyectos').order('id');
   PEF_OK = !pf.error; S.pef = PEF_OK ? pf.data : [];
+  const pm = await t('premios').order('anio', { ascending: false }).order('id', { ascending: false });
+  PREMIOS_OK = !pm.error; S.premios = PREMIOS_OK ? pm.data : [];
   indexar();
   if (esDireccion()) {
     const [u, i] = await Promise.all([sb.from('usuarios').select('*').order('correo'), sb.from('invitaciones').select('*').order('correo')]);
@@ -200,7 +203,7 @@ function alertas() {
 }
 
 /* ---------- navegación ---------- */
-const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', juntas: 'Juntas', pef: 'PEF', resumen: 'Transición', usuarios: 'Usuarios' };
+const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', juntas: 'Juntas', pef: 'PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios' };
 const SUB = { resumen: 'Resumen', dictamen: 'Continuidad y dictamen', equivalencias: 'Equivalencias', alumno: 'Alumno por semestre', alertas: 'Alertas', exportes: 'Exportar' };
 const SOLO_GESTION = ['resumen'];
 const VER_LDVN = false;     // el plan LDVN 2027 no se muestra por ahora en ninguna vista; true lo regresa
@@ -218,7 +221,7 @@ function pintar() {
     `<a href="#${k}" class="${k === v || (k === 'resumen' && v in SUB) ? 'activa' : ''}">${VISTAS[k]}${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('');
   $('sesion').innerHTML = '<a href="/profesores/">← Profesores</a>' + (sb ? `<span>${esc(YO.correo)} · ${ROLES[YO.rol]}${YO.rol === 'lider' && A[YO.academia] ? ' · ' + esc(A[YO.academia].nombre) : ''}</span><button class="suave mini" onclick="salir()">Salir</button>` : '');
   const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>` : '';
-  $('vista').innerHTML = sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
+  $('vista').innerHTML = sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
   pintarFicha();
 }
@@ -398,6 +401,8 @@ function pintarFicha() {
       <button type="button" class="ej-v" onclick="verEjemplo(${e.id})" aria-label="Ver ${esc(e.titulo || 'ejemplo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : `<span class="ej-doc">${ejTipo(e) === 'pdf' ? 'PDF' : 'Liga'}</span>`}</button>
       <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${edCurso ? `<button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
     ${edCurso ? `<p class="ej-alta"><label class="boton-foto">Subir ejemplos<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this)"></label><span class="ayuda">Imágenes o PDF, hasta 20 MB cada uno. Puedes elegir varios.</span></p>` : ''}
+    ${premiosDeMateria(sel).length || edCurso ? `<h3>Premios</h3>${premiosDeMateria(sel).length ? `<ul class="simple">${premiosDeMateria(sel).map(x => `<li><b>${esc([x.distincion, x.premio].filter(Boolean).join(' · '))}</b> <span class="gris">${x.anio}</span>${x.trabajo ? `<span class="clave">${esc(x.trabajo)}${x.alumnos.length ? ' · ' + x.alumnos.map(esc).join(', ') : ''}</span>` : ''}</li>`).join('')}</ul>` : '<p class="gris">Ninguno registrado</p>'}
+    ${puedePremioAlta() ? `<p class="chico" style="margin-top:8px"><a href="#premios" onclick="premioNuevo=true;premioEdita=null;premioOrigen='mat:${sel}';sel=null">Registrar un premio de esta materia</a></p>` : ''}` : ''}
     <h3>Entregables</h3>
     ${entregables(sel).length ? `<ul class="filas">${entregables(sel).map(e => `<li><span>${esc(e.nombre)}${e.competencia ? `<span class="clave">${esc(e.competencia)}</span>` : ''}</span>${quita(puedeEntregables(m), `quitarEntregable(${e.id})`)}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
     ${puedeEntregables(m) ? `<form class="alta corta" data-f="entregables" onsubmit="addEntregable(event)"><input type="text" name="nombre" required placeholder="Entregable" aria-label="Entregable"><input type="text" name="competencia" placeholder="Competencia que evidencia" aria-label="Competencia que evidencia"><button class="suave">Agregar</button></form>` : ''}
@@ -1105,6 +1110,7 @@ function vPef() {
       <div class="pef-t"><p class="at-r">${ETAPAS[p.etapa] || p.etapa}</p><h2>${esc(p.titulo)}</h2>
         ${p.alumnos.length ? `<p class="pef-al">${p.alumnos.map(esc).join(' · ')}</p>` : '<p class="pef-al gris">Sin alumnos capturados</p>'}
         ${p.resumen ? `<p class="pef-res">${esc(p.resumen)}</p>` : ''}
+        ${premiosDePef(p.id).map(x => `<p class="sello"><a href="#premios">${esc([x.distincion, x.premio, x.anio].filter(Boolean).join(' · '))}</a></p>`).join('')}
         <p class="chico pef-ac">${/^https?:\/\//i.test(p.liga) ? `<a href="${esc(p.liga)}" target="_blank" rel="noopener">Ver documento</a>` : ''}${puedePefEditar(p) ? `<a href="javascript:void 0" onclick="pefEdita=${p.id};pefNuevo=false;pintar()">Editar</a>` : ''}</p></div>
       <div class="lugares">${LUGARES.map(l => lugar(p, l)).join('')}</div>
     </article>`);
@@ -1171,6 +1177,113 @@ async function bajaPef(id) {
   if (!p || !puedePefEditar(p) || !confirm(`¿Eliminar el proyecto «${p.titulo}»?`)) return;
   if (await guardar(sb && sb.from('pef_proyectos').delete().eq('id', id)) === false) return;
   S.pef = S.pef.filter(x => x.id !== id); pefEdita = null; if (!sb) guardar(); pintar();
+}
+
+/* ---------- premios y reconocimientos ----------
+   Un premio puede venir de un proyecto de PEF, de un trabajo de una materia, o de ningún lado en particular.
+   Lo registran Dirección, líderes y profesores; lo edita Dirección o quien lo registró. */
+let premioNuevo = false, premioEdita = null, premioAnio = '', premioOrigen = '';
+const premios = () => S.premios || [];
+const puedePremioAlta = () => PREMIOS_OK && ['direccion', 'lider', 'profesor'].includes(YO.rol);
+const puedePremioEditar = p => PREMIOS_OK && (esDireccion() || (!!YO.correo && p.creado_por === YO.correo && YO.rol !== 'escolares'));
+const premioImg = p => (!p.imagen ? '' : /^data:/.test(p.imagen) ? p.imagen : CFG.url + '/storage/v1/object/public/premios/' + p.imagen);
+const premiosDeMateria = c => premios().filter(p => p.materia === c);
+const premiosDePef = id => premios().filter(p => p.pef_id === id);
+
+function vPremios() {
+  const todos = [...premios()].sort((a, b) => b.anio - a.anio || b.id - a.id), hoy = new Date().getFullYear();
+  const anios = [...new Set(todos.map(p => p.anio))];
+  if (premioAnio && !anios.includes(+premioAnio)) premioAnio = '';
+  const ps = premioAnio ? todos.filter(p => p.anio === +premioAnio) : todos;
+  const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
+  const origenVal = p => (p.pef_id ? 'pef:' + p.pef_id : p.materia ? 'mat:' + p.materia : '');
+  const campos = (p = {}) => { const o = p.id ? origenVal(p) : premioOrigen;
+    return `<label class="campo"><span>Premio o certamen</span><input type="text" name="premio" required value="${esc(p.premio || '')}" placeholder="Premio Nacional de Diseño" autocomplete="off"></label>
+      <div class="pef-par"><label class="campo"><span>Distinción</span><input type="text" name="distincion" value="${esc(p.distincion || '')}" placeholder="Primer lugar, finalista, mención…" autocomplete="off"></label>
+      <label class="campo"><span>Año</span><input type="number" name="anio" required min="1990" max="2100" value="${p.anio || hoy}"></label></div>
+      <label class="campo"><span>De dónde salió</span><select name="origen">
+        <option value="">Otro (sin proyecto ni materia)</option>
+        ${pefs().length ? `<optgroup label="Proyecto de PEF">${[...pefs()].reverse().map(x => `<option value="pef:${x.id}" ${o === 'pef:' + x.id ? 'selected' : ''}>${esc(x.titulo)} · ${esc(x.periodo)}</option>`).join('')}</optgroup>` : ''}
+        <optgroup label="Trabajo de una materia">${[...matsVis()].sort(porNombre).map(m => `<option value="mat:${m.clave}" ${o === 'mat:' + m.clave ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('')}</optgroup>
+      </select></label>
+      <label class="campo"><span>Trabajo premiado</span><input type="text" name="trabajo" value="${esc(p.trabajo || '')}" placeholder="Si es un proyecto de PEF se toma su título" autocomplete="off"></label>
+      <label class="campo"><span>Alumnos (uno por renglón)</span><textarea name="alumnos" rows="3">${esc((p.alumnos || []).join('\n'))}</textarea></label>
+      <label class="campo"><span>Liga (opcional)</span><input type="url" name="liga" placeholder="https://" value="${esc(p.liga || '')}" autocomplete="off"></label>
+      <label class="campo"><span>Imagen del trabajo (opcional)</span><input type="file" name="imagen" accept="image/jpeg,image/png,image/webp"></label>`; };
+  const origen = p => { const x = p.pef_id ? pefs().find(q => q.id === p.pef_id) : null, m = p.materia ? M[p.materia] : null;
+    return x ? `<a href="#pef" onclick="pefPeriodo='${esc(x.periodo)}'">PEF · ${esc(x.periodo)}</a>` : m ? `<a href="javascript:abrir('${m.clave}')">${esc(m.nombre)}</a>` : ''; };
+  const tarjeta = p => (premioEdita === p.id && puedePremioEditar(p)
+    ? `<article class="premio edita"><form class="pef-form" onsubmit="guardarPremio(event,${p.id})">${campos(p)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="premioEdita=null;pintar()">Cancelar</button>${p.imagen ? `<button type="button" class="suave" onclick="quitarImagenPremio(${p.id})">Quitar imagen</button>` : ''}<button type="button" class="suave" onclick="bajaPremio(${p.id})">Eliminar premio</button></p></form></article>`
+    : `<article class="premio">
+      ${p.imagen ? `<div class="premio-i"><img src="${esc(premioImg(p))}" alt="" loading="lazy"></div>` : `<div class="premio-i vacia"><span>${esc(p.distincion || 'Premio')}</span></div>`}
+      <p class="at-r">${p.anio}${p.distincion ? ' · ' + esc(p.distincion) : ''}</p>
+      <h2>${esc(p.premio)}</h2>
+      ${p.trabajo ? `<p class="premio-t">${esc(p.trabajo)}</p>` : ''}
+      ${p.alumnos.length ? `<p class="premio-a">${p.alumnos.map(esc).join(' · ')}</p>` : ''}
+      <p class="chico pef-ac">${origen(p)}${/^https?:\/\//i.test(p.liga) ? `<a href="${esc(p.liga)}" target="_blank" rel="noopener">Ver más</a>` : ''}${puedePremioEditar(p) ? `<a href="javascript:void 0" onclick="premioEdita=${p.id};premioNuevo=false;pintar()">Editar</a>` : ''}</p>
+    </article>`);
+  return `<div class="encabezado"><h1>Premios</h1><div class="acciones-acad">
+      ${puedePremioAlta() && !premioNuevo ? `<button type="button" class="suave" onclick="premioNuevo=true;premioEdita=null;premioOrigen='';pintar();document.querySelector('.pef-form input')?.focus()">Nuevo premio</button>` : ''}
+      ${anios.length > 1 ? `<select aria-label="Año" onchange="premioAnio=this.value;pintar()"><option value="">Todos los años</option>${anios.map(a => `<option ${String(a) === String(premioAnio) ? 'selected' : ''}>${a}</option>`).join('')}</select>` : ''}
+    </div></div>
+  ${!PREMIOS_OK ? '<p class="nota-p">El apartado de premios todavía no está activado en la base.</p>' : ''}
+  <dl class="datos pano-datos pano-4">
+    ${dato('Premios', todos.length, anios.length ? `desde ${Math.min(...anios)}` : 'ninguno registrado')}
+    ${dato(`En ${hoy}`, todos.filter(p => p.anio === hoy).length, `${todos.filter(p => p.anio === hoy - 1).length} en ${hoy - 1}`)}
+    ${dato('De proyectos PEF', todos.filter(p => p.pef_id).length)}
+    ${dato('De materias', todos.filter(p => p.materia && !p.pef_id).length, `${new Set(todos.filter(p => p.materia).map(p => p.materia)).size} materias con premio`)}
+  </dl>
+  ${premioNuevo && puedePremioAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPremio(event,null)"><h2>Nuevo premio</h2>${campos()}<p class="pef-bot"><button>Registrar premio</button><button type="button" class="suave" onclick="premioNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
+  ${ps.length ? [...new Set(ps.map(p => p.anio))].map(a => `<section class="premios-a"><h2 class="premios-anio">${a} <span class="gris">${ps.filter(p => p.anio === a).length}</span></h2><div class="premios">${ps.filter(p => p.anio === a).map(tarjeta).join('')}</div></section>`).join('')
+    : `<p class="gris">Aún no hay premios registrados.${puedePremioAlta() ? ' Empieza con «Nuevo premio».' : ''}</p>`}`;
+}
+async function guardarPremio(ev, id) {
+  ev.preventDefault();
+  const f = ev.target, liga = f.liga.value.trim(), o = f.origen.value, file = f.imagen.files[0];
+  if (liga && !/^https?:\/\//i.test(liga)) return aviso('La liga debe empezar con https://');
+  const pefId = o.startsWith('pef:') ? +o.slice(4) : null, proy = pefId ? pefs().find(x => x.id === pefId) : null;
+  const fila = { premio: f.premio.value.trim().replace(/\s+/g, ' '), distincion: f.distincion.value.trim(), anio: +f.anio.value, trabajo: f.trabajo.value.trim() || (proy ? proy.titulo : ''),
+    alumnos: lineas(f.alumnos.value).length ? lineas(f.alumnos.value) : (proy ? proy.alumnos : []), materia: o.startsWith('mat:') ? o.slice(4) : null, pef_id: pefId, liga };
+  if (!fila.premio || !fila.anio) return;
+  const viejo = id == null ? null : premios().find(x => x.id === id);
+  if (id == null ? !puedePremioAlta() : !viejo || !puedePremioEditar(viejo)) return;
+  if (file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return aviso('La imagen debe ser JPG o PNG');
+    let blob; try { blob = await achicarEjemplo(file); } catch (e) { return aviso('No se pudo leer esa imagen'); }
+    if (sb) {
+      const ruta = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const up = await sb.storage.from('premios').upload(ruta, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+      if (up.error) return aviso('No se subió la imagen: ' + up.error.message);
+      fila.imagen = ruta;
+    } else fila.imagen = await aDataUrl(blob);
+  }
+  if (id == null) {
+    const nuevo = await crear('premios', fila);
+    if (!nuevo) { if (sb && fila.imagen) sb.storage.from('premios').remove([fila.imagen]); return; }
+    S.premios.push({ imagen: null, creado_por: YO.correo || '', ...nuevo }); if (!sb) guardar();
+    premioNuevo = false; premioOrigen = '';
+  } else {
+    if (await guardar(sb && sb.from('premios').update(fila).eq('id', id)) === false) return;
+    if (sb && file && viejo.imagen) sb.storage.from('premios').remove([viejo.imagen]);
+    Object.assign(viejo, fila); if (!sb) guardar();
+    premioEdita = null;
+  }
+  pintar();
+}
+async function quitarImagenPremio(id) {
+  const p = premios().find(x => x.id === id);
+  if (!p || !p.imagen || !puedePremioEditar(p)) return;
+  const vieja = p.imagen;
+  if (await guardar(sb && sb.from('premios').update({ imagen: null }).eq('id', id)) === false) return;
+  p.imagen = null; if (!sb) guardar(); else sb.storage.from('premios').remove([vieja]);
+  pintar();
+}
+async function bajaPremio(id) {
+  const p = premios().find(x => x.id === id);
+  if (!p || !puedePremioEditar(p) || !confirm(`¿Eliminar el premio «${p.premio}»?`)) return;
+  if (await guardar(sb && sb.from('premios').delete().eq('id', id)) === false) return;
+  if (sb && p.imagen) sb.storage.from('premios').remove([p.imagen]);
+  S.premios = S.premios.filter(x => x.id !== id); premioEdita = null; if (!sb) guardar(); pintar();
 }
 
 /* ---------- juntas, minutas y firmas ---------- */
