@@ -188,7 +188,7 @@ function alertas() {
     if (!continuidad(a.id)) add('Sin medir', 'Continuidad sin medir: faltan planes analíticos 2021', { academia: a.id, id: 'c' + a.id });
   }
   const veces = {};
-  for (const a of D.academias) for (const p of [...a.lider.split(' y '), ...a.apoyo]) (veces[p] = veces[p] || []).push(a.nombre);
+  for (const a of D.academias) for (const p of [...lideresDe(a), ...a.apoyo]) (veces[p] = veces[p] || []).push(a.nombre);
   for (const [p, as] of Object.entries(veces)) if (as.length >= 3) add('Academias', `${p} aparece en ${as.length} academias: ${as.join(', ')}`, { id: p });
   for (const m of mats(LDG)) if (!(S.imparte[m.clave] || []).length) add('Sin profesor asignado', 'Falta capturar quién la imparte', { clave: m.clave, g: 'capturar' });
   add('Entregables contra perfil de egreso', 'Falta cargar las competencias del perfil de egreso LDVN', { id: 'egreso' });
@@ -371,7 +371,7 @@ function pintarFicha() {
     ${tab === 'periodo' ? `
     <h3>Academia</h3>
     <p>${ac ? ac.id + ' ' + esc(ac.nombre) : '<span class="gris">Sin academia</span>'}</p>
-    ${ac ? `${ac.lider.split(' y ').map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(l)}</b><span class="clave">Líder de academia</span></span></div>`).join('')}<p class="chico gris">Apoyo: ${esc(ac.apoyo.join(', '))}</p>` : ''}
+    ${ac ? `${lideresDe(ac).map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(l)}</b><span class="clave">Líder de academia</span></span></div>`).join('')}<p class="chico gris">Apoyo: ${esc(ac.apoyo.join(', '))}</p>` : ''}
     <h3>Quién la imparte</h3>
     ${imparten(sel).length ? `<ul class="filas">${imparten(sel).map((x, i) => `<li><span>${esc(x.nombre || x.correo)}${x.nombre ? `<span class="clave">${esc(x.correo)}</span>` : ''}</span>${quita(edita, `quitarImparte(${i})`)}</li>`).join('')}</ul>` : '<p class="gris">Sin asignar</p>'}
     ${edita ? `<form class="alta corta" data-f="imparte" onsubmit="addImparte(event)"><input type="text" name="nombre" placeholder="Nombre" aria-label="Nombre"><input type="text" name="correo" required placeholder="Correo con el que entra" aria-label="Correo" inputmode="email" autocapitalize="off"><button class="suave">Agregar</button></form>` : ''}
@@ -521,59 +521,140 @@ const retrato = (nombre, cls = '') => {
 };
 let planMatriz = LDG;
 
-/* ---------- tablero de profesores ----------
-   Dirección y líderes dan de alta profesores y los ponen en una academia arrastrando la tarjeta
-   (o eligiéndola y pulsando «Poner aquí»). Un líder solo mueve en su academia; la base lo vuelve a comprobar. */
-let selProf = null, buscaProf = '';
+/* ---------- tablero de academias ----------
+   Dos bancos (profesores y materias) y las academias como zonas donde se sueltan las tarjetas.
+   Dirección: da de alta academias, arrastra materias, profesores y líderes en todas.
+   Líder: da de alta profesores y los pone o quita solo en su academia. La base lo vuelve a comprobar. */
+let selProf = null, selMat = null, buscaProf = '', buscaMat = '', banco = 'profesores', nuevaAcad = false;
 const porNombre = (x, y) => x.nombre.localeCompare(y.nombre, 'es');
 const profes = () => S.profesores || [];
 const miembros = id => (S.miembros || []).filter(x => x.academia_id === id).map(x => profes().find(p => p.id === x.profesor_id)).filter(Boolean).sort(porNombre);
 const academiasDe = pid => (S.miembros || []).filter(x => x.profesor_id === pid).map(x => x.academia_id).sort((x, y) => x - y);
 const puedeAcademia = id => TABLERO && (esDireccion() || (YO.rol === 'lider' && YO.academia === id));
 const puedeAlta = () => TABLERO && (esDireccion() || (YO.rol === 'lider' && YO.academia != null));
+const lideresDe = a => a.lider.split(' y ').map(l => l.trim()).filter(Boolean);
 
 function vAcademias() {
-  const op = (v, t) => `<button class="${planMatriz === v ? 'on' : ''}" onclick="planMatriz='${v}';pintar()">${t}</button>`;
-  const edita = puedeAlta(), elegido = profes().find(p => p.id === selProf) || null;
-  if (!elegido) selProf = null;
-  const q = norm(buscaProf);
-  const plantel = !edita ? '' : `<section class="plantel" data-zona="" aria-label="Profesores">
-    <h2>Profesores <span class="cuenta-p">${profes().length}</span></h2>
-    <form class="alta-p" onsubmit="altaProfesor(event)">
+  const op = (v, t) => `<button class="${planMatriz === v ? 'on' : ''}" onclick="planMatriz='${v}';selMat=null;pintar()">${t}</button>`;
+  const edita = puedeAlta(), dir = esDireccion();
+  const elegido = profes().find(p => p.id === selProf) || null, matEl = selMat && M[selMat] ? M[selMat] : null;
+  if (!elegido) selProf = null; if (!matEl) selMat = null;
+  if (!dir) banco = 'profesores';
+  const qp = norm(buscaProf), qm = norm(buscaMat);
+
+  const listaProf = () => `<form class="alta-p" onsubmit="altaProfesor(event)">
       <input type="text" name="nombre" required placeholder="Nombre completo" aria-label="Nombre completo" autocomplete="off">
       <input type="email" name="correo" placeholder="Correo (opcional)" aria-label="Correo" autocomplete="off">
       <button>Dar de alta</button>
     </form>
-    ${profes().length > 6 ? `<input class="busca-p" type="search" placeholder="Buscar" aria-label="Buscar profesor" value="${esc(buscaProf)}" oninput="filtraProf(this.value)">` : ''}
+    ${profes().length > 6 ? `<input class="busca-p" type="search" placeholder="Buscar profesor" aria-label="Buscar profesor" value="${esc(buscaProf)}" oninput="filtraBanco('prof',this.value)">` : ''}
     ${profes().length ? `<ul class="lista-p">${[...profes()].sort(porNombre).map(p => {
-      const en = academiasDe(p.id);
-      return `<li class="tarjeta-p ${p.id === selProf ? 'elegida' : ''}" data-prof="${p.id}" data-de="" data-mueve data-n="${esc(norm(p.nombre + ' ' + p.correo))}" ${q && !norm(p.nombre + ' ' + p.correo).includes(q) ? 'hidden' : ''}>
+      const en = academiasDe(p.id), n = norm(p.nombre + ' ' + p.correo);
+      return `<li class="tarjeta-p ${p.id === selProf ? 'elegida' : ''}" data-prof="${p.id}" data-de="" data-mueve data-n="${esc(n)}" ${qp && !n.includes(qp) ? 'hidden' : ''}>
         <span class="asa" aria-hidden="true"></span>${retrato(p.nombre, 'mini')}
         <button type="button" class="elige" aria-pressed="${p.id === selProf}" onclick="elegirProf(${p.id})"><b>${esc(p.nombre)}</b><span class="clave ${en.length ? '' : 'falta'}">${en.length ? en.map(i => esc(A[i]?.nombre || i)).join(' · ') : 'Sin academia'}</span></button>
-        ${esDireccion() && p.id === selProf ? `<button type="button" class="suave mini" onclick="bajaProfesor(${p.id})">Dar de baja</button>` : ''}</li>`; }).join('')}</ul>`
-      : `<p class="gris chico">Aún no hay profesores dados de alta.</p>${esDireccion() && semilla().length ? `<button type="button" class="suave" onclick="sembrar()">Traer los ${semilla().length} nombres ya capturados</button>` : ''}`}
-    ${elegido ? `<p class="chico pista-p">Elegiste a <b>${esc(elegido.nombre)}</b>. Pulsa «Poner aquí» en una academia.</p>` : (profes().length ? '<p class="chico gris pista-p">Arrastra una tarjeta a una academia, o elígela y pulsa «Poner aquí».</p>' : '')}
+        ${dir && p.id === selProf ? `<button type="button" class="suave mini" onclick="bajaProfesor(${p.id})">Dar de baja</button>` : ''}</li>`; }).join('')}</ul>`
+      : `<p class="gris chico">Aún no hay profesores dados de alta.</p>${dir && semilla().length ? `<button type="button" class="suave" onclick="sembrar()">Traer los ${semilla().length} nombres ya capturados</button>` : ''}`}
+    <p class="chico pista-p ${elegido ? '' : 'gris'}">${elegido ? `Elegiste a <b>${esc(elegido.nombre)}</b>. Pulsa «Poner aquí» en una academia.` : (profes().length ? 'Arrastra una tarjeta a una academia, o elígela y pulsa «Poner aquí».' : '')}</p>`;
+
+  const listaMat = () => {
+    const ms = mats(planMatriz), sin = ms.filter(m => academiaDe(m) == null).length;
+    return `<p class="chico gris resumen-m">${ms.length} materias del ${planMatriz === LDG ? 'plan 2021' : 'plan LDVN 2027'}${sin ? ` · <b class="falta">${sin} sin academia</b>` : ''}</p>
+    <input class="busca-p" type="search" placeholder="Buscar materia" aria-label="Buscar materia" value="${esc(buscaMat)}" oninput="filtraBanco('mat',this.value)">
+    <ul class="lista-p">${[...ms].sort((x, y) => (academiaDe(x) == null ? 0 : 1) - (academiaDe(y) == null ? 0 : 1) || porNombre(x, y)).map(m => {
+      const ac = academiaDe(m), n = norm(m.nombre + ' ' + m.clave);
+      return `<li class="tarjeta-p tarjeta-m ${m.clave === selMat ? 'elegida' : ''}" data-mat="${esc(m.clave)}" data-de="${ac ?? ''}" data-mueve data-n="${esc(n)}" ${qm && !n.includes(qm) ? 'hidden' : ''}>
+        <span class="asa" aria-hidden="true"></span>
+        <button type="button" class="elige" aria-pressed="${m.clave === selMat}" onclick="elegirMat('${esc(m.clave)}')"><b>${esc(m.nombre)}</b><span class="clave ${ac == null ? 'falta' : ''}">${esc(m.clave)}${m.semestre ? ' · sem. ' + m.semestre : ''} · ${ac == null ? 'Sin academia' : esc(A[ac]?.nombre || ac)}</span></button></li>`; }).join('')}</ul>
+    <p class="chico pista-p ${matEl ? '' : 'gris'}">${matEl ? `Elegiste <b>${esc(matEl.nombre)}</b>. Pulsa «Poner aquí» en una academia.` : 'Arrastra una materia a una academia; suéltala aquí para dejarla sin academia.'}</p>`;
+  };
+
+  const plantel = !edita ? '' : `<section class="plantel" data-zona="" aria-label="Bancos">
+    ${dir ? `<div class="segmento banco-tabs"><button class="${banco === 'profesores' ? 'on' : ''}" onclick="banco='profesores';pintar()">Profesores<b>${profes().length}</b></button><button class="${banco === 'materias' ? 'on' : ''}" onclick="banco='materias';pintar()">Materias<b>${mats(planMatriz).length}</b></button></div>`
+      : `<h2>Profesores <span class="cuenta-p">${profes().length}</span></h2>`}
+    ${banco === 'materias' ? listaMat() : listaProf()}
   </section>`;
-  const falta = !TABLERO && (esDireccion() || YO.rol === 'lider') ? '<p class="nota-p">El tablero de profesores todavía no está activado en la base. Mientras tanto, las academias se ven como antes.</p>' : '';
-  return `<div class="encabezado"><h1>Academias</h1><div class="segmento">${op(LDG, 'Plan 2021')}${op(LDVN, 'LDVN 2027')}</div></div>${falta}
+
+  const falta = !TABLERO && (dir || YO.rol === 'lider') ? '<p class="nota-p">El tablero todavía no está activado en la base. Mientras tanto, las academias se ven como antes.</p>' : '';
+  const alta = !dir || !TABLERO ? '' : (nuevaAcad
+    ? `<form class="alta nueva-acad" onsubmit="altaAcademia(event)"><input type="text" name="nombre" required placeholder="Nombre de la academia" aria-label="Nombre de la academia" autocomplete="off"><button>Crear</button><button type="button" class="suave" onclick="nuevaAcad=false;pintar()">Cancelar</button></form>`
+    : `<button type="button" class="suave" onclick="nuevaAcad=true;pintar();document.querySelector('.nueva-acad input')?.focus()">Nueva academia</button>`);
+
+  return `<div class="encabezado"><h1>Academias</h1><div class="acciones-acad">${alta}<div class="segmento">${op(LDG, 'Plan 2021')}${op(LDVN, 'LDVN 2027')}</div></div></div>${falta}
   <div class="tablero ${edita ? '' : 'solo'}">${plantel}
   <div class="matriz">${D.academias.map(a => {
-    const ms = mats(planMatriz).filter(m => academiaDe(m) === a.id), ls = a.lider.split(' y '), eq = miembros(a.id), puede = puedeAcademia(a.id);
+    const ms = mats(planMatriz).filter(m => academiaDe(m) === a.id), ls = lideresDe(a), eq = miembros(a.id), puede = puedeAcademia(a.id), admin = dir && TABLERO;
     const dentro = elegido && eq.some(p => p.id === elegido.id);
-    return `<article class="celda ${puede ? 'mia' : ''}" data-zona="${a.id}" ${puede ? 'data-puede' : ''}><div class="fotos">${ls.map(l => retrato(l)).join('')}</div>
-      <h2>${esc(a.nombre)}</h2><p class="lider">${ls.map(esc).join('<br>')}</p>
+    return `<article class="celda ${puede ? 'mia' : ''}" data-zona="${a.id}" ${puede ? 'data-puede' : ''}>
+      ${ls.length ? `<div class="fotos">${ls.map(l => retrato(l)).join('')}</div>` : ''}
+      <h2>${esc(a.nombre)}</h2>
+      <div class="lideres" ${admin ? `data-lider="${a.id}"` : ''}>
+        ${ls.length ? ls.map((l, i) => `<span class="lider-n">${esc(l)}${admin ? `<button type="button" class="x" aria-label="Quitar a ${esc(l)} como líder de ${esc(a.nombre)}" onclick="quitarLider(${a.id},${i})">×</button>` : ''}</span>`).join('') : `<span class="gris chico">Sin líder</span>`}
+        ${admin ? `<span class="hueco-l">${ls.length ? 'Suelta aquí otro líder' : 'Suelta aquí al líder'}</span>` : ''}
+      </div>
+      ${admin && elegido ? `<button type="button" class="suave mini pon-l" onclick="ponerLider(${a.id},${elegido.id})">Hacer líder</button>` : ''}
       ${eq.length ? `<ul class="equipo">${eq.map(p => `<li class="chip-p" data-prof="${p.id}" data-de="${a.id}" ${puede ? 'data-mueve' : ''} title="${esc(p.correo)}">${puede ? '<span class="asa" aria-hidden="true"></span>' : ''}<span>${esc(p.nombre)}</span>${puede ? `<button type="button" class="x" aria-label="Quitar a ${esc(p.nombre)} de ${esc(a.nombre)}" onclick="quitarProfesor(${p.id},${a.id})">×</button>` : ''}</li>`).join('')}</ul>`
         : (a.apoyo.length ? `<p class="chico gris">Apoyo: ${esc(a.apoyo.join(', '))}</p>` : '')}
       ${puede && !eq.length ? '<p class="hueco">Suelta aquí a un profesor</p>' : ''}
       ${puede && elegido && !dentro ? `<button type="button" class="pon" onclick="ponerProfesor(${elegido.id},${a.id})">Poner aquí</button>` : ''}
-      ${ms.length ? `<ul class="simple chico">${ms.map(m => `<li>${enlaceMat(m.clave)}</li>`).join('')}</ul>` : ''}</article>`;
+      ${ms.length ? `<ul class="simple chico materias-a">${ms.map(m => `<li ${admin ? `class="mat-a" data-mat="${esc(m.clave)}" data-de="${a.id}" data-mueve` : ''}>${admin ? '<span class="asa" aria-hidden="true"></span>' : ''}${enlaceMat(m.clave)}</li>`).join('')}</ul>` : (admin ? '<p class="hueco">Suelta aquí una materia</p>' : '')}
+      ${admin && matEl && academiaDe(matEl) !== a.id ? `<button type="button" class="pon" onclick="ponerMateria('${esc(matEl.clave)}',${a.id})">Poner aquí</button>` : ''}
+      ${admin ? `<p class="admin-a"><button type="button" class="suave mini" onclick="renombrarAcademia(${a.id})">Renombrar</button><button type="button" class="suave mini" onclick="bajaAcademia(${a.id})">Eliminar</button></p>` : ''}</article>`;
   }).join('')}</div></div>`;
 }
-function elegirProf(id) { if (arrastro) return; selProf = selProf === id ? null : id; pintar(); }
-function filtraProf(v) {
-  buscaProf = v; const q = norm(v);
+function elegirProf(id) { if (arrastro) return; selMat = null; selProf = selProf === id ? null : id; pintar(); }
+function elegirMat(c) { if (arrastro) return; selProf = null; selMat = selMat === c ? null : c; pintar(); }
+function filtraBanco(cual, v) {
+  if (cual === 'mat') buscaMat = v; else buscaProf = v;
+  const q = norm(v);
   for (const li of document.querySelectorAll('.lista-p .tarjeta-p')) li.hidden = !!q && !li.dataset.n.includes(q);
 }
+
+/* ----- academias: alta, nombre, baja y líderes (solo Dirección) ----- */
+async function altaAcademia(ev) {
+  ev.preventDefault();
+  const nombre = ev.target.nombre.value.trim().replace(/\s+/g, ' ');
+  if (!nombre || !esDireccion()) return;
+  if (D.academias.some(a => norm(a.nombre) === norm(nombre))) return aviso('Ya hay una academia con ese nombre');
+  const fila = { id: Math.max(-1, ...D.academias.map(a => a.id)) + 1, nombre, lider: '', apoyo: [], lectura: '' };
+  if (await guardar(sb && sb.from('academias').insert(fila)) === false) return;
+  D.academias.push(fila); indexar(); nuevaAcad = false; pintar();
+}
+async function renombrarAcademia(id) {
+  const a = A[id], nombre = (prompt('Nombre de la academia', a.nombre) || '').trim().replace(/\s+/g, ' ');
+  if (!nombre || nombre === a.nombre || !esDireccion()) return;
+  if (await guardar(sb && sb.from('academias').update({ nombre }).eq('id', id)) === false) return;
+  a.nombre = nombre; pintar();
+}
+async function bajaAcademia(id) {
+  const a = A[id], ms = D.materias.filter(m => m.academia === id).length, ps = miembros(id).length;
+  if (!esDireccion() || !confirm(`¿Eliminar la academia «${a.nombre}»?` + (ms || ps ? ` Sus ${ms} materias quedan sin academia y sus ${ps} profesores salen de ella.` : ''))) return;
+  if (await guardar(sb && sb.from('academias').delete().eq('id', id)) === false) return;
+  D.academias = D.academias.filter(x => x.id !== id);
+  for (const m of D.materias) if (m.academia === id) { m.academia = null; if (!sb) S.academia[m.clave] = ''; }
+  S.miembros = S.miembros.filter(x => x.academia_id !== id);
+  indexar(); if (!sb) guardar(); pintar();
+}
+async function setLideres(id, lista) {
+  const a = A[id], lider = lista.join(' y ');
+  a.lider = lider; pintar();
+  await guardar(sb && sb.from('academias').update({ lider }).eq('id', id));
+}
+function ponerLider(aid, pid) {
+  const p = profes().find(x => x.id === pid), a = A[aid];
+  if (!p || !a || !esDireccion()) return;
+  if (lideresDe(a).some(l => mismoNombre(l, p.nombre) || norm(l) === norm(p.nombre))) return aviso('Ya es líder de esa academia');
+  selProf = null; setLideres(aid, [...lideresDe(a), p.nombre]);
+}
+function quitarLider(aid, i) { if (esDireccion()) setLideres(aid, lideresDe(A[aid]).filter((_, k) => k !== i)); }
+
+/* ----- materias: a qué academia pertenece (solo Dirección) ----- */
+function ponerMateria(c, aid) {
+  if (!esDireccion() || !M[c]) return aviso('Solo Dirección mueve materias');
+  selMat = null; setAcademia(c, aid == null ? '' : String(aid));
+}
+
+/* ----- profesores ----- */
 async function altaProfesor(ev) {
   ev.preventDefault();
   const f = ev.target, nombre = f.nombre.value.trim().replace(/\s+/g, ' '), correo = f.correo.value.trim().toLowerCase();
@@ -587,10 +668,10 @@ async function altaProfesor(ev) {
   } else { p = { id: Date.now(), nombre, correo }; S.profesores.push(p); guardar(); }
   buscaProf = '';
   if (YO.rol === 'lider' && !esDireccion()) await ponerProfesor(p.id, YO.academia);   // el líder da de alta para su academia
-  else { selProf = p.id; pintar(); }
+  else { selProf = p.id; selMat = null; pintar(); }
   document.querySelector('.alta-p input')?.focus();
 }
-/* de: academia de la que viene la tarjeta (mover); null si viene de la lista (se agrega) */
+/* de: academia de la que viene la tarjeta (mover); null si viene del banco (se agrega) */
 async function ponerProfesor(pid, aid, de = null) {
   if (!puedeAcademia(aid)) return aviso('Solo puedes poner profesores en tu academia');
   const ya = S.miembros.some(x => x.academia_id === aid && x.profesor_id === pid);
@@ -616,7 +697,7 @@ async function bajaProfesor(pid) {
   selProf = null; pintar();
   await guardar(sb && sb.from('profesores').delete().eq('id', pid));
 }
-/* Punto de partida: los apoyos de cada academia y quienes ya imparten sus materias */
+/* Punto de partida: líderes, apoyos y quienes ya imparten materias */
 function semilla() {
   const r = [];
   const add = (nombre, correo, aid) => {
@@ -626,7 +707,7 @@ function semilla() {
     p.correo = p.correo || correo || '';
     if (aid != null && !p.academias.includes(aid)) p.academias.push(aid);
   };
-  for (const a of D.academias) a.apoyo.forEach(x => add(x, '', a.id));
+  for (const a of D.academias) { lideresDe(a).forEach(x => add(x, '', null)); a.apoyo.forEach(x => add(x, '', a.id)); }
   for (const m of D.materias) if (m.academia != null) imparten(m.clave).forEach(x => add(x.nombre, x.correo, m.academia));
   return r;
 }
@@ -648,13 +729,22 @@ async function sembrar() {
 
 /* arrastre con puntero: ratón sobre toda la tarjeta, dedo sobre el asa (para no estorbar el desplazamiento) */
 let arr = null, arrastro = false;
-const zonaVale = (z, de) => !!z && (z.dataset.zona === '' ? de != null && puedeAcademia(de) : puedeAcademia(+z.dataset.zona) && +z.dataset.zona !== de);
+/* dónde puede caer lo que se arrastra: un profesor, en el renglón de líderes (Dirección) o en una academia; una materia, en una academia */
+function destino(el, a) {
+  if (!el) return null;
+  if (a.tipo === 'prof' && esDireccion()) { const l = el.closest('[data-lider]'); if (l) return l; }
+  const z = el.closest('[data-zona]');
+  if (!z) return null;
+  const id = z.dataset.zona;
+  if (a.tipo === 'mat') return esDireccion() && (id === '' ? a.de != null : +id !== a.de) ? z : null;
+  return (id === '' ? a.de != null && puedeAcademia(a.de) : puedeAcademia(+id) && +id !== a.de) ? z : null;
+}
 document.addEventListener('pointerdown', e => {
-  const c = e.target.closest && e.target.closest('[data-prof][data-mueve]');
-  if (!c || e.button !== 0 || e.target.closest('button:not(.elige), a, input')) return;
+  const c = e.target.closest && e.target.closest('[data-mueve]');
+  if (!c || e.button !== 0 || e.target.closest('button:not(.elige), input')) return;
   if (e.pointerType === 'touch' && !e.target.closest('.asa')) return;
-  const r = c.getBoundingClientRect();
-  arr = { el: c, pid: +c.dataset.prof, de: c.dataset.de === '' ? null : +c.dataset.de, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, id: e.pointerId, on: false, zona: null };
+  const r = c.getBoundingClientRect(), mat = c.hasAttribute('data-mat');
+  arr = { el: c, tipo: mat ? 'mat' : 'prof', ref: mat ? c.dataset.mat : +c.dataset.prof, de: c.dataset.de === '' ? null : +c.dataset.de, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, id: e.pointerId, on: false, zona: null };
 });
 document.addEventListener('pointermove', e => {
   if (!arr || e.pointerId !== arr.id) return;
@@ -662,14 +752,13 @@ document.addEventListener('pointermove', e => {
     if (Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 6) return;
     arr.on = true;
     arr.sombra = arr.el.cloneNode(true);
-    arr.sombra.classList.add('fantasma'); arr.sombra.style.width = arr.w + 'px';
+    arr.sombra.classList.add('fantasma'); arr.sombra.style.width = Math.min(arr.w, 320) + 'px';
     document.body.appendChild(arr.sombra);
     document.body.classList.add('arrastrando'); arr.el.classList.add('origen');
-    for (const z of document.querySelectorAll('[data-zona]')) z.classList.toggle('vale', zonaVale(z, arr.de));
+    for (const z of document.querySelectorAll('[data-zona], [data-lider]')) z.classList.toggle('vale', destino(z, arr) === z);
   }
-  arr.sombra.style.transform = `translate(${e.clientX - arr.dx}px,${e.clientY - arr.dy}px)`;
-  const z = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-zona]') || null;
-  const vale = zonaVale(z, arr.de) ? z : null;
+  arr.sombra.style.transform = `translate(${e.clientX - Math.min(arr.dx, 300)}px,${e.clientY - arr.dy}px)`;
+  const vale = destino(document.elementFromPoint(e.clientX, e.clientY), arr);
   if (vale !== arr.zona) { arr.zona?.classList.remove('sobre'); vale?.classList.add('sobre'); arr.zona = vale; }
   if (e.clientY < 70) scrollBy(0, -14); else if (e.clientY > innerHeight - 70) scrollBy(0, 14);
 });
@@ -679,13 +768,19 @@ function soltarArrastre(e) {
   if (!a.on) return;
   a.sombra.remove(); a.el.classList.remove('origen');
   document.body.classList.remove('arrastrando');
-  for (const z of document.querySelectorAll('[data-zona]')) z.classList.remove('vale', 'sobre');
-  arrastro = true; setTimeout(() => (arrastro = false), 0);   // el clic que sigue al soltar no elige la tarjeta
+  for (const z of document.querySelectorAll('[data-zona], [data-lider]')) z.classList.remove('vale', 'sobre');
+  arrastro = true; setTimeout(() => (arrastro = false), 0);   // el clic que sigue al soltar no elige la tarjeta ni abre la ficha
   if (e.type !== 'pointerup' || !a.zona) return;
-  if (a.zona.dataset.zona === '') quitarProfesor(a.pid, a.de); else ponerProfesor(a.pid, +a.zona.dataset.zona, a.de);
+  const z = a.zona;
+  if (z.hasAttribute('data-lider')) return ponerLider(+z.dataset.lider, a.ref);
+  const id = z.dataset.zona === '' ? null : +z.dataset.zona;
+  if (a.tipo === 'mat') return ponerMateria(a.ref, id);
+  if (id == null) quitarProfesor(a.ref, a.de); else ponerProfesor(a.ref, id, a.de);
 }
 document.addEventListener('pointerup', soltarArrastre);
 document.addEventListener('pointercancel', soltarArrastre);
+/* tras arrastrar una materia, su liga no debe abrir la ficha */
+document.addEventListener('click', e => { if (arrastro && e.target.closest('[data-mueve]')) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 /* ---------- juntas, minutas y firmas ---------- */
 let selJunta = null, fichaTab = null;   // fichaTab: pestaña elegida en la ficha; null = la que toca según el plan

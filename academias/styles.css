@@ -444,3 +444,29 @@ a.boton:hover { background: var(--tinta); color: var(--fondo); }
   .asa { width: 20px; height: 30px; background-position: 5px 6px; }
 }
 @media print { .plantel, .pon, .hueco, .chip-p .x, .asa { display: none !important; } }
+
+/* tablero general: bancos, alta de academias, líderes y materias arrastrables */
+.acciones-acad { display: flex; gap: 12px 16px; align-items: center; flex-wrap: wrap; }
+.acciones-acad .alta { margin: 0; }
+.acciones-acad .alta input { min-width: 220px; border: 1px solid var(--linea); border-radius: 4px; padding: 7px 9px; background: var(--campo); }
+.banco-tabs { margin-bottom: 14px; }
+.banco-tabs button { flex: 1; }
+.resumen-m { margin: 0 0 8px; }
+.resumen-m .falta, .tarjeta-p .falta { color: var(--atencion); font-weight: 400; }
+.tarjeta-m .elige b { font-weight: 500; font-size: .92rem; }
+.lideres { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0 6px; min-height: 28px; }
+.lider-n { display: inline-flex; align-items: center; gap: 2px; }
+.lider-n .x { background: none; color: var(--gris); border: 0; padding: 0; width: 22px; height: 22px; font-size: 1rem; line-height: 1; font-family: var(--sans); border-radius: 4px; }
+.lider-n .x:hover, .lider-n .x:focus-visible { background: var(--tinta) !important; color: var(--fondo) !important; }
+.hueco-l { display: none; font-size: .8rem; color: var(--gris); border: 1px dashed var(--tinta); padding: 3px 8px; }
+.arrastrando .lideres.vale .hueco-l { display: inline-block; }
+.arrastrando .lideres.vale { outline: 0; }
+.arrastrando .lideres.sobre { background: var(--tinta); box-shadow: 0 0 0 6px var(--tinta); color: var(--fondo); }
+.arrastrando .lideres.sobre .hueco-l, .arrastrando .lideres.sobre .gris { color: var(--fondo); border-color: var(--fondo); }
+.pon-l { margin-bottom: 6px; }
+.celda .materias-a { list-style: none; padding-left: 0; }
+.mat-a { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; cursor: grab; user-select: none; -webkit-user-select: none; }
+.mat-a .asa { align-self: center; }
+.admin-a { display: flex; gap: 6px; margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--linea); }
+.fantasma.mat-a, .fantasma.tarjeta-m { font-size: .9rem; }
+@media print { .admin-a, .hueco-l, .pon-l, .acciones-acad .suave, .acciones-acad form { display: none !important; } }
