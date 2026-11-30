@@ -10,7 +10,7 @@
 <link rel="icon" href="/assets/favicon.svg?v=5" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/espacio.css?v=20261129a">
 <link rel="stylesheet" href="/assets/ldvn.css?v=20261129e">
-<link rel="stylesheet" href="/praxis/praxis.css?v=20261129b">
+<link rel="stylesheet" href="/praxis/praxis.css?v=20261129c">
 </head>
 <body class="praxis">
 
@@ -49,7 +49,7 @@
     <div class="px-barra">
       <button type="button" class="px-btn" id="pxPrev" aria-label="Pliego anterior"><span aria-hidden="true">←</span></button>
       <p class="px-donde" aria-live="polite"><span id="pxEtq"></span><span id="pxAl"></span></p>
-      <button type="button" class="px-btn" id="pxZoom">Ampliar</button>
+      <button type="button" class="px-btn" id="pxZoom" aria-pressed="false">Ampliar</button>
       <button type="button" class="px-btn" id="pxNext" aria-label="Pliego siguiente"><span aria-hidden="true">→</span></button>
     </div>
   </div>
@@ -61,11 +61,6 @@
 </section>
 
 </main>
-
-<div class="px-lupa" id="pxLupa" role="dialog" aria-modal="true" aria-label="Pliego ampliado" hidden>
-  <button type="button" class="px-btn px-cerrar" id="pxCerrar">Cerrar</button>
-  <div class="px-lupa-in"><img id="pxLupaImg" alt=""></div>
-</div>
 
 <footer class="pie">
   <div class="pie-in">
@@ -107,6 +102,6 @@
 })();
 </script>
 <script src="/praxis/pliegos.js?v=20261129a"></script>
-<script src="/praxis/praxis.js?v=20261129b"></script>
+<script src="/praxis/praxis.js?v=20261129c"></script>
 </body>
 </html>

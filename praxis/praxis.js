@@ -16,7 +16,8 @@
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function spreadWidth(sw, sh) {
     if (sw <= 0 || sh <= 0) return 0;
-    return Math.round(Math.min(sw * (sw < 640 ? 0.86 : 0.56), sh * 0.92 * ASPECTO, 980));
+    var full = root.classList.contains('px-completa');
+    return Math.round(Math.min(sw * (sw < 640 ? 0.9 : full ? 0.74 : 0.56), sh * 0.92 * ASPECTO, full ? 1800 : 980));
   }
   function poseFor(p, w) {
     var d = Math.abs(p), a = d < 1 ? d : 1, s = p < 0 ? -1 : 1, out = d > 1 ? d - 1 : 0;
@@ -234,34 +235,36 @@
   prev.addEventListener('click', function () { go(target - 1); });
   next.addEventListener('click', function () { go(target + 1); });
 
-  /* ---------- pliego ampliado ---------- */
-  var lupa = document.getElementById('pxLupa'), lupaImg = document.getElementById('pxLupaImg');
-  var cerrar = document.getElementById('pxCerrar'), zoom = document.getElementById('pxZoom'), antes = null;
+  /* ---------- pantalla completa ---------- */
+  var zoom = document.getElementById('pxZoom');
+  var pide = root.requestFullscreen || root.webkitRequestFullscreen;
+  var sale = document.exitFullscreen || document.webkitExitFullscreen;
+  function enNativa() { return (document.fullscreenElement || document.webkitFullscreenElement) === root; }
+  function completa() { return root.classList.contains('px-completa'); }
+  function poner(si) {
+    root.classList.toggle('px-completa', si);
+    document.documentElement.style.overflow = si ? 'hidden' : '';
+    zoom.textContent = si ? 'Salir' : 'Ampliar';
+    zoom.setAttribute('aria-pressed', si ? 'true' : 'false');
+    medir();
+  }
   function ampliar() {
-    antes = document.activeElement;
-    lupaImg.src = '/praxis/img/' + DATOS[target].img;
-    lupaImg.alt = titulo(DATOS[target]);
-    lupa.hidden = false;
-    document.documentElement.style.overflow = 'hidden';
-    var caja = lupa.querySelector('.px-lupa-in');
-    caja.scrollTop = 0;
-    caja.scrollLeft = DATOS[target].sola === 'd' ? caja.scrollWidth : 0;
-    cerrar.focus();
+    if (completa()) return;
+    poner(true);
+    root.focus({ preventScroll: true });
+    // Donde el navegador lo permite se usa la pantalla completa real; si no (iPhone), el visor cubre la ventana.
+    if (pide) { try { var p = pide.call(root); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
   }
-  function cerrarLupa() {
-    if (lupa.hidden) return;
-    lupa.hidden = true;
-    document.documentElement.style.overflow = '';
-    if (antes && antes.focus) antes.focus();
+  function salir() {
+    if (!completa()) return;
+    if (enNativa() && sale) { try { sale.call(document); } catch (e) {} }
+    poner(false);
   }
-  zoom.addEventListener('click', ampliar);
-  cerrar.addEventListener('click', cerrarLupa);
-  lupa.addEventListener('click', function (e) { if (e.target === lupa || e.target.className === 'px-lupa-in') cerrarLupa(); });
-  document.addEventListener('keydown', function (e) {
-    if (lupa.hidden) return;
-    if (e.key === 'Escape') cerrarLupa();
-    else if (e.key === 'Tab') { e.preventDefault(); cerrar.focus(); }
-  });
+  function cambio() { if (!enNativa() && completa()) poner(false); }
+  document.addEventListener('fullscreenchange', cambio);
+  document.addEventListener('webkitfullscreenchange', cambio);
+  zoom.addEventListener('click', function () { if (completa()) salir(); else ampliar(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && completa()) salir(); });
 
   /* ---------- índice de proyectos ---------- */
   var lista = document.getElementById('pxIndice'), visto = {};

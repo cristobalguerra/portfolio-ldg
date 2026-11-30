@@ -83,13 +83,14 @@
 #pxIndice button:hover .t,#pxIndice button:focus-visible .t{background:var(--px-lima)}
 #pxIndice button:focus-visible{outline:2px solid var(--px-tinta);outline-offset:2px}
 
-/* ---------- pliego ampliado ---------- */
-.px-lupa{position:fixed;inset:0;z-index:50;background:rgba(12,12,12,.96);display:flex;flex-direction:column}
-.px-lupa[hidden]{display:none}
-.px-cerrar{align-self:flex-end;margin:12px 16px;flex:none}
-.px-lupa-in{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 16px 24px}
-.px-lupa-in img{display:block;width:1224px;max-width:none;height:auto;margin:0 auto;background:#fff}
-@media(min-width:1500px){.px-lupa-in img{width:min(1836px,calc(100vw - 32px))}}
+/* ---------- pantalla completa ---------- */
+.jsc-root.px-completa{
+  position:fixed;inset:0;z-index:60;background:#0C0C0C;display:flex;flex-direction:column;
+  padding:max(12px,env(safe-area-inset-top)) 0 max(14px,env(safe-area-inset-bottom));
+}
+.jsc-root.px-completa .jsc-stage{flex:1;height:auto;min-height:0}
+.jsc-root.px-completa .px-barra{width:100%;max-width:none;margin-top:10px}
+.jsc-root:fullscreen{width:100vw;height:100vh}
 
 @media(max-width:720px){
   .px-cab{grid-template-columns:1fr}
