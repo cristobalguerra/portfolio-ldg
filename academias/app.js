@@ -1189,7 +1189,7 @@ async function bajaPef(id) {
 /* ---------- premios y reconocimientos ----------
    Un premio puede venir de un proyecto de PEF, de un trabajo de una materia, o de ningún lado en particular.
    Lo registran Dirección, líderes y profesores; lo edita Dirección o quien lo registró. */
-let premioNuevo = false, premioEdita = null, premioAnio = '', premioOrigen = '', premioProf = '';
+let premioNuevo = false, premioEdita = null, premioAnio = '', premioOrigen = '', premioProf = '', premioVista = 'tabla';
 const premios = () => S.premios || [];
 const puedePremioAlta = () => PREMIOS_OK && ['direccion', 'lider', 'profesor'].includes(YO.rol);
 const puedePremioEditar = p => PREMIOS_OK && (esDireccion() || (!!YO.correo && p.creado_por === YO.correo && YO.rol !== 'escolares'));
@@ -1234,9 +1234,28 @@ function vPremios() {
       <td>${profesDePremio(p).length ? profesDePremio(p).map(x => esc(x.nombre)).join('<br>') : '<span class="gris">Sin ligar</span>'}</td>
       <td class="acc">${puedePremioEditar(p) ? `<a href="javascript:void 0" onclick="premioEdita=${p.id};premioNuevo=false;pintar()">Editar</a>` : ''}</td>
     </tr>`);
+  /* panel por profesor: la misma ficha para cada uno, con sus premios; al final, los que nadie tiene ligados */
+  const renglon = p => `<li><b>${esc(p.distincion || p.premio)}</b><span>${esc([p.distincion ? p.premio : '', p.trabajo, p.alumnos.join(', ')].filter(Boolean).join(' · '))}</span></li>`;
+  const deAnio = premioAnio ? todos.filter(p => p.anio === +premioAnio) : todos;
+  const porProf = profes().map(x => ({ x, ps: deAnio.filter(p => (p.profesores || []).includes(x.id)) })).sort((a, b) => b.ps.length - a.ps.length || a.x.nombre.localeCompare(b.x.nombre, 'es'));
+  const con = porProf.filter(o => o.ps.length), sin = porProf.filter(o => !o.ps.length), sueltos = deAnio.filter(p => !profesDePremio(p).length);
+  const panel = () => `<section class="ats prem-panel" aria-label="Premios por profesor">
+      ${con.map(o => `<article class="at">
+        <div class="prem-cab">${retrato(o.x.nombre, 'mini')}<h2>${esc(o.x.nombre)}</h2><span class="prem-n">${o.ps.length}</span></div>
+        <ul class="prem-l">${o.ps.map(renglon).join('')}</ul>
+        <p class="chico pef-ac"><a href="javascript:void 0" onclick="premioProf='${o.x.id}';premioVista='tabla';pintar()">Ver en tabla</a></p>
+      </article>`).join('')}
+      ${sueltos.length ? `<article class="at sin">
+        <div class="prem-cab"><span class="retrato sin mini"></span><h2>Sin profesor ligado</h2><span class="prem-n">${sueltos.length}</span></div>
+        <ul class="prem-l">${sueltos.map(renglon).join('')}</ul>
+        <p class="chico gris">Líguelos con «Editar» en la tabla.</p>
+      </article>` : ''}
+    </section>
+    ${sin.length ? `<p class="chico gris prem-sin"><b>Sin premios ligados${premioAnio ? ' en ' + premioAnio : ''} (${sin.length}):</b> ${sin.map(o => esc(o.x.nombre)).join(' · ')}</p>` : ''}`;
   return `<div class="encabezado"><h1>Premios</h1><div class="acciones-acad">
+      <span class="prem-v" role="group" aria-label="Vista"><button type="button" class="suave" aria-pressed="${premioVista === 'tabla'}" onclick="premioVista='tabla';pintar()">Tabla</button><button type="button" class="suave" aria-pressed="${premioVista === 'profes'}" onclick="premioVista='profes';premioEdita=null;pintar()">Por profesor</button></span>
       ${puedePremioAlta() && !premioNuevo ? `<button type="button" class="suave" onclick="premioNuevo=true;premioEdita=null;premioOrigen='';pintar();document.querySelector('.pef-form input')?.focus()">Nuevo premio</button>` : ''}
-      ${conProf.length ? `<select aria-label="Profesor" onchange="premioProf=this.value;pintar()"><option value="">Todos los profesores</option>${conProf.map(x => `<option value="${x.id}" ${String(x.id) === String(premioProf) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
+      ${conProf.length && premioVista === 'tabla' ? `<select aria-label="Profesor" onchange="premioProf=this.value;pintar()"><option value="">Todos los profesores</option>${conProf.map(x => `<option value="${x.id}" ${String(x.id) === String(premioProf) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
       ${anios.length > 1 ? `<select aria-label="Año" onchange="premioAnio=this.value;pintar()"><option value="">Todos los años</option>${anios.map(a => `<option ${String(a) === String(premioAnio) ? 'selected' : ''}>${a}</option>`).join('')}</select>` : ''}
     </div></div>
   ${!PREMIOS_OK ? '<p class="nota-p">El apartado de premios todavía no está activado en la base.</p>' : ''}
@@ -1247,7 +1266,7 @@ function vPremios() {
     ${dato('Con profesor ligado', todos.filter(p => (p.profesores || []).length).length, (n => n ? `${n} sin ligar` : 'todos ligados')(todos.filter(p => !(p.profesores || []).length).length))}
   </dl>
   ${premioNuevo && puedePremioAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPremio(event,null)"><h2>Nuevo premio</h2>${campos()}<p class="pef-bot"><button>Registrar premio</button><button type="button" class="suave" onclick="premioNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
-  ${ps.length ? `<div class="prem-caja"><table class="prem-t">
+  ${premioVista === 'profes' ? panel() : ps.length ? `<div class="prem-caja"><table class="prem-t">
       <thead><tr><th scope="col">Año</th><th scope="col">Premio</th><th scope="col">Distinción</th><th scope="col">Trabajo</th><th scope="col">Alumnos</th><th scope="col">Profesores</th><th scope="col"><span class="oculto">Acciones</span></th></tr></thead>
       <tbody>${ps.map(fila).join('')}</tbody></table></div>`
     : `<p class="gris">${todos.length ? 'Ningún premio con ese filtro.' : 'Aún no hay premios registrados.' + (puedePremioAlta() ? ' Empieza con «Nuevo premio».' : '')}</p>`}`;
