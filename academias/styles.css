@@ -691,3 +691,15 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
 .sello a { color: #000; text-decoration: none; }
 .sello a:hover { text-decoration: underline; }
 .pef-form input[type=number], .pef-form input[type=file] { width: 100%; border: 1px solid var(--linea); border-radius: 4px; padding: 8px 9px; background: var(--fondo); }
+
+/* palabras clave de un proyecto PEF */
+.claves-f { border: 0; padding: 0; margin: 0; min-width: 0; }
+.claves-f legend { float: left; width: 130px; font-family: var(--mono); font-size: .68rem; text-transform: uppercase; letter-spacing: .02em; color: var(--gris); padding: 0; }
+.claves { display: flex; flex-wrap: wrap; gap: 6px; }
+.clave-op { position: relative; cursor: pointer; }
+.clave-op input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.clave-op span { display: inline-block; font-family: var(--mono); font-size: .68rem; text-transform: uppercase; letter-spacing: .02em; padding: 6px 10px; border: 1px solid var(--linea); border-radius: 4px; background: var(--fondo); }
+.clave-op input:checked + span { background: var(--tinta); color: var(--fondo); border-color: var(--tinta); }
+.clave-op input:focus-visible + span { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.pefs-c { min-width: 0; }
+.claves-filtro { margin-bottom: 18px; }
