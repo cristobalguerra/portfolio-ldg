@@ -196,35 +196,42 @@ section{padding-block:clamp(60px,9vh,110px)}
 /* ---------- grid de proyectos: retícula editorial modular ----------
    12 columnas en escritorio (tarjeta = 4 cols, 3 por fila), 1 en móvil.
    Proporción fija 4:5, gutters y márgenes amplios. */
-#catalogo{--pad:clamp(28px,7vw,110px)}
+#catalogo{--pad:clamp(16px,4vw,56px);max-width:1560px}
 .works{
   display:grid;grid-template-columns:repeat(12,1fr);
-  gap:clamp(56px,9vh,96px) clamp(24px,3vw,48px);
+  gap:clamp(30px,5vh,52px) clamp(14px,2vw,32px);
   align-items:start;
 }
-.work{grid-column:span 12}
+.work{grid-column:span 6;min-width:0}
+/* cada semestre abre con su rótulo a todo lo ancho */
+.sem-head{
+  grid-column:1/-1;display:flex;align-items:baseline;gap:14px;
+  font-size:clamp(28px,4vw,52px);margin-top:clamp(18px,4vh,44px);
+}
+.sem-head:first-child{margin-top:0}
+.sem-head span{font-family:var(--mono);font-stretch:87.5%;font-weight:400;font-size:12px;letter-spacing:.02em;color:var(--ink-dim)}
 .work .ph{overflow:hidden;background:#2E2E2E}
 .work .ph-tipo{aspect-ratio:4/5;display:flex;align-items:flex-end;padding:clamp(16px,2vw,28px);background:#0C0C0C;border:1px solid #2E2E2E}
-.work .ph-tipo span{font-family:'Archivo',system-ui,sans-serif;font-stretch:62%;font-weight:900;text-transform:uppercase;color:#FFF500;font-size:clamp(34px,4.6vw,68px);line-height:.92;letter-spacing:-.01em;overflow-wrap:anywhere}
+.work .ph-tipo span{font-family:'Archivo',system-ui,sans-serif;font-stretch:62%;font-weight:900;text-transform:uppercase;color:#FFF500;font-size:clamp(22px,3.1vw,48px);line-height:.92;letter-spacing:-.01em;overflow-wrap:anywhere}
 .work:hover .ph-tipo{border-color:#FFF500}
 .work img{
   width:100%;aspect-ratio:4/5;object-fit:cover;
   transition:transform .6s cubic-bezier(.2,.6,.2,1);
 }
 .work:hover img{transform:scale(1.03)}
-.work figcaption{
-  display:flex;gap:14px;align-items:baseline;
-  padding-top:14px;border-top:1px solid var(--line);margin-top:14px;
-}
+.work figcaption{padding-top:12px}
 .work h3{
-  font-size:15.5px;font-weight:700;letter-spacing:.01em;line-height:1.3;
-  border-bottom:1px solid transparent;display:inline;transition:border-color .2s;
+  font-size:clamp(15px,1.25vw,18px);font-weight:800;font-stretch:88%;letter-spacing:0;line-height:1.2;
+  display:inline;border-bottom:1px solid transparent;transition:border-color .2s;
 }
-.work:hover h3{border-color:var(--ink)}
-.work .who{display:block;font-size:13px;color:var(--ink-soft);margin-top:5px}
-@media(min-width:761px){
-  .work{grid-column:span 4}
-}
+.work:hover h3,.work:focus-visible h3{border-color:var(--ink)}
+.work .desc{font-size:13px;line-height:1.35;color:var(--ink-soft);margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.work .who{display:block;font-size:12px;line-height:1.4;color:var(--ink-dim);margin-top:7px}
+.work .cat{display:inline-block;font-family:var(--mono);font-stretch:87.5%;font-size:10.5px;text-transform:uppercase;letter-spacing:.02em;color:var(--ink-soft);margin-top:8px}
+.work .cat.premio{color:var(--accent);margin-left:10px}
+@media(min-width:761px){.work{grid-column:span 4}}
+@media(min-width:1200px){.work{grid-column:span 3}}
+@media(max-width:480px){.work .desc{display:none}.work .who{font-size:11.5px}}
 .empty{color:var(--ink-soft);font-size:15px}
 .empty button{
   font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.08em;
@@ -261,23 +268,37 @@ section{padding-block:clamp(60px,9vh,110px)}
 .modal.is-open{display:flex}
 .modal-backdrop{position:absolute;inset:0;background:rgba(10,10,10,.78);backdrop-filter:blur(3px)}
 .modal-panel{
-  position:relative;margin:auto;width:min(940px,100%);
-  max-height:min(700px,88svh);
+  position:relative;margin:auto;width:min(1240px,100%);
+  height:min(820px,90svh);
   background:#232323;border:1px solid var(--line);
-  display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);
+  display:grid;grid-template-columns:minmax(0,11fr) minmax(0,9fr);
   overflow:hidden;
   animation:mfade .35s ease both;
 }
 @keyframes mfade{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.modal-panel{animation:none}}
-.modal-media{min-height:0;background:#2E2E2E}
+.modal-media{min-height:0;background:#2E2E2E;position:relative}
 .modal-media img{width:100%;height:100%;object-fit:cover}
+.modal-thumbs{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px;overflow-x:auto}
+.modal-thumbs[hidden]{display:none}
+.modal-thumbs button{flex:0 0 56px;height:56px;padding:0;border:1px solid rgba(255,255,255,.4);background:#191919;cursor:pointer;opacity:.7}
+.modal-thumbs button[aria-pressed="true"]{border-color:var(--accent);opacity:1}
+.modal-thumbs img{width:100%;height:100%;object-fit:cover}
 .modal-media img[hidden]{display:none}
 .modal-media[data-tipo]{display:flex;align-items:flex-end;padding:clamp(20px,3vw,40px);background:#0C0C0C;min-height:240px}
 .modal-media[data-tipo]::after{content:attr(data-tipo);font-family:'Archivo',system-ui,sans-serif;font-stretch:62%;font-weight:900;text-transform:uppercase;color:#FFF500;font-size:clamp(40px,6vw,96px);line-height:.92;overflow-wrap:anywhere}
-.modal-body{padding:clamp(24px,4vw,44px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--ink-dim) transparent}
+.modal-body{padding:clamp(24px,4vw,48px);padding-top:clamp(56px,6vw,64px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--ink-dim) transparent;display:flex;flex-direction:column}
+.modal-body .premio{color:var(--accent);margin:-6px 0 14px}
+.modal-body [hidden]{display:none !important}
+.modal-acc{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:28px}
+.modal-acc .modal-dl{margin-top:0;background:none;border-width:0 0 1px;border-style:solid;border-color:var(--ink);color:var(--ink);cursor:pointer;font-family:var(--mono);font-stretch:87.5%;font-weight:400;letter-spacing:.02em;border-radius:0;padding:0 0 5px}
+.modal-nav{display:flex;align-items:center;gap:14px;margin-top:auto;padding-top:32px;font-family:var(--mono);font-stretch:87.5%;font-size:12px;color:var(--ink-dim)}
+.modal-nav button{width:44px;height:44px;display:grid;place-items:center;background:none;border:1px solid var(--line);color:var(--ink);font-size:16px;cursor:pointer;transition:border-color .2s,color .2s}
+.modal-nav button:hover{border-color:var(--accent);color:var(--accent)}
+.modal-nav .sig{margin-left:auto;text-align:right;color:var(--ink-soft);text-transform:uppercase;max-width:22ch;line-height:1.3}
 .modal-body .kicker{color:var(--accent);margin-bottom:14px}
-.modal-body h2{font-size:clamp(22px,2.8vw,32px)}
+.modal-body h2{font-size:clamp(26px,3.2vw,44px)}
+.modal-body .desc{font-size:clamp(15px,1.3vw,18px);line-height:1.35;color:var(--ink-soft);margin-top:12px}
 .modal-meta{
   display:grid;grid-template-columns:1fr 1fr;gap:16px 24px;
   margin:24px 0;padding-block:20px;border-block:1px solid var(--line);
@@ -305,9 +326,9 @@ section{padding-block:clamp(60px,9vh,110px)}
 body.sc-lock{overflow:hidden}
 @media(max-width:720px){
   .modal{padding:16px}
-  .modal-panel{grid-template-columns:1fr;max-height:92svh;overflow-y:auto}
-  .modal-media img{aspect-ratio:16/10;height:auto}
-  .modal-body{overflow:visible}
+  .modal-panel{grid-template-columns:1fr;height:auto;max-height:94svh;overflow-y:auto}
+  .modal-media img{aspect-ratio:4/5;height:auto;max-height:62svh}
+  .modal-body{overflow:visible;padding-top:24px}
 }
 
 /* ---------- footer ---------- */
@@ -344,7 +365,7 @@ footer nav a:hover{color:var(--ink)}
 <div class="page-head wrap">
   <p class="label rv">Showcase · 2025 — 2026</p>
   <h1 class="display rv">Tesis de Diseño Gráfico</h1>
-  <p class="lede rv">Los proyectos del Programa de Evaluación Final. Cada tarjeta abre la ficha completa con su resumen y el PDF descargable.</p>
+  <p class="lede rv">Los proyectos del Programa de Evaluación Final.</p>
 </div>
 
 <!-- CATÁLOGO -->
@@ -388,17 +409,28 @@ footer nav a:hover{color:var(--ink)}
   <div class="modal-backdrop" data-close></div>
   <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="mTitle">
     <button class="modal-close" type="button" data-close aria-label="Cerrar ficha">✕</button>
-    <div class="modal-media"><img id="mImg" alt=""></div>
+    <div class="modal-media"><img id="mImg" alt=""><div class="modal-thumbs" id="mThumbs" hidden></div></div>
     <div class="modal-body" role="region" aria-label="Ficha del proyecto" tabindex="0">
       <p class="label kicker" id="mCat"></p>
+      <p class="label premio" id="mPremio" hidden></p>
       <h2 class="display" id="mTitle"></h2>
+      <p class="desc" id="mDesc"></p>
       <dl class="modal-meta">
-        <div><dt>Alumnas</dt><dd id="mStudent"></dd></div>
-        <div><dt>Tutor</dt><dd id="mTutor"></dd></div>
+        <div><dt>Autoría</dt><dd id="mStudent"></dd></div>
+        <div id="mTutorBox"><dt>Tutor</dt><dd id="mTutor"></dd></div>
         <div><dt>Semestre</dt><dd id="mSem"></dd></div>
       </dl>
       <p class="modal-abstract" id="mAbstract"></p>
-      <a class="modal-dl" id="mPdf" href="#" target="_blank" rel="noopener">Descargar PDF</a>
+      <div class="modal-acc">
+        <a class="modal-dl" id="mPdf" href="#" target="_blank" rel="noopener">Descargar PDF</a>
+        <button class="modal-dl" id="mShare" type="button">Copiar liga</button>
+      </div>
+      <div class="modal-nav">
+        <button type="button" id="mPrev" aria-label="Proyecto anterior">←</button>
+        <button type="button" id="mNext" aria-label="Proyecto siguiente">→</button>
+        <span id="mPos"></span>
+        <span class="sig" id="mSig"></span>
+      </div>
     </div>
   </div>
 </div>
@@ -427,33 +459,33 @@ footer nav a:hover{color:var(--ink)}
   var CAT_LABELS = { branding:'Branding', editorial:'Editorial', packaging:'Packaging', motion:'Motion', uiux:'UI·UX', identidad:'Identidad' };
   function catLabel(slug){ return CAT_LABELS[slug] || String(slug || '').toUpperCase(); }
 
-  /* ---- datos base: Otoño 2026, Primavera 2026 y Otoño 2025 (igual que assets/showcase.js) ---- */
+  /* ---- datos base: Otoño 2026, Primavera 2026 y Otoño 2025. Única copia: el alta en Firebase (ldgProjects) se suma a esta lista ---- */
   var BASE_PROJECTS = [
     {id:"ot26-01",title:"Otro Sorbo: Guía Editorial de Cafeterías en San Pedro Garza García",short:"Otro Sorbo",student:"María Renée Rodríguez, Regina Carlin, María Belén Valles",tutor:"Fernando Rafael Mateos Menchaca",year:2026,semester:"Otoño 2026",category:"editorial",thumbnail:"",pdfUrl:"",abstract:"Guía editorial impresa que reúne 55 cafeterías de San Pedro Garza García, clasificadas en tres momentos de visita: Sin Prisa, Sin Pausa y De Paso. Con fotografía, curaduría e información práctica permite explorar y comparar establecimientos; incluye un folleto desplegable To Go con ubicaciones, códigos QR y un mapa."},
-    {id:"ot26-04",title:"Entretiempo: Representación y Diálogo Intergeneracional en torno a la Menopausia",short:"Entretiempo",student:"Isela Wu, Anna Georgina Ferrer",tutor:"Dr. Cristóbal Guerra Tamez",year:2026,semester:"Otoño 2026",category:"editorial",thumbnail:"",pdfUrl:"",abstract:""},
-    {id:"ot26-05",title:"Sana Sana: Comunicación Visual para Revalorizar los Remedios y las Tradiciones Curativas Mexicanas",short:"Sana Sana",student:"Ana Valeria Pérez, Sofía Jiménez, Cristina Delgado",tutor:"Jorge Cantú Sánchez",year:2026,semester:"Otoño 2026",category:"editorial",thumbnail:"",pdfUrl:"https://drive.google.com/uc?export=download&id=1HkSvi0J7dg1j4s6ambN37iuJXsIRMdwu",abstract:"Propuesta editorial y de comunicación que acerca los remedios y las tradiciones curativas mexicanas a personas de 20 a 30 años mediante relatos, testimonios, fotografía documental e ilustraciones. Su pieza central es una revista impresa anual y coleccionable, acompañada de Instagram, un sitio web y productos de marca."},
-    {id:"ot26-07",title:"Intervalo: Diseñando una Pausa",short:"Intervalo",student:"Mariana Rubio, Eugenia Touche",tutor:"Christopher Mark Lange",year:2026,semester:"Otoño 2026",category:"branding",thumbnail:"",pdfUrl:"",abstract:"Acompaña a jóvenes de 20 a 30 años en la construcción de su identidad. Intervalo es una cafetería conceptualizada como un espacio de pausa y desconexión: una identidad visual cercana y herramientas editoriales como el journal Punto y Aparte y el libro de testimonios Las cosas que no decimos."},
-    {id:"ot26-08",title:"Ruta Deseada",short:"Ruta Deseada",student:"Daniela Martínez, Alejandro Escobedo",tutor:"Christopher Mark Lange",year:2026,semester:"Otoño 2026",category:"branding",thumbnail:"",pdfUrl:"",abstract:"Nace de la colaboración con La Cumbre Cotidiana, un grupo de senderistas de Nuevo León. Ante la falta de información, orientación y accesibilidad, busca acercar a los jóvenes adultos a las montañas y los espacios naturales de la Zona Metropolitana de Monterrey, promoviendo una exploración más accesible, consciente y responsable."},
-    {id:"ot26-10",title:"Arte Underground",short:"Arte Underground",student:"Santiago García, Mario Gabriel Gutiérrez",tutor:"Carlos Delgado de Robles",year:2026,semester:"Otoño 2026",category:"branding",thumbnail:"",pdfUrl:"",abstract:"Plataforma independiente de exposiciones y experiencias artísticas que responde a la falta de espacios, difusión y conexión entre artistas emergentes, colectivos y públicos de la escena underground de Monterrey. Integra diseño gráfico, identidad visual, comunicación, marketing y producción de eventos, en medios digitales y espacios físicos."},
-    {id:"ot26-11",title:"Suena Familiar: Juego de Mesa Inclusivo para Adultos Mayores",short:"Suena Familiar",student:"Mariana Rodríguez, Ana Lucía Herrera, Ana Lucía Recio",tutor:"Iliana María Moreno Guzmán",year:2026,semester:"Otoño 2026",category:"packaging",thumbnail:"",pdfUrl:"",abstract:""},
+    {id:"ot26-04",title:"Entretiempo: Representación y Diálogo Intergeneracional en torno a la Menopausia",short:"Entretiempo",student:"Isela Wu, Anna Georgina Ferrer",tutor:"Dr. Cristóbal Guerra Tamez",year:2026,semester:"Otoño 2026",category:"editorial",thumbnail:"proyectos/thumbnails/entretiempo.jpg",pdfUrl:"",abstract:""},
+    {id:"ot26-05",title:"Sana Sana: Comunicación Visual para Revalorizar los Remedios y las Tradiciones Curativas Mexicanas",short:"Sana Sana",student:"Ana Valeria Pérez, Sofía Jiménez, Cristina Delgado",tutor:"Jorge Cantú Sánchez",year:2026,semester:"Otoño 2026",category:"editorial",thumbnail:"proyectos/thumbnails/sana-sana.jpg",pdfUrl:"https://drive.google.com/uc?export=download&id=1HkSvi0J7dg1j4s6ambN37iuJXsIRMdwu",abstract:"Propuesta editorial y de comunicación que acerca los remedios y las tradiciones curativas mexicanas a personas de 20 a 30 años mediante relatos, testimonios, fotografía documental e ilustraciones. Su pieza central es una revista impresa anual y coleccionable, acompañada de Instagram, un sitio web y productos de marca."},
+    {id:"ot26-07",title:"Intervalo: Diseñando una Pausa",short:"Intervalo",student:"Mariana Rubio, Eugenia Touche",tutor:"Christopher Mark Lange",year:2026,semester:"Otoño 2026",category:"branding",thumbnail:"proyectos/thumbnails/intervalo.jpg",pdfUrl:"",abstract:"Acompaña a jóvenes de 20 a 30 años en la construcción de su identidad. Intervalo es una cafetería conceptualizada como un espacio de pausa y desconexión: una identidad visual cercana y herramientas editoriales como el journal Punto y Aparte y el libro de testimonios Las cosas que no decimos."},
+    {id:"ot26-08",title:"Ruta Deseada",short:"Ruta Deseada",student:"Daniela Martínez, Alejandro Escobedo",tutor:"Christopher Mark Lange",year:2026,semester:"Otoño 2026",category:"branding",thumbnail:"proyectos/thumbnails/ruta-deseada.jpg",pdfUrl:"",abstract:"Nace de la colaboración con La Cumbre Cotidiana, un grupo de senderistas de Nuevo León. Ante la falta de información, orientación y accesibilidad, busca acercar a los jóvenes adultos a las montañas y los espacios naturales de la Zona Metropolitana de Monterrey, promoviendo una exploración más accesible, consciente y responsable."},
+    {id:"ot26-10",title:"Arte Underground",short:"Arte Underground",student:"Santiago García, Mario Gabriel Gutiérrez",tutor:"Carlos Delgado de Robles",year:2026,semester:"Otoño 2026",category:"branding",thumbnail:"proyectos/thumbnails/arte-underground.jpg",pdfUrl:"https://drive.google.com/uc?export=download&id=1uHOC7om4WHrd7jU8kbpadOPPy6kIUeXj",abstract:"Plataforma independiente de exposiciones y experiencias artísticas que responde a la falta de espacios, difusión y conexión entre artistas emergentes, colectivos y públicos de la escena underground de Monterrey. Integra diseño gráfico, identidad visual, comunicación, marketing y producción de eventos, en medios digitales y espacios físicos."},
+    {id:"ot26-11",title:"Suena Familiar: Juego de Mesa Inclusivo para Adultos Mayores",short:"Suena Familiar",student:"Mariana Rodríguez, Ana Lucía Herrera, Ana Lucía Recio",tutor:"Iliana María Moreno Guzmán",year:2026,semester:"Otoño 2026",category:"packaging",thumbnail:"proyectos/thumbnails/suena-familiar.jpg",pdfUrl:"",abstract:""},
     {id:"ot26-12",title:"Yours Truly: Diseño de una Experiencia de Servicio para Regalar con Intención",short:"Yours Truly",student:"Ana Sofía López, Valeria González",tutor:"Fernando Rafael Mateos Menchaca",year:2026,semester:"Otoño 2026",category:"uiux",thumbnail:"proyectos/thumbnails/yours-truly.jpg",pdfUrl:"https://drive.google.com/uc?export=download&id=1puMs2xdOWMG7QIm7TjcY_-m3fsHXOZUm",abstract:"Proyecto de diseño de servicios que integra una plataforma digital de regalos y un sistema de cajas organizadas según la emoción que se desea expresar."},
-    {id:"ot26-13",title:"Camaleón en Acción: Campaña de Comunicación Visual sobre el Ictus para Niños de Primaria Baja",short:"Camaleón en Acción",student:"Victoria Berumen, Daniela Elizondo, Pamela Martínez",tutor:"Jorge Cantú Sánchez",year:2026,semester:"Otoño 2026",category:"branding",thumbnail:"",pdfUrl:"",abstract:"El ictus es la segunda causa de muerte en el mundo y sigue siendo poco conocido: en una encuesta del equipo a 62 personas, 8 de cada 10 nunca habían escuchado hablar de él. La campaña enseña a niños de primaria baja a reconocerlo, porque en esta enfermedad cada minuto cuenta."},
-    {id:"ot26-14",title:"Comer con los Ojos: Análisis de las Identidades Gráficas de Espacios Gastronómicos en San Pedro Garza García",short:"Comer con los ojos",student:"Margarita Garza-Barrera, Patricia Ibarra, Zulma Vizcaíno",tutor:"Fernando Rafael Mateos Menchaca",year:2026,semester:"Otoño 2026",category:"editorial",thumbnail:"",pdfUrl:"",abstract:"Investigación sobre las tendencias de identidad visual del sector gastronómico de San Pedro Garza García y los negocios que logran un carácter propio. Con la metodología TRAZA se recorrieron seis zonas del municipio, se registraron 325 negocios, se encuestó a 82 consumidores y se analizaron a profundidad 45 casos."},
-    {id:"ot26-15",title:"Huddle: Gestión de Viajes Grupales",short:"Huddle",student:"Katia Fernanda Farías, Eugenia Malagón",tutor:"Hugo Alberto Villarreal Treviño",year:2026,semester:"Otoño 2026",category:"uiux",thumbnail:"",pdfUrl:"",abstract:"La planeación de viajes en grupo se dispersa entre WhatsApp, Expedia y Splitwise, y una sola persona termina organizando todo. Huddle es una aplicación móvil colaborativa que reúne en un solo lugar presupuesto, fechas disponibles, destino, confirmación de quiénes viajan y actividades."},
+    {id:"ot26-13",title:"Camaleón en Acción: Campaña de Comunicación Visual sobre el Ictus para Niños de Primaria Baja",short:"Camaleón en Acción",student:"Victoria Berumen, Daniela Elizondo, Pamela Martínez",tutor:"Jorge Cantú Sánchez",year:2026,semester:"Otoño 2026",category:"branding",thumbnail:"proyectos/thumbnails/camaleon-en-accion.jpg",pdfUrl:"",abstract:"El ictus es la segunda causa de muerte en el mundo y sigue siendo poco conocido: en una encuesta del equipo a 62 personas, 8 de cada 10 nunca habían escuchado hablar de él. La campaña enseña a niños de primaria baja a reconocerlo, porque en esta enfermedad cada minuto cuenta."},
+    {id:"ot26-14",title:"Comer con los Ojos: Análisis de las Identidades Gráficas de Espacios Gastronómicos en San Pedro Garza García",short:"Comer con los ojos",student:"Margarita Garza-Barrera, Patricia Ibarra, Zulma Vizcaíno",tutor:"Fernando Rafael Mateos Menchaca",year:2026,semester:"Otoño 2026",category:"editorial",thumbnail:"proyectos/thumbnails/comer-con-los-ojos.jpg",pdfUrl:"",abstract:"Investigación sobre las tendencias de identidad visual del sector gastronómico de San Pedro Garza García y los negocios que logran un carácter propio. Con la metodología TRAZA se recorrieron seis zonas del municipio, se registraron 325 negocios, se encuestó a 82 consumidores y se analizaron a profundidad 45 casos."},
+    {id:"ot26-15",title:"Huddle: Gestión de Viajes Grupales",short:"Huddle",student:"Katia Fernanda Farías, Eugenia Malagón",tutor:"Hugo Alberto Villarreal Treviño",year:2026,semester:"Otoño 2026",category:"uiux",thumbnail:"proyectos/thumbnails/huddle.jpg",pdfUrl:"",abstract:"La planeación de viajes en grupo se dispersa entre WhatsApp, Expedia y Splitwise, y una sola persona termina organizando todo. Huddle es una aplicación móvil colaborativa que reúne en un solo lugar presupuesto, fechas disponibles, destino, confirmación de quiénes viajan y actividades."},
     {id:"ot26-16",title:"Karkur: Construcción de una Marca de Joyería Contemporánea",short:"Karkur",student:"Danna Paola Garza, Natalia Lozano, Rebeca Carcur",tutor:"Christopher Mark Lange",year:2026,semester:"Otoño 2026",category:"branding",thumbnail:"",pdfUrl:"",abstract:"Construcción de una marca contemporánea de joyería artesanal y de edición limitada, cuyo universo conceptual y visual se inspira en la naturaleza, sus formas, ritmos y variaciones. Cada colección puede explorar materiales, procesos e inspiraciones distintas dentro de un mismo sistema de identidad."},
-    {id:"ot26-17",title:"By Eye: Tipografía Experimental",short:"By Eye",student:"Alexa Treviño, Mariana Jáuregui",tutor:"Iliana María Moreno Guzmán",year:2026,semester:"Otoño 2026",category:"editorial",thumbnail:"",pdfUrl:"",abstract:"Frente a la homogeneización del diseño digital, By Eye ayuda a diseñadores jóvenes a construir criterio propio mediante la experimentación tipográfica con materiales. Archivo de mayúsculas, Volumen 1 es un libro-herramienta de 200 páginas con abecedarios hechos con 28 materiales cotidianos, documentados con fotografía."},
+    {id:"ot26-17",title:"By Eye: Tipografía Experimental",short:"By Eye",student:"Alexa Treviño, Mariana Jáuregui",tutor:"Iliana María Moreno Guzmán",year:2026,semester:"Otoño 2026",category:"editorial",thumbnail:"proyectos/thumbnails/by-eye.jpg",pdfUrl:"",abstract:"Frente a la homogeneización del diseño digital, By Eye ayuda a diseñadores jóvenes a construir criterio propio mediante la experimentación tipográfica con materiales. Archivo de mayúsculas, Volumen 1 es un libro-herramienta de 200 páginas con abecedarios hechos con 28 materiales cotidianos, documentados con fotografía."},
     {id:"ot26-18",title:"Boya: Ecosistema de Información y Orientación Turística para San Carlos, Sonora",short:"Boya",student:"María Isabel Ferraris, Lucía María Benavides, Bárbara Llano",tutor:"Julián Iñiguez Flores",year:2026,semester:"Otoño 2026",category:"identidad",thumbnail:"",pdfUrl:"",abstract:"San Carlos, Sonora, tiene una amplia oferta turística, pero su información está dispersa. Boya integra una identidad visual, una plataforma web bilingüe, mapas interactivos y recursos de orientación física bajo un mismo sistema de comunicación, inspirado en la función de las boyas marítimas: acompañar y guiar al visitante."},
-    {id:"ot26-19",title:"Curiel Colyer: Sistema de Identidad para un Viñedo Boutique Familiar en Coahuila",short:"Curiel Colyer",student:"María José Gaona, María Durán",tutor:"Julián Iñiguez Flores",year:2026,semester:"Otoño 2026",category:"identidad",thumbnail:"",pdfUrl:"",abstract:"Sistema de identidad visual para un viñedo familiar de nueva generación en Huachichil, Arteaga, junto con su primera etiqueta de vino. Curiel Colyer Casa de Vino se construye bajo el concepto «El encuentro que permanece», inspirado en el simposio como espacio de convivencia."},
+    {id:"ot26-19",title:"Curiel Colyer: Sistema de Identidad para un Viñedo Boutique Familiar en Coahuila",short:"Curiel Colyer",student:"María José Gaona, María Durán",tutor:"Julián Iñiguez Flores",year:2026,semester:"Otoño 2026",category:"identidad",thumbnail:"proyectos/thumbnails/curiel-colyer.jpg",pdfUrl:"",abstract:"Sistema de identidad visual para un viñedo familiar de nueva generación en Huachichil, Arteaga, junto con su primera etiqueta de vino. Curiel Colyer Casa de Vino se construye bajo el concepto «El encuentro que permanece», inspirado en el simposio como espacio de convivencia."},
     {id:"ot26-20",title:"Lanea: El Diseño Gráfico como Herramienta para Impulsar la Educación Financiera en Jóvenes Mexicanos",short:"Lanea",student:"Blanca Deneb Galaviz, Camila Sofía Torres, Samantha Gaona",tutor:"Hugo Alberto Villarreal Treviño",year:2026,semester:"Otoño 2026",category:"branding",thumbnail:"",pdfUrl:"",abstract:""},
-    {id:"ot26-21",title:"Monterrey Revelado: Exploración Visual de la Identidad Urbana",short:"Monterrey Revelado",student:"Melisa Vargas",tutor:"Natalia Ceballos Gutiérrez",year:2026,semester:"Otoño 2026",category:"editorial",thumbnail:"",pdfUrl:"https://drive.google.com/uc?export=download&id=15QClOHu0_gTxBhLd7R7YUpe50C91eF6l",abstract:"Proyecto editorial colaborativo que invita a jóvenes a documentar su ciudad mediante fotografía análoga y diarios de campo. Su primera edición, Vida Cotidiana, reunió las miradas de diez participantes en un fotolibro curado, acompañado de zines, postales, pósters, piezas digitales y una exhibición."},
+    {id:"ot26-21",title:"Monterrey Revelado: Exploración Visual de la Identidad Urbana",short:"Monterrey Revelado",student:"Melisa Vargas",tutor:"Natalia Ceballos Gutiérrez",year:2026,semester:"Otoño 2026",category:"editorial",thumbnail:"proyectos/thumbnails/monterrey-revelado.jpg",pdfUrl:"https://drive.google.com/uc?export=download&id=15QClOHu0_gTxBhLd7R7YUpe50C91eF6l",abstract:"Proyecto editorial colaborativo que invita a jóvenes a documentar su ciudad mediante fotografía análoga y diarios de campo. Su primera edición, Vida Cotidiana, reunió las miradas de diez participantes en un fotolibro curado, acompañado de zines, postales, pósters, piezas digitales y una exhibición."},
     {id:"ot26-24",title:"Pouwi: Identidad de Marca, Sistema de Empaque y Posicionamiento para Accesorios Caninos",short:"Pouwi",student:"Priscila Lobo",tutor:"Carlos Delgado de Robles",year:2026,semester:"Otoño 2026",category:"packaging",thumbnail:"",pdfUrl:"",abstract:"En San Pedro Garza García los perros forman parte de la familia, pero sus accesorios no reflejan ese vínculo. Pouwi desarrolla un sistema integral de identidad, empaque y posicionamiento para una marca mexicana de accesorios caninos de piel, bajo una estética de lujo silencioso."},
-    {id:"pr26-01",title:"Inara: Diseño Gráfico como Acompañamiento de la Experiencia Hormonal Femenina",short:"Inara",student:"Diana Boylan, Rebecca Llano, Leticia Vargas",tutor:"Iliana María Moreno Guzmán",year:2026,semester:"Primavera 2026",category:"branding",thumbnail:"",pdfUrl:"",abstract:"Muchas mujeres jóvenes viven su salud hormonal desde la desinformación, la saturación de contenido digital y la falta de recursos empáticos. Inara desarrolla un sistema visual de acompañamiento que facilita una experiencia más clara, empática y emocionalmente contenida."},
-    {id:"pr26-02",title:"Atli: Estrategia para la Conservación del Ajolote junto a SEAland",short:"Atli",student:"Carolina Cabral, Jordi García, Pedro Treviño",tutor:"Jorge Cantú Sánchez",year:2026,semester:"Primavera 2026",category:"branding",thumbnail:"",pdfUrl:"",abstract:"La extinción del ajolote mexicano se agrava por una narrativa visual que prioriza su estética sobre su crisis ecológica. El proyecto busca que la popularidad de la especie se traduzca en apoyo a los esfuerzos reales de conservación en centros como SEAland."},
+    {id:"pr26-01",title:"Inara: Diseño Gráfico como Acompañamiento de la Experiencia Hormonal Femenina",short:"Inara",student:"Diana Boylan, Rebecca Llano, Leticia Vargas",tutor:"Iliana María Moreno Guzmán",year:2026,semester:"Primavera 2026",category:"branding",thumbnail:"proyectos/thumbnails/inara.jpg",pdfUrl:"",abstract:"Muchas mujeres jóvenes viven su salud hormonal desde la desinformación, la saturación de contenido digital y la falta de recursos empáticos. Inara desarrolla un sistema visual de acompañamiento que facilita una experiencia más clara, empática y emocionalmente contenida."},
+    {id:"pr26-02",title:"Atli: Estrategia para la Conservación del Ajolote junto a SEAland",short:"Atli",student:"Carolina Cabral, Jordi García, Pedro Treviño",tutor:"Jorge Cantú Sánchez",year:2026,semester:"Primavera 2026",category:"branding",thumbnail:"proyectos/thumbnails/atli.jpg",pdfUrl:"",abstract:"La extinción del ajolote mexicano se agrava por una narrativa visual que prioriza su estética sobre su crisis ecológica. El proyecto busca que la popularidad de la especie se traduzca en apoyo a los esfuerzos reales de conservación en centros como SEAland."},
     {id:"pr26-03",title:"La Máquina del Souvenir: Antisouvenirs para una Ciudad en Disputa",short:"La Máquina del Souvenir",student:"Abraham Espinosa, Alejandra García, Paloma Valdes",tutor:"Mariel García Hernández",year:2026,semester:"Primavera 2026",category:"editorial",thumbnail:"proyectos/thumbnails/la-maquina-del-souvenir.jpg",pdfUrl:"https://drive.google.com/uc?export=download&id=1fvphRzKWB_bGBUW_07cmJfLPMall8E9h",abstract:"La Zona Metropolitana de Monterrey suele representarse desde el orgullo industrial y una idea homogénea de identidad regia. El proyecto cuestiona esas narrativas con diseño gráfico, sátira y objetos simbólicos que visibilizan el tráfico, la contaminación, la desigualdad y otras formas de habitar la ciudad."},
-    {id:"pr26-04",title:"Bocayo: Decisiones Gastronómicas en Entornos Saturados",short:"Bocayo",student:"Camila Mitre, Mariana Montemayor",tutor:"Diana Woolrich",year:2026,semester:"Primavera 2026",category:"uiux",thumbnail:"",pdfUrl:"",abstract:"Decidir dónde comer se vuelve cansado por la saturación de opciones y la falta de referencias claras. Bocayo es una plataforma digital que facilita la elección con una experiencia más intuitiva, cercana y emocional, reduciendo el ruido visual y simplificando la búsqueda."},
-    {id:"pr26-05",title:"El Lujo de Saber",short:"El lujo de saber",student:"Vivian Garza, Michelle Marcos",tutor:"Sergio Trujillo Pérez",year:2026,semester:"Primavera 2026",category:"editorial",thumbnail:"",pdfUrl:"",abstract:"Los consumidores no especializados tienen dificultades para comprender la información gemológica, en especial las 4Cs (corte, color, claridad y quilataje) y las certificaciones. El proyecto traduce esa información técnica en contenido visual intuitivo y fácil de entender."},
-    {id:"pr26-06",title:"Relieve: El Diseño como Herramienta para Impulsar la Visibilidad e Identidad de los Artesanos",short:"Relieve",student:"Paulina Ramos, Ivanna Ortega",tutor:"Rolando Angulo Gálvez",year:2026,semester:"Primavera 2026",category:"editorial",thumbnail:"",pdfUrl:"",abstract:"Ante la falta de registros visuales del trabajo artesanal, el proyecto usa el diseño editorial y la fotografía documental para impulsar la visibilidad de sus autores, evitando clichés y enfoques sentimentalistas, con una metodología de Human-Centered Design."},
-    {id:"pr26-07",title:"Herencia del Norte: Posicionamiento Estratégico para Restaurante Cuerno",short:"Herencia del Norte",student:"Mariana González, Renata Ochoa, Tania Garza",tutor:"Julián Iñiguez Flores",year:2026,semester:"Primavera 2026",category:"branding",thumbnail:"",pdfUrl:"",abstract:"Gran parte del público relaciona a Cuerno con un espacio social y deja en segundo plano su propuesta gastronómica y cultural. La estrategia rescata y comunica la esencia de la marca a través del diseño editorial, la narrativa visual y la comunicación digital."},
+    {id:"pr26-04",title:"Bocayo: Decisiones Gastronómicas en Entornos Saturados",short:"Bocayo",student:"Camila Mitre, Mariana Montemayor",tutor:"Diana Woolrich",year:2026,semester:"Primavera 2026",category:"uiux",thumbnail:"proyectos/thumbnails/bocayo.jpg",pdfUrl:"",abstract:"Decidir dónde comer se vuelve cansado por la saturación de opciones y la falta de referencias claras. Bocayo es una plataforma digital que facilita la elección con una experiencia más intuitiva, cercana y emocional, reduciendo el ruido visual y simplificando la búsqueda."},
+    {id:"pr26-05",title:"El Lujo de Saber",short:"El lujo de saber",student:"Vivian Garza, Michelle Marcos",tutor:"Sergio Trujillo Pérez",year:2026,semester:"Primavera 2026",category:"editorial",thumbnail:"proyectos/thumbnails/el-lujo-de-saber.jpg",pdfUrl:"",abstract:"Los consumidores no especializados tienen dificultades para comprender la información gemológica, en especial las 4Cs (corte, color, claridad y quilataje) y las certificaciones. El proyecto traduce esa información técnica en contenido visual intuitivo y fácil de entender."},
+    {id:"pr26-06",title:"Relieve: El Diseño como Herramienta para Impulsar la Visibilidad e Identidad de los Artesanos",short:"Relieve",student:"Paulina Ramos, Ivanna Ortega",tutor:"Rolando Angulo Gálvez",year:2026,semester:"Primavera 2026",category:"editorial",thumbnail:"proyectos/thumbnails/relieve.jpg",pdfUrl:"",abstract:"Ante la falta de registros visuales del trabajo artesanal, el proyecto usa el diseño editorial y la fotografía documental para impulsar la visibilidad de sus autores, evitando clichés y enfoques sentimentalistas, con una metodología de Human-Centered Design."},
+    {id:"pr26-07",title:"Herencia del Norte: Posicionamiento Estratégico para Restaurante Cuerno",short:"Herencia del Norte",student:"Mariana González, Renata Ochoa, Tania Garza",tutor:"Julián Iñiguez Flores",year:2026,semester:"Primavera 2026",category:"branding",thumbnail:"proyectos/thumbnails/herencia-del-norte.jpg",pdfUrl:"",abstract:"Gran parte del público relaciona a Cuerno con un espacio social y deja en segundo plano su propuesta gastronómica y cultural. La estrategia rescata y comunica la esencia de la marca a través del diseño editorial, la narrativa visual y la comunicación digital."},
     {id:1,title:"Deconstrucción de la Percepción y los Estándares de la Belleza Femenina",student:"Emilia Bermúdez, Angelina Avalos, Sofía Peralta",tutor:"Jessica Elizabeth Ochoa Zamarripa",year:2025,semester:"Otoño 2025",category:"editorial",thumbnail:"proyectos/thumbnails/ellaz.jpg",pdfUrl:"https://drive.google.com/uc?export=download&id=1KmmkDmmBlF4XjhRszk3_9JMo0ax7J_m5",abstract:"Este proyecto analiza cómo los estándares de belleza han sido impuestos a las mujeres, afectando su bienestar físico y emocional. Se explora cómo los elementos gráficos y la construcción visual de los medios han normalizado la idea de que la belleza debe alcanzarse a costo del sufrimiento."},
     {id:2,title:"Del Interés a la Decisión: Comunicación para Estudiantes Interesados en Diseño Gráfico",student:"Valeria de la Garza, Carolina Lebrija, Milagros Martínez",tutor:"Diana Woolrich",year:2025,semester:"Otoño 2025",category:"branding",thumbnail:"proyectos/thumbnails/atraccin-creativa4.jpg",pdfUrl:"https://drive.google.com/uc?export=download&id=1MW86Alp7qqyM9sH8pbFrQQqwXECWALZJ",abstract:"Este proyecto busca incentivar la comunicación dirigida a estudiantes de preparatoria UDEM interesados en Diseño Gráfico. A través de una investigación sobre percepción, estigmas y el síndrome del impostor, se desarrolla una estrategia de comunicación visual que conecta con sus intereses y motivaciones."},
     {id:3,title:"Las Habilidades de Gestión en los Diseñadores Gráficos",student:"Eva Schroeder, Bárbara Ghio, Yolanda Mazur, Andrea Criollos",tutor:"Daniel Almaguer",year:2025,semester:"Otoño 2025",category:"editorial",thumbnail:"proyectos/thumbnails/mediante.jpg",pdfUrl:"https://drive.google.com/uc?export=download&id=1xCpUfI6rhKQCDLPpivkyV9yUoSW65HJK",abstract:"Aborda las habilidades de gestión necesarias para los diseñadores gráficos en su práctica profesional. A través de la plataforma MEDIANTE, se investigan y proponen metodologías y herramientas que fortalezcan las capacidades administrativas y de gestión de proyectos en el ámbito del diseño gráfico."},
@@ -508,6 +540,30 @@ footer nav a:hover{color:var(--ink)}
     });
   }
 
+  /* ---- nombre corto y descriptor: «Kinua: Conciencia…» → Kinua / Conciencia… ---- */
+  function nombre(p){
+    var t = String(p.title || ''), s = p.short || '';
+    if(s){
+      var resto = t.toLowerCase().indexOf(s.toLowerCase()) === 0 ? t.slice(s.length).replace(/^\s*[:·—-]\s*/, '') : (t.toLowerCase() === s.toLowerCase() ? '' : t);
+      return { n:s, d:resto };
+    }
+    var i = t.indexOf(': ');
+    return i > 0 ? { n:t.slice(0, i), d:t.slice(i + 2) } : { n:t, d:'' };
+  }
+  function clave(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  /* premio de un proyecto: el nombre del reconocimiento coincide con su nombre corto */
+  function premioDe(p){
+    var k = clave(nombre(p).n);
+    return awards.filter(function(a){ var n = clave(a.name); return n && (n === k || k.indexOf(n) === 0 || n.indexOf(k) === 0); })[0] || null;
+  }
+  /* orden de lectura: semestre más reciente primero y, dentro de cada uno, lo que tiene imagen */
+  function ordenados(){
+    var l = filtered();
+    return l.slice().sort(function(a, b){
+      return (perOrden(b.semester) - perOrden(a.semester)) || ((b.thumbnail ? 1 : 0) - (a.thumbnail ? 1 : 0)) || (l.indexOf(a) - l.indexOf(b));
+    });
+  }
+
   /* ---- render: chips ---- */
   function perOrden(s){ var m = String(s||'').match(/(Primavera|Verano|Otoño)\s+(\d{4})/); return m ? (+m[2])*10 + ({Primavera:1,Verano:2,'Otoño':3})[m[1]] : 0; }
   function renderPeriods(){
@@ -536,20 +592,35 @@ footer nav a:hover{color:var(--ink)}
   }
 
   /* ---- render: grid (mismo patrón .works del inicio) ---- */
+  function tipoHTML(p){ return '<div class="ph ph-tipo" aria-hidden="true"><span>'+escapeHtml(nombre(p).n)+'</span></div>'; }
   function renderGrid(){
-    var list = filtered();
+    var list = ordenados();
     $count.textContent = list.length + (list.length===1 ? ' proyecto' : ' proyectos');
     if(!list.length){ $grid.innerHTML=''; $empty.hidden=false; return; }
     $empty.hidden = true;
-    $grid.innerHTML = list.map(function(p, i){
-      var thumb = normalizeThumbUrl(p.thumbnail);
-      return '<a class="work" href="#p-'+encodeURIComponent(String(p.id))+'" data-id="'+escapeHtml(String(p.id))+'" aria-label="Ver ficha: '+escapeHtml(p.title)+'">'
-        + '<figure>'+(thumb ? '<div class="ph"><img src="'+escapeHtml(thumb)+'" alt="" loading="lazy"></div>'
-            : '<div class="ph ph-tipo" aria-hidden="true"><span>'+escapeHtml(p.short || p.title)+'</span></div>')
-        + '<figcaption><div><h3>'+escapeHtml(p.title)+'</h3>'
-        + '<span class="who">'+escapeHtml(p.student)+' · '+escapeHtml(catLabel(p.category))+'</span></div></figcaption></figure></a>';
+    var cuenta = {};
+    list.forEach(function(p){ var s = p.semester || String(p.year || ''); cuenta[s] = (cuenta[s] || 0) + 1; });
+    var sem = null;
+    $grid.innerHTML = list.map(function(p){
+      var thumb = normalizeThumbUrl(p.thumbnail), nm = nombre(p), s = p.semester || String(p.year || ''), cab = '';
+      if(s !== sem){ sem = s; cab = '<h2 class="display sem-head">'+escapeHtml(s)+'<span>'+cuenta[s]+'</span></h2>'; }
+      return cab + '<a class="work" href="#p-'+encodeURIComponent(String(p.id))+'" data-id="'+escapeHtml(String(p.id))+'" aria-label="Ver ficha: '+escapeHtml(p.title)+'">'
+        + '<figure>'+(thumb ? '<div class="ph"><img src="'+escapeHtml(thumb)+'" alt="" loading="lazy"></div>' : tipoHTML(p))
+        + '<figcaption><h3>'+escapeHtml(nm.n)+'</h3>'
+        + (nm.d ? '<p class="desc">'+escapeHtml(nm.d)+'</p>' : '')
+        + '<span class="who">'+escapeHtml(p.student)+'</span>'
+        + '<span class="cat">'+escapeHtml(catLabel(p.category))+'</span>'
+        + (premioDe(p) ? '<span class="cat premio">Premiado</span>' : '')
+        + '</figcaption></figure></a>';
     }).join('');
   }
+  /* una imagen que no carga deja el nombre del proyecto en su lugar */
+  $grid.addEventListener('error', function(e){
+    var im = e.target; if(!im || im.tagName !== 'IMG') return;
+    var card = im.closest('.work'); if(!card) return;
+    var p = projects.filter(function(x){ return String(x.id) === card.getAttribute('data-id'); })[0];
+    if(p){ p.thumbnail = ''; im.parentNode.outerHTML = tipoHTML(p); }
+  }, true);
 
   /* ---- render: reconocimientos ---- */
   function renderAwards(){
@@ -572,22 +643,64 @@ footer nav a:hover{color:var(--ink)}
   var panel = modal.querySelector('.modal-panel');
   var modalOriginEl = null, openId = null;
 
-  function openModal(p){
-    var mt = normalizeThumbUrl(p.thumbnail), mi = document.getElementById('mImg');
-    mi.hidden = !mt; if(mt){ mi.src = mt; mi.parentNode.removeAttribute('data-tipo'); } else { mi.removeAttribute('src'); mi.parentNode.setAttribute('data-tipo', p.short || p.title); }
-    document.getElementById('mCat').textContent = catLabel(p.category);
-    document.getElementById('mTitle').textContent = p.title;
-    document.getElementById('mStudent').textContent = p.student;
-    document.getElementById('mTutor').textContent = p.tutor;
-    document.getElementById('mSem').textContent = p.semester || String(p.year);
-    document.getElementById('mAbstract').textContent = p.abstract || '';
-    var dl = document.getElementById('mPdf');
+  function $m(id){ return document.getElementById(id); }
+  function verImagen(url, p){
+    var mi = $m('mImg');
+    mi.hidden = !url;
+    if(url){ mi.src = url; mi.alt = p.title; mi.parentNode.removeAttribute('data-tipo'); }
+    else { mi.removeAttribute('src'); mi.parentNode.setAttribute('data-tipo', nombre(p).n); }
+  }
+  function openModal(p, sinFoco){
+    var nm = nombre(p), pr = premioDe(p);
+    /* imágenes: la portada y, si el alta trae más (images), una tira para cambiarlas */
+    var imgs = [p.thumbnail].concat(Array.isArray(p.images) ? p.images : []).map(normalizeThumbUrl).filter(function(u, i, a){ return u && a.indexOf(u) === i; });
+    verImagen(imgs[0] || '', p);
+    var th = $m('mThumbs');
+    th.hidden = imgs.length < 2;
+    th.innerHTML = imgs.length < 2 ? '' : imgs.map(function(u, i){ return '<button type="button" data-u="'+escapeHtml(u)+'" aria-pressed="'+(i===0)+'" aria-label="Imagen '+(i+1)+'"><img src="'+escapeHtml(u)+'" alt=""></button>'; }).join('');
+    $m('mCat').textContent = catLabel(p.category);
+    $m('mPremio').hidden = !pr; $m('mPremio').textContent = pr ? [pr.prize, pr.badge].filter(Boolean).join(' · ') : '';
+    $m('mTitle').textContent = nm.n;
+    $m('mDesc').hidden = !nm.d; $m('mDesc').textContent = nm.d;
+    $m('mStudent').textContent = p.student || '';
+    $m('mTutorBox').hidden = !p.tutor; $m('mTutor').textContent = p.tutor || '';
+    $m('mSem').textContent = p.semester || String(p.year || '');
+    $m('mAbstract').hidden = !p.abstract; $m('mAbstract').textContent = p.abstract || '';
+    var dl = $m('mPdf');
     if(p.pdfUrl){ dl.href = p.pdfUrl; dl.hidden = false; } else { dl.hidden = true; }
+    $m('mShare').textContent = 'Copiar liga';
+    /* posición dentro de lo que se está viendo y a dónde lleva «siguiente» */
+    var l = ordenados(), i = l.indexOf(p), varios = i >= 0 && l.length > 1;
+    $m('mPrev').hidden = $m('mNext').hidden = !varios;
+    $m('mPos').textContent = varios ? (i + 1) + ' / ' + l.length : '';
+    $m('mSig').textContent = varios ? 'Sigue: ' + nombre(l[(i + 1) % l.length]).n : '';
     openId = String(p.id);
     modal.classList.add('is-open');
     document.body.classList.add('sc-lock');
-    modal.querySelector('.modal-close').focus();
+    modal.querySelector('.modal-body').scrollTop = 0;
+    if(!sinFoco) modal.querySelector('.modal-close').focus();
   }
+  /* anterior / siguiente: recorre el catálogo tal como está filtrado, sin llenar el historial */
+  function mover(d){
+    var l = ordenados(); if(l.length < 2) return;
+    var i = l.map(function(x){ return String(x.id); }).indexOf(openId);
+    var p = l[((i < 0 ? 0 : i) + d + l.length) % l.length];
+    history.replaceState(null, '', '#p-' + encodeURIComponent(String(p.id)));
+    openModal(p, true);
+  }
+  $m('mPrev').addEventListener('click', function(){ mover(-1); });
+  $m('mNext').addEventListener('click', function(){ mover(1); });
+  $m('mThumbs').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    var p = projects.filter(function(x){ return String(x.id) === openId; })[0];
+    Array.prototype.forEach.call(this.children, function(x){ x.setAttribute('aria-pressed', x === b); });
+    verImagen(b.getAttribute('data-u'), p);
+  });
+  $m('mShare').addEventListener('click', function(){
+    var b = this, liga = location.origin + location.pathname + '#p-' + encodeURIComponent(openId);
+    var ok = function(){ b.textContent = 'Liga copiada'; }, mal = function(){ window.prompt('Copia esta liga', liga); };
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(liga).then(ok, mal); else mal();
+  });
   function closeModal(viaHash){
     if(!modal.classList.contains('is-open')) return;
     modal.classList.remove('is-open');
@@ -619,7 +732,9 @@ footer nav a:hover{color:var(--ink)}
     if(e.target.hasAttribute('data-close')) closeModal(false);
   });
   document.addEventListener('keydown', function(e){
-    if(e.key === 'Escape' && modal.classList.contains('is-open')) closeModal(false);
+    var abierto = modal.classList.contains('is-open');
+    if(e.key === 'Escape' && abierto) closeModal(false);
+    else if(abierto && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !/INPUT|TEXTAREA/.test(e.target.tagName)){ e.preventDefault(); mover(e.key === 'ArrowRight' ? 1 : -1); }
     else trapTab(e);
   });
 
@@ -668,7 +783,17 @@ footer nav a:hover{color:var(--ink)}
   function mapDynProject(r){
     return { id:r.id, title:r.title, student:r.student, tutor:r.tutor,
       year:parseInt(r.year,10)||r.year, semester:r.semester, category:r.category,
-      thumbnail:r.thumbnail, pdfUrl:r.pdfUrl, abstract:r.abstract };
+      thumbnail:r.thumbnail, pdfUrl:r.pdfUrl, abstract:r.abstract, images:r.images, short:r.short };
+  }
+  /* un alta que repite un proyecto de la base no se suma: solo aporta lo que a la base le falte */
+  function unir(base, dyn){
+    var out = base.map(function(p){ var c = {}; for(var k in p) c[k] = p[k]; return c; });
+    dyn.forEach(function(d){
+      var kd = clave(nombre(d).n), ya = out.filter(function(p){ var kp = clave(nombre(p).n); return kp === kd || clave(p.title) === clave(d.title); })[0];
+      if(!ya){ out.push(d); return; }
+      ['pdfUrl', 'abstract', 'tutor', 'images'].forEach(function(k){ if(!ya[k] && d[k]) ya[k] = d[k]; });
+    });
+    return out;
   }
   function initFirebase(){
     if(typeof firebase === 'undefined' || typeof window.db === 'undefined') return; /* SDK no disponible → solo base */
@@ -676,14 +801,14 @@ footer nav a:hover{color:var(--ink)}
       db.ref('ldgProjects').on('value', function(snap){
         var vp = snap.val() || [];
         dynProjects = (Array.isArray(vp) ? vp : Object.values(vp)).filter(Boolean);
-        projects = BASE_PROJECTS.concat(dynProjects.map(mapDynProject));
+        projects = unir(BASE_PROJECTS, dynProjects.map(mapDynProject));
         renderChips(); renderGrid();
       }, function(){ /* permiso/red: ignora, queda la base */ });
       db.ref('ldgAwards').on('value', function(snap){
         var va = snap.val() || [];
         dynAwards = (Array.isArray(va) ? va : Object.values(va)).filter(Boolean);
         awards = BASE_AWARDS.concat(dynAwards);
-        renderAwards();
+        renderAwards(); renderGrid();
       }, function(){ /* idem */ });
     }catch(e){ /* offline / sandbox: la base ya está renderizada */ }
   }
