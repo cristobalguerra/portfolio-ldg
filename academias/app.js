@@ -3,13 +3,14 @@
    Sin él, usa data.js y guarda las capturas en este navegador. */
 const CFG = new URLSearchParams(location.search).has('local') ? null : window.SUPABASE || null;
 const LS = 'ldvn-capturas-v1';
-const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [] };
+const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [], etiquetas: [], matEtq: [], profEtq: [] };
 const LDG = 'LDG 2021', LDVN = 'LDVN 2027';
 const ROLES = { direccion: 'Admin', lider: 'Líder de academia', profesor: 'Profesor', escolares: 'Servicios Escolares', pendiente: 'Sin rol' };
 
 let D = null, S = structuredClone(VACIO), M = {}, A = {};
 let sb = null, YO = { rol: 'direccion', academia: null, correo: '', nombre: '' };
 let USUARIOS = [], INVITACIONES = [];
+let ETQ_OK = true;   // false mientras la base no tenga las tablas de etiquetas
 let PREMIOS_OK = true;   // false mientras la base no tenga la tabla de premios
 let PEF_OK = true;    // false mientras la base no tenga la tabla de proyectos PEF
 let TABLERO = true;   // false mientras la base no tenga las tablas del tablero de profesores
@@ -81,6 +82,9 @@ async function cargarRemoto() {
   PEF_OK = !pf.error; S.pef = PEF_OK ? pf.data : [];
   const pm = await t('premios').order('anio', { ascending: false }).order('id', { ascending: false });
   PREMIOS_OK = !pm.error; S.premios = PREMIOS_OK ? pm.data : [];
+  const [et, me, pe] = await Promise.all([t('etiquetas').order('nombre'), t('materia_etiquetas'), t('profesor_etiquetas')]);
+  ETQ_OK = !et.error && !me.error && !pe.error;
+  S.etiquetas = ETQ_OK ? et.data.map(e => ({ id: e.id, nombre: e.nombre })) : []; S.matEtq = ETQ_OK ? me.data : []; S.profEtq = ETQ_OK ? pe.data : [];
   indexar();
   if (esDireccion()) {
     const [u, i] = await Promise.all([sb.from('usuarios').select('*').order('correo'), sb.from('invitaciones').select('*').order('correo')]);
@@ -289,7 +293,9 @@ function vInicio() {
     : '<p class="gris">Nada pendiente</p>', dec.length > 6 ? `<p class="chico" style="margin-top:12px"><a href="#alertas" onclick="filtroGrupo='decidir';filtroRegla=''">Ver las ${dec.length}</a></p>` : '') : '';
   const bEsc = TRANSICION && YO.rol === 'escolares' ? bloque('Equivalencias', null, '<ul class="lista"><li><a href="#equivalencias">Tabla de equivalencias LDG 2021 → LDVN 2027</a></li><li><a href="#exportes">Descargar para trámite</a></li></ul>') : '';
 
-  const izq = bMias + bAcad + bDec + bEsc, der = bFirma + bProx + bAcu;
+  const yo = ETQ_OK ? miProfesor() : null;
+  const bEtq = yo ? bloque('Tus etiquetas', etqDeProf(yo.id).length || null, `<p class="ayuda" style="margin:0 0 12px">Lo que dominas y puedes enseñar. Con esto se ve a qué materias aplicas.</p><div class="etq-p">${chipsProf(yo.id, true)}</div>`) : '';
+  const izq = bMias + bEtq + bAcad + bDec + bEsc, der = bFirma + bProx + bAcu;
   return `<div class="encabezado"><h1>${YO.nombre ? esc(YO.nombre.split(' ')[0]) : 'Inicio'}</h1></div>
   <div class="dos inicio"><div>${izq}</div><div>${der}</div></div>`;
 }
@@ -340,9 +346,11 @@ function vMalla() {
     const con = [...new Set(ms.map(m => m.semestre).filter(s => s != null))], tope = Math.max(9, ...con);   // la carrera tiene nueve semestres
     const sems = (mueve ? [...new Set([...Array.from({ length: tope }, (_, i) => i + 1), ...con])] : con).sort((a, b) => a - b);
     const boton = m => {
-      const fuera = filtroAcad !== '' && String(academiaDe(m)) !== filtroAcad, n = nDec(m.clave), t = tipoDe(m);
+      const es = etqDeMat(m.clave), laMia = etqMalla ? es.find(x => x.etiqueta_id === +etqMalla) : null;
+      const fuera = (filtroAcad !== '' && String(academiaDe(m)) !== filtroAcad) || (etqMalla && !laMia), n = nDec(m.clave), t = tipoDe(m);
       return `<button class="mat ${m.clave === sel ? 'sel' : ''} ${pares.includes(m.clave) ? 'par' : ''} ${fuera ? 'fuera' : ''}" ${mueve ? `data-matsem="${m.clave}" data-de="${m.semestre ?? ''}" data-mueve` : ''} onclick="abrir('${m.clave}')">
-          <span class="n">${esc(m.nombre)}</span><span class="meta">${VER_LDVN ? `<span class="tipo ${claseTipo(t)}" title="${t}"></span>` : ''}${m.clave}${m.creditos ? ` · ${m.creditos} cr` : ''}${VER_LDVN && n ? `<span class="av" title="Por decidir">${n} por decidir</span>` : ''}</span></button>`;
+          <span class="n">${esc(m.nombre)}</span><span class="meta">${VER_LDVN ? `<span class="tipo ${claseTipo(t)}" title="${t}"></span>` : ''}${m.clave}${m.creditos ? ` · ${m.creditos} cr` : ''}${VER_LDVN && n ? `<span class="av" title="Por decidir">${n} por decidir</span>` : ''}</span>
+          ${laMia ? `<span class="etq-m una">${puntos(laMia.nivel)}<span>${NIVELES[laMia.nivel]}</span></span>` : !etqMalla && es.length ? `<span class="etq-m">${es.map(x => `<span>${puntos(x.nivel)}${esc(x.e.nombre)}</span>`).join('')}</span>` : ''}</button>`;
     };
     const sin = ms.filter(m => m.semestre == null);
     /* las materias sin semestre van en una bandeja aparte, debajo: así los nueve semestres caben a lo ancho */
@@ -354,7 +362,9 @@ function vMalla() {
   const op = (v, t) => `<button class="${planMalla === v ? 'on' : ''}" onclick="planMalla='${v}';pintar()">${t}</button>`;
   return `<div class="encabezado"><h1>Materias</h1><div class="controles">
     ${VER_LDVN ? `<div class="segmento">${op(LDVN, LDVN)}${op(LDG, LDG)}${op('ambos', 'Ambos')}</div>` : ''}
+    ${ETQ_OK && etqs().length ? `<select aria-label="Etiqueta" onchange="etqMalla=this.value;pintar()"><option value="">Todas las etiquetas</option>${etqs().map(e => `<option value="${e.id}" ${String(e.id) === String(etqMalla) ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>` : ''}
     <select onchange="filtroAcad=this.value;pintar()">${opcionesAcad(filtroAcad, 'Todas las academias')}</select></div></div>
+    ${ETQ_OK ? adminEtq() : ''}
     ${esDireccion() ? '<p class="chico gris" style="margin:-10px 0 18px">Arrastra una materia a otra columna para cambiarla de semestre.</p>' : ''}
     ${!VER_LDVN ? '' : `<div class="leyenda">${['Directa', 'Parcial', 'Sin equivalencia', 'Nueva', 'Pendiente'].map(t => `<span class="tipo ${claseTipo(t)}">${t === 'Pendiente' ? 'Sin medir' : t}</span>`).join('')}</div>`}
     ${planMalla !== LDG ? plan(LDVN) : ''}${planMalla !== LDVN ? plan(LDG) : ''}`;
@@ -388,6 +398,7 @@ function pintarFicha() {
     <h3>Academia</h3>
     <p>${ac ? ac.id + ' ' + esc(ac.nombre) : '<span class="gris">Sin academia</span>'}</p>
     ${ac ? `${lideresDe(ac).map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(l)}</b><span class="clave">Líder de academia</span></span></div>`).join('')}` : ''}
+    ${ETQ_OK ? fichaEtq(m, edita) : ''}
     <h3>Quién la imparte</h3>
     ${imparten(sel).length ? `<ul class="filas">${imparten(sel).map((x, i) => `<li><span>${esc(x.nombre || x.correo)}${x.nombre ? `<span class="clave">${esc(x.correo)}</span>` : ''}</span>${quita(edita, `quitarImparte(${i})`)}</li>`).join('')}</ul>` : '<p class="gris">Sin asignar</p>'}
     ${edita ? `<form class="alta corta" data-f="imparte" onsubmit="addImparte(event)"><input type="text" name="nombre" placeholder="Nombre" aria-label="Nombre"><input type="text" name="correo" required placeholder="Correo con el que entra" aria-label="Correo" inputmode="email" autocapitalize="off"><button class="suave">Agregar</button></form>` : ''}
@@ -805,7 +816,8 @@ function vAcademias() {
       return `<li class="tarjeta-p ${p.id === selProf ? 'elegida' : ''}" data-prof="${p.id}" data-de="" data-mueve data-n="${esc(n)}" ${qp && !n.includes(qp) ? 'hidden' : ''}>
         <span class="asa" aria-hidden="true"></span>${retrato(p.nombre, 'mini')}
         <button type="button" class="elige" aria-pressed="${p.id === selProf}" onclick="elegirProf(${p.id})"><b>${esc(p.nombre)}</b><span class="clave ${en.length ? '' : 'falta'}">${en.length ? en.map(esc).join(' · ') : 'Sin academia'}</span></button>
-        ${dir && p.id === selProf ? `<span class="acciones-p"><label class="boton-foto">${p.foto ? 'Cambiar foto' : 'Subir foto'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="setFoto(${p.id},this)"></label>${p.foto ? `<button type="button" class="suave mini" onclick="quitarFoto(${p.id})">Quitar foto</button>` : ''}<button type="button" class="suave mini" onclick="bajaProfesor(${p.id})">Dar de baja</button></span>` : ''}</li>`; }).join('')}</ul>`
+        ${dir && p.id === selProf ? `<span class="acciones-p"><label class="boton-foto">${p.foto ? 'Cambiar foto' : 'Subir foto'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="setFoto(${p.id},this)"></label>${p.foto ? `<button type="button" class="suave mini" onclick="quitarFoto(${p.id})">Quitar foto</button>` : ''}<button type="button" class="suave mini" onclick="bajaProfesor(${p.id})">Dar de baja</button></span>` : ''}
+        ${ETQ_OK && (p.id === selProf && puedeEtqProf(p.id) ? true : etqDeProf(p.id).length) ? `<div class="etq-p">${chipsProf(p.id, p.id === selProf)}</div>` : ''}</li>`; }).join('')}</ul>`
       : `<p class="gris chico">Aún no hay profesores dados de alta.</p>${dir && semilla().length ? `<button type="button" class="suave" onclick="sembrar()">Traer los ${semilla().length} nombres ya capturados</button>` : ''}`}
     <p class="chico pista-p ${elegido ? '' : 'gris'}">${elegido ? `Elegiste a <b>${esc(elegido.nombre)}</b>. Pulsa «Poner aquí» en una academia.` : (profes().length ? 'Arrastra una tarjeta a una academia, o elígela y pulsa «Poner aquí».' : '')}</p>`;
 
@@ -1184,6 +1196,121 @@ async function bajaPef(id) {
   if (!p || !puedePefEditar(p) || !confirm(`¿Eliminar el proyecto «${p.titulo}»?`)) return;
   if (await guardar(sb && sb.from('pef_proyectos').delete().eq('id', id)) === false) return;
   S.pef = S.pef.filter(x => x.id !== id); pefEdita = null; if (!sb) guardar(); pintar();
+}
+
+/* ---------- etiquetas ----------
+   Un solo catálogo para dos cosas: lo que el alumno debe ir sabiendo en cada materia (con nivel 1 a 3)
+   y lo que cada profesor domina. Cruzarlas dice qué profesores aplican a una materia.
+   Materias: Admin y el líder de su academia. Profesores: Admin y cada quien las suyas. */
+const NIVELES = ['', 'Introduce', 'Desarrolla', 'Domina'];
+let etqMalla = '', etqAdmin = false;
+const etqs = () => [...(S.etiquetas || [])].sort(porNombre);
+const etq = id => (S.etiquetas || []).find(e => e.id === id);
+const conEtq = xs => xs.map(x => ({ ...x, e: etq(x.etiqueta_id) })).filter(x => x.e).sort((a, b) => a.e.nombre.localeCompare(b.e.nombre, 'es'));
+const etqDeMat = c => conEtq((S.matEtq || []).filter(x => x.materia === c));
+const etqDeProf = pid => conEtq((S.profEtq || []).filter(x => x.profesor_id === pid));
+const miProfesor = () => (YO.correo ? profes().find(p => p.correo && p.correo.toLowerCase() === YO.correo.toLowerCase()) : null) || null;
+const puedeEtqAlta = () => ETQ_OK && (esDireccion() || YO.rol === 'lider');
+const puedeEtqProf = pid => ETQ_OK && (esDireccion() || (YO.rol !== 'escolares' && miProfesor()?.id === pid));
+const puntos = n => `<span class="nv" role="img" aria-label="Nivel ${n} de 3, ${NIVELES[n].toLowerCase()}">${[1, 2, 3].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+const listaEtq = id => `<datalist id="${id}">${etqs().map(e => `<option value="${esc(e.nombre)}">`).join('')}</datalist>`;
+
+/* busca la etiqueta por nombre; si no existe y quien captura puede, la crea */
+async function etqAsegura(texto) {
+  const nombre = texto.trim().replace(/\s+/g, ' ');
+  if (!nombre) return null;
+  const ya = (S.etiquetas || []).find(e => norm(e.nombre) === norm(nombre));
+  if (ya) return ya;
+  if (!puedeEtqAlta()) { aviso('Esa etiqueta no existe. Elige una de la lista; las nuevas las crea el administrador o un líder.'); return null; }
+  const n = await crear('etiquetas', { nombre });
+  if (!n) return null;
+  const e = { id: n.id, nombre: n.nombre }; S.etiquetas.push(e); if (!sb) guardar();
+  return e;
+}
+async function setEtqMateria(c, eid, nivel) {
+  if (!M[c] || !puedeMateria(M[c])) return;
+  const ya = S.matEtq.find(x => x.materia === c && x.etiqueta_id === eid);
+  if (!nivel) {
+    if (await guardar(sb && sb.from('materia_etiquetas').delete().eq('materia', c).eq('etiqueta_id', eid)) === false) return;
+    S.matEtq = S.matEtq.filter(x => x !== ya);
+  } else {
+    if (await guardar(sb && sb.from('materia_etiquetas').upsert({ materia: c, etiqueta_id: eid, nivel })) === false) return;
+    if (ya) ya.nivel = nivel; else S.matEtq.push({ materia: c, etiqueta_id: eid, nivel });
+  }
+  if (!sb) guardar();
+  pintar();
+}
+async function addEtqMateria(ev) {
+  ev.preventDefault();
+  const f = ev.target, c = sel, e = await etqAsegura(f.etiqueta.value);
+  if (!e) return;
+  await setEtqMateria(c, e.id, +f.nivel.value || 1);
+  seguir('etq');
+}
+async function setEtqProf(pid, eid, pon) {
+  if (!puedeEtqProf(pid)) return;
+  const ya = S.profEtq.find(x => x.profesor_id === pid && x.etiqueta_id === eid);
+  if (pon === !!ya) return;
+  if (await guardar(sb && (pon ? sb.from('profesor_etiquetas').insert({ profesor_id: pid, etiqueta_id: eid }) : sb.from('profesor_etiquetas').delete().eq('profesor_id', pid).eq('etiqueta_id', eid))) === false) return;
+  if (pon) S.profEtq.push({ profesor_id: pid, etiqueta_id: eid }); else S.profEtq = S.profEtq.filter(x => x !== ya);
+  if (!sb) guardar();
+  pintar();
+}
+async function addEtqProf(ev, pid) {
+  ev.preventDefault();
+  const e = await etqAsegura(ev.target.etiqueta.value);
+  if (e) await setEtqProf(pid, e.id, true);
+  document.querySelector(`form[data-etqp="${pid}"] input`)?.focus();
+}
+async function altaEtq(ev) {
+  ev.preventDefault();
+  const e = await etqAsegura(ev.target.etiqueta.value);
+  if (e) { pintar(); document.querySelector('.etq-adm form input')?.focus(); }
+}
+async function renombrarEtq(id) {
+  const e = etq(id); if (!e || !esDireccion()) return;
+  const nombre = (prompt('Nombre de la etiqueta', e.nombre) || '').trim().replace(/\s+/g, ' ');
+  if (!nombre || nombre === e.nombre) return;
+  if (S.etiquetas.some(x => x.id !== id && norm(x.nombre) === norm(nombre))) return aviso('Ya hay una etiqueta con ese nombre');
+  if (await guardar(sb && sb.from('etiquetas').update({ nombre }).eq('id', id)) === false) return;
+  e.nombre = nombre; if (!sb) guardar(); pintar();
+}
+async function bajaEtq(id) {
+  const e = etq(id); if (!e || !esDireccion()) return;
+  const nm = S.matEtq.filter(x => x.etiqueta_id === id).length, np = S.profEtq.filter(x => x.etiqueta_id === id).length;
+  if (!confirm(`¿Eliminar la etiqueta «${e.nombre}»?${nm || np ? ` Se quita de ${nm} ${nm === 1 ? 'materia' : 'materias'} y ${np} ${np === 1 ? 'profesor' : 'profesores'}.` : ''}`)) return;
+  if (await guardar(sb && sb.from('etiquetas').delete().eq('id', id)) === false) return;
+  S.etiquetas = S.etiquetas.filter(x => x.id !== id); S.matEtq = S.matEtq.filter(x => x.etiqueta_id !== id); S.profEtq = S.profEtq.filter(x => x.etiqueta_id !== id);
+  if (String(etqMalla) === String(id)) etqMalla = '';
+  if (!sb) guardar(); pintar();
+}
+
+/* etiquetas de un profesor: fichas; quien puede editarlas las quita con × y agrega escribiendo */
+function chipsProf(pid, abierto) {
+  const es = etqDeProf(pid), ed = abierto && puedeEtqProf(pid);
+  return `${es.length ? `<ul class="etq-c">${es.map(x => `<li>${esc(x.e.nombre)}${ed ? `<button type="button" class="x" aria-label="Quitar ${esc(x.e.nombre)}" onclick="setEtqProf(${pid},${x.etiqueta_id},false)">×</button>` : ''}</li>`).join('')}</ul>` : (ed ? '<p class="gris chico">Sin etiquetas todavía.</p>' : '')}
+    ${ed ? `<form class="alta corta" data-etqp="${pid}" onsubmit="addEtqProf(event,${pid})"><input type="text" name="etiqueta" required list="etq-l" placeholder="${etqs().length ? 'Etiqueta' : 'Aún no hay etiquetas'}" aria-label="Etiqueta" autocomplete="off"><button class="suave">Agregar</button></form>${listaEtq('etq-l')}` : ''}`;
+}
+/* en la ficha de la materia: qué debe ir sabiendo el alumno y, para quien la administra, qué profesores aplican */
+function fichaEtq(m, edita) {
+  const es = etqDeMat(m.clave), ids = es.map(x => x.etiqueta_id);
+  const aplican = profes().map(p => ({ p, c: etqDeProf(p.id).filter(x => ids.includes(x.etiqueta_id)) })).filter(o => o.c.length).sort((a, b) => b.c.length - a.c.length || porNombre(a.p, b.p));
+  return `<h3>Lo que debe ir sabiendo el alumno</h3>
+    ${es.length ? `<ul class="filas etq-f">${es.map(x => `<li><span>${esc(x.e.nombre)}</span>${edita
+      ? `<span class="segmento nvs" role="group" aria-label="Nivel de ${esc(x.e.nombre)}">${[1, 2, 3].map(k => `<button type="button" class="${k === x.nivel ? 'on' : ''}" aria-pressed="${k === x.nivel}" title="${NIVELES[k]}" onclick="setEtqMateria('${m.clave}',${x.etiqueta_id},${k})">${k}</button>`).join('')}</span><button class="suave mini" onclick="setEtqMateria('${m.clave}',${x.etiqueta_id},0)">Quitar</button>`
+      : `<span class="etq-n">${puntos(x.nivel)}${NIVELES[x.nivel]}</span>`}</li>`).join('')}</ul>` : '<p class="gris">Sin etiquetas</p>'}
+    ${edita ? `<form class="alta corta" data-f="etq" onsubmit="addEtqMateria(event)"><input type="text" name="etiqueta" required list="etq-lm" placeholder="Etiqueta, p. ej. Conceptualización" aria-label="Etiqueta" autocomplete="off"><select name="nivel" aria-label="Nivel">${[1, 2, 3].map(k => `<option value="${k}">${k} · ${NIVELES[k]}</option>`).join('')}</select><button class="suave">Agregar</button></form>${listaEtq('etq-lm')}` : ''}
+    <p class="chico gris" style="margin-top:8px">Niveles: 1 introduce · 2 desarrolla · 3 domina.</p>
+    ${edita && es.length ? `<h3>Profesores que aplican</h3>${aplican.length ? `<ul class="filas-p">${aplican.map(o => `<li class="persona">${retrato(o.p.nombre, 'mini')}<span><b>${esc(o.p.nombre)}</b><span class="clave">${o.c.length} de ${es.length} · ${o.c.map(x => esc(x.e.nombre)).join(', ')}</span></span></li>`).join('')}</ul>` : '<p class="gris">Ningún profesor tiene estas etiquetas todavía.</p>'}` : ''}`;
+}
+/* catálogo, en la vista de Materias: Admin y líderes agregan; solo Admin renombra o elimina */
+function adminEtq() {
+  if (!puedeEtqAlta()) return '';
+  const cuenta = id => { const nm = S.matEtq.filter(x => x.etiqueta_id === id).length, np = S.profEtq.filter(x => x.etiqueta_id === id).length; return `${nm} ${nm === 1 ? 'materia' : 'materias'} · ${np} ${np === 1 ? 'profesor' : 'profesores'}`; };
+  return `<details class="etq-adm" ${etqAdmin ? 'open' : ''} ontoggle="etqAdmin=this.open"><summary>Etiquetas <span class="gris">${etqs().length}</span></summary>
+    <p class="ayuda" style="margin:10px 0 12px">El mismo catálogo sirve para las materias (lo que el alumno debe ir sabiendo, con nivel 1 a 3) y para los profesores (lo que dominan).</p>
+    ${etqs().length ? `<ul class="filas etq-f">${etqs().map(e => `<li><span>${esc(e.nombre)}<span class="clave">${cuenta(e.id)}</span></span>${esDireccion() ? `<button class="suave mini" onclick="renombrarEtq(${e.id})">Renombrar</button><button class="suave mini" onclick="bajaEtq(${e.id})">Eliminar</button>` : ''}</li>`).join('')}</ul>` : '<p class="gris">Aún no hay etiquetas.</p>'}
+    <form class="alta corta" onsubmit="altaEtq(event)"><input type="text" name="etiqueta" required maxlength="60" placeholder="Nueva etiqueta" aria-label="Nueva etiqueta" autocomplete="off"><button class="suave">Crear</button></form></details>`;
 }
 
 /* ---------- premios y reconocimientos ----------

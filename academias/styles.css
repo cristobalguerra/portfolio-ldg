@@ -736,3 +736,28 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
 .prem-l b { display: block; font-weight: 700; }
 .prem-l span { display: block; color: var(--gris); font-size: .8rem; }
 .prem-sin { margin-top: 18px; line-height: 1.6; }
+
+/* ---------- etiquetas: catálogo, niveles y fichas ---------- */
+.nv { display: inline-flex; gap: 2px; vertical-align: middle; margin-right: 5px; flex: none; }
+.nv i { width: 7px; height: 7px; border: 1px solid var(--tinta); background: transparent; }
+.nv i.on { background: var(--tinta); }
+.etq-m { display: grid; gap: 3px; margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--linea); font-family: var(--mono); font-size: .58rem; line-height: 1.25; text-transform: uppercase; letter-spacing: .01em; color: var(--tinta); }
+.etq-m > span { display: flex; align-items: baseline; overflow-wrap: anywhere; }
+.etq-m .nv { align-self: center; }
+.etq-m .nv i { width: 5px; height: 5px; }
+.etq-m.una { font-size: .66rem; }
+.etq-m.una .nv i { width: 8px; height: 8px; }
+.etq-f li { align-items: center; gap: 8px; }
+.etq-f li > span:first-child { flex: 1; min-width: 0; }
+.etq-n { font-family: var(--mono); font-size: .7rem; text-transform: uppercase; white-space: nowrap; }
+.nvs button { padding: 3px 9px; min-width: 30px; }
+.alta.corta select { border: 1px solid var(--linea); border-radius: 4px; padding: 7px 9px; background: var(--campo); color: var(--tinta); }
+.etq-c { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.etq-c li { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--tinta); padding: 2px 7px; font-family: var(--mono); font-size: .64rem; text-transform: uppercase; letter-spacing: .01em; line-height: 1.5; }
+.etq-c .x { border: 0; background: none; padding: 0 0 0 2px; font-size: .9rem; line-height: 1; cursor: pointer; color: inherit; }
+.etq-p { flex-basis: 100%; width: 100%; margin-top: 8px; }
+.tarjeta-p { flex-wrap: wrap; }
+.etq-p .alta.corta input { min-width: 0; }
+.etq-adm { margin: -4px 0 22px; border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); padding: 9px 0; max-width: 720px; }
+.etq-adm summary { cursor: pointer; font-family: var(--mono); font-size: .72rem; text-transform: uppercase; letter-spacing: .02em; }
+.etq-adm[open] { padding-bottom: 16px; }
