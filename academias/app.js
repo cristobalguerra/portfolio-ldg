@@ -333,11 +333,13 @@ function vMalla() {
   const dec = alertas().filter(a => a.grupo === 'decidir'), nDec = c => dec.filter(a => a.clave === c).length;
   const pares = sel ? (M[sel].plan === LDG ? [eqDe(sel)?.a] : eqHacia(sel).map(e => e.de)).filter(Boolean) : [];
   const plan = p => {
-    const ms = mats(p), sems = [...new Set(ms.map(m => m.semestre))].sort((a, b) => (a ?? 99) - (b ?? 99));
-    return `<section class="plan"><h2>${VER_LDVN ? p : 'Plan 2021'} <span class="gris">${ms.length} materias</span></h2><div class="rejilla">${sems.map(s => `<div class="col"><div class="sem">${s == null ? 'Sin semestre' : 'Semestre ' + s}</div>${
+    const ms = mats(p), mueve = esDireccion();
+    const con = [...new Set(ms.map(m => m.semestre))], tope = Math.max(0, ...con.filter(s => s != null));
+    const sems = (mueve ? [...new Set([...Array.from({ length: tope }, (_, i) => i + 1), ...con])] : con).sort((a, b) => (a ?? 99) - (b ?? 99));
+    return `<section class="plan"><h2>${VER_LDVN ? p : 'Plan 2021'} <span class="gris">${ms.length} materias</span></h2><div class="rejilla">${sems.map(s => `<div class="col" ${mueve ? `data-sem="${s ?? ''}"` : ''}><div class="sem">${s == null ? 'Sin semestre' : 'Semestre ' + s}</div>${
       ms.filter(m => m.semestre === s).map(m => {
         const fuera = filtroAcad !== '' && String(academiaDe(m)) !== filtroAcad, n = nDec(m.clave), t = tipoDe(m);
-        return `<button class="mat ${m.clave === sel ? 'sel' : ''} ${pares.includes(m.clave) ? 'par' : ''} ${fuera ? 'fuera' : ''}" onclick="abrir('${m.clave}')">
+        return `<button class="mat ${m.clave === sel ? 'sel' : ''} ${pares.includes(m.clave) ? 'par' : ''} ${fuera ? 'fuera' : ''}" ${mueve ? `data-matsem="${m.clave}" data-de="${m.semestre ?? ''}" data-mueve` : ''} onclick="abrir('${m.clave}')">
           <span class="n">${esc(m.nombre)}</span><span class="meta">${VER_LDVN ? `<span class="tipo ${claseTipo(t)}" title="${t}"></span>` : ''}${m.clave}${m.creditos ? ` · ${m.creditos} cr` : ''}${VER_LDVN && n ? `<span class="av" title="Por decidir">${n} por decidir</span>` : ''}</span></button>`;
       }).join('')}</div>`).join('')}</div></section>`;
   };
@@ -345,6 +347,7 @@ function vMalla() {
   return `<div class="encabezado"><h1>Materias</h1><div class="controles">
     ${VER_LDVN ? `<div class="segmento">${op(LDVN, LDVN)}${op(LDG, LDG)}${op('ambos', 'Ambos')}</div>` : ''}
     <select onchange="filtroAcad=this.value;pintar()">${opcionesAcad(filtroAcad, 'Todas las academias')}</select></div></div>
+    ${esDireccion() ? '<p class="chico gris" style="margin:-10px 0 18px">Arrastra una materia a otra columna para cambiarla de semestre.</p>' : ''}
     ${!VER_LDVN ? '' : `<div class="leyenda">${['Directa', 'Parcial', 'Sin equivalencia', 'Nueva', 'Pendiente'].map(t => `<span class="tipo ${claseTipo(t)}">${t === 'Pendiente' ? 'Sin medir' : t}</span>`).join('')}</div>`}
     ${planMalla !== LDG ? plan(LDVN) : ''}${planMalla !== LDVN ? plan(LDG) : ''}`;
 }
@@ -417,6 +420,12 @@ function pintarFicha() {
 }
 
 /* ---------- capturas ---------- */
+function setSemestre(c, s) {
+  if (!esDireccion() || !M[c]) return aviso('Solo Dirección cambia el semestre de una materia');
+  if (M[c].semestre === s) return;
+  M[c].semestre = s;
+  guardar(sb && sb.from('materias').update({ semestre: s }).eq('clave', c)); pintar();
+}
 function setAcademia(c, v) {
   const id = v === '' ? null : +v;
   M[c].academia = id; M[c].academiaOrigen = null; S.academia[c] = v;
@@ -998,6 +1007,7 @@ let arr = null, arrastro = false;
 /* dónde puede caer lo que se arrastra: un profesor, en el renglón de líderes (Dirección) o en una academia; una materia, en una academia */
 function destino(el, a) {
   if (!el) return null;
+  if (a.tipo === 'sem') { const s = el.closest('[data-sem]'); return s && esDireccion() && s.dataset.sem !== (a.de == null ? '' : String(a.de)) ? s : null; }
   if (a.tipo === 'prof' && esDireccion()) { const l = el.closest('[data-lider], [data-slot]'); if (l) return l; }
   const z = el.closest('[data-zona]');
   if (!z) return null;
@@ -1007,10 +1017,12 @@ function destino(el, a) {
 }
 document.addEventListener('pointerdown', e => {
   const c = e.target.closest && e.target.closest('[data-mueve]');
-  if (!c || e.button !== 0 || e.target.closest('button:not(.elige), input')) return;
+  const btn = e.target.closest('button:not(.elige), input');
+  if (!c || e.button !== 0 || (btn && btn !== c)) return;
+  if (e.pointerType === 'touch' && c.hasAttribute('data-matsem')) return;   // en pantalla táctil el toque abre la ficha
   if (e.pointerType === 'touch' && !e.target.closest('.asa')) return;
-  const r = c.getBoundingClientRect(), mat = c.hasAttribute('data-mat');
-  arr = { el: c, tipo: mat ? 'mat' : 'prof', ref: mat ? c.dataset.mat : +c.dataset.prof, de: c.dataset.de === '' ? null : +c.dataset.de, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, id: e.pointerId, on: false, zona: null };
+  const r = c.getBoundingClientRect(), mat = c.hasAttribute('data-mat'), sem = c.hasAttribute('data-matsem');
+  arr = { el: c, tipo: sem ? 'sem' : mat ? 'mat' : 'prof', ref: sem ? c.dataset.matsem : mat ? c.dataset.mat : +c.dataset.prof, de: c.dataset.de === '' ? null : +c.dataset.de, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, id: e.pointerId, on: false, zona: null };
 });
 document.addEventListener('pointermove', e => {
   if (!arr || e.pointerId !== arr.id) return;
@@ -1021,7 +1033,7 @@ document.addEventListener('pointermove', e => {
     arr.sombra.classList.add('fantasma'); arr.sombra.style.width = Math.min(arr.w, 320) + 'px';
     document.body.appendChild(arr.sombra);
     document.body.classList.add('arrastrando'); arr.el.classList.add('origen');
-    for (const z of document.querySelectorAll('[data-zona], [data-lider], [data-slot]')) z.classList.toggle('vale', destino(z, arr) === z);
+    for (const z of document.querySelectorAll('[data-zona], [data-lider], [data-slot], [data-sem]')) z.classList.toggle('vale', destino(z, arr) === z);
   }
   arr.sombra.style.transform = `translate(${e.clientX - Math.min(arr.dx, 300)}px,${e.clientY - arr.dy}px)`;
   const vale = destino(document.elementFromPoint(e.clientX, e.clientY), arr);
@@ -1034,10 +1046,11 @@ function soltarArrastre(e) {
   if (!a.on) return;
   a.sombra.remove(); a.el.classList.remove('origen');
   document.body.classList.remove('arrastrando');
-  for (const z of document.querySelectorAll('[data-zona], [data-lider], [data-slot]')) z.classList.remove('vale', 'sobre');
+  for (const z of document.querySelectorAll('[data-zona], [data-lider], [data-slot], [data-sem]')) z.classList.remove('vale', 'sobre');
   arrastro = true; setTimeout(() => (arrastro = false), 0);   // el clic que sigue al soltar no elige la tarjeta ni abre la ficha
   if (e.type !== 'pointerup' || !a.zona) return;
   const z = a.zona;
+  if (z.hasAttribute('data-sem')) return setSemestre(a.ref, z.dataset.sem === '' ? null : +z.dataset.sem);
   if (z.hasAttribute('data-slot')) return asignarPef(+z.dataset.pef, z.dataset.slot, a.ref);
   if (z.hasAttribute('data-lider')) return ponerLider(+z.dataset.lider, a.ref);
   const id = z.dataset.zona === '' ? null : +z.dataset.zona;
