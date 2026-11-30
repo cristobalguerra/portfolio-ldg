@@ -189,3 +189,28 @@ h2{line-height:.92}
 .nav .brand{display:block;line-height:0}
 .nav .brand img,.gate-mark img{display:block;height:36px;width:auto}
 @media(max-width:760px){.nav .brand img{height:32px}}
+
+/* ---------- pie institucional ---------- */
+footer.pie{display:block;background:#0C0C0C;color:rgba(255,255,255,.7);border-top:1px solid rgba(255,255,255,.2);padding:clamp(40px,6vw,72px) var(--pad,clamp(20px,4vw,56px)) 28px;font-size:13px;line-height:1.6}
+footer.pie a{color:#fff;text-decoration:none}
+footer.pie a:hover{color:#FFF500}
+.pie-in{display:grid;grid-template-columns:minmax(260px,1.4fr) auto auto minmax(220px,1fr);gap:32px clamp(28px,5vw,72px);align-items:start;max-width:1560px;margin:0 auto}
+.pie-logos{width:min(360px,100%);height:auto;display:block}
+footer.pie nav{display:flex;flex-direction:column;gap:9px}
+footer.pie nav a{font-family:var(--mono);font-stretch:87.5%;font-weight:400;font-size:12px;text-transform:uppercase;letter-spacing:.02em}
+footer.pie address{font-style:normal}
+.pie-rvoe,.pie-c{max-width:1560px;margin:0 auto;font-size:11.5px;color:rgba(255,255,255,.5)}
+.pie-rvoe{margin-top:clamp(36px,5vw,60px);max-width:min(1560px,100%)}
+.pie-c{margin-top:10px}
+@media(max-width:900px){.pie-in{grid-template-columns:1fr 1fr}.pie-logos{grid-column:1/-1}footer.pie address{grid-column:1/-1}}
+@media print{footer.pie{display:none}}
+
+/* ---------- páginas legales ---------- */
+.legal{max-width:68ch}
+.legal h1{font-size:clamp(2.6rem,8vw,6rem);margin-bottom:clamp(28px,5vw,56px)}
+.legal h2{font-family:var(--sans);font-stretch:88%;font-weight:800;text-transform:none;letter-spacing:0;line-height:1.2;font-size:1.25rem;margin:38px 0 10px}
+.legal p,.legal li{color:rgba(255,255,255,.78);font-size:16.5px;line-height:1.65}
+.legal p + p{margin-top:12px}
+.legal ul{margin:10px 0 0 1.1em}
+.legal a{text-decoration:underline;text-underline-offset:3px}
+.legal .fecha{font-family:var(--mono);font-size:12px;text-transform:uppercase;color:rgba(255,255,255,.5);margin-top:44px}

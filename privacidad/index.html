@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0C0C0C">
+<title>LDG · UDEM · Aviso de privacidad</title>
+<link rel="icon" href="/assets/favicon.svg?v=5" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/espacio.css?v=20261129a">
+<link rel="stylesheet" href="/assets/ldvn.css?v=20261129d">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="/"><img src="/assets/ldg-udem.png" alt="LDG UDEM" width="61" height="36"></a>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menú<span class="tick" aria-hidden="true"></span></button>
+  <nav id="site-menu" aria-label="Principal">
+    <ul>
+      <li><a href="/showcase.html">Showcase</a></li>
+      <li><a href="/trayecto.html">Trayecto</a></li>
+      <li class="acc"><a href="/estudiantes/">Estudiantes</a></li>
+      <li class="acc"><a href="/profesores/">Profesores</a></li>
+    </ul>
+  </nav>
+  <span class="pleca"><img src="/assets/udem-tag.png" alt="UDEM" width="120" height="60"></span>
+</header>
+
+<main>
+<article class="legal">
+<h1 class="display">Aviso de privacidad</h1>
+<p>La Universidad de Monterrey (UDEM), con domicilio en Av. Ignacio Morones Prieto 4500 Pte., 66238 San Pedro Garza García, Nuevo León, México, es responsable de los datos personales que se recaban en este sitio de la Licenciatura en Diseño Gráfico.</p>
+
+<h2>Qué datos se recaban</h2>
+<ul>
+  <li>Tu correo electrónico, cuando lo escribes y lo confirmas para descargar un documento.</li>
+  <li>Tu correo y el nombre de tu cuenta, cuando entras con Google a los espacios de Estudiantes, Profesores o Academias.</li>
+  <li>El registro de qué documento descargaste y cuándo.</li>
+</ul>
+<p>El sitio no solicita datos personales sensibles.</p>
+
+<h2>Para qué se usan</h2>
+<ul>
+  <li>Confirmar que el correo te pertenece antes de entregar un documento.</li>
+  <li>Llevar el registro de consulta de los documentos del programa.</li>
+  <li>Dar acceso a los espacios reservados para estudiantes y profesores.</li>
+</ul>
+<p>Los datos no se usan con fines publicitarios ni se venden o ceden a terceros.</p>
+
+<h2>Dónde se guardan</h2>
+<p>El sitio utiliza servicios de Google (Firebase y Google Fonts) y de Supabase para el inicio de sesión, el almacenamiento y la tipografía. Estos proveedores tratan los datos por cuenta de la Universidad.</p>
+<p>El sitio no usa cookies de publicidad ni herramientas de analítica. Tu navegador conserva tu sesión y, en «Mi Avance», la información que capturas; esa información no sale de tu equipo.</p>
+
+<h2>Tus derechos</h2>
+<p>Puedes ejercer tus derechos de acceso, rectificación, cancelación y oposición, así como revocar tu consentimiento, ante la Oficina de Datos Personales de la Universidad de Monterrey, en <a href="mailto:datospersonales@udem.edu">datospersonales@udem.edu</a>.</p>
+<p>Los avisos de privacidad integrales de la Universidad están en <a href="https://www.udem.edu.mx/es/conoce/avisos-de-privacidad" rel="noopener">udem.edu.mx/es/conoce/avisos-de-privacidad</a>.</p>
+
+<h2>Cambios a este aviso</h2>
+<p>Cualquier modificación se publicará en esta misma página.</p>
+
+<p class="fecha">Última actualización: noviembre de 2026</p>
+</article>
+</main>
+
+<footer class="pie">
+  <div class="pie-in">
+    <img class="pie-logos" src="/logos-institucionales.svg" alt="Escuela de Arte y Diseño · Centro Roberto Garza Sada de Arte, Arquitectura y Diseño · Universidad de Monterrey" width="330" height="55" loading="lazy">
+    <nav aria-label="Pie">
+      <a href="/showcase.html">Showcase</a>
+      <a href="/trayecto.html">Trayecto</a>
+      <a href="/estudiantes/">Estudiantes</a>
+      <a href="/profesores/">Profesores</a>
+    </nav>
+    <nav aria-label="Legal">
+      <a href="/privacidad/">Aviso de privacidad</a>
+      <a href="/uso/">Uso del contenido</a>
+    </nav>
+    <address>
+      Licenciatura en Diseño Gráfico<br>
+      Escuela de Arte y Diseño<br>
+      Av. Ignacio Morones Prieto 4500 Pte.<br>
+      66238 San Pedro Garza García, N.L., México<br>
+      <a href="mailto:ldg.crgs@udem.edu">ldg.crgs@udem.edu</a>
+    </address>
+  </div>
+  <p class="pie-rvoe">Licenciatura en Diseño Gráfico. Reconocimiento de Validez Oficial de Estudios (RVOE) otorgado por la Secretaría de Educación Pública de fecha 01 de marzo de 2021 según Acuerdo 20210415. Vigencia a partir de octubre de 2020.</p>
+  <p class="pie-c">© <span id="yy">2026</span> Universidad de Monterrey</p>
+</footer>
+
+<script>
+(function(){
+  document.getElementById('yy').textContent = new Date().getFullYear();
+  var bar = document.querySelector('.nav'), btn = document.querySelector('.menu-btn');
+  var close = function(){ bar.classList.remove('open'); btn.setAttribute('aria-expanded','false'); };
+  btn.addEventListener('click', function(){
+    var open = bar.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.addEventListener('click', function(e){ if(bar.classList.contains('open') && !bar.contains(e.target)) close(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
+  addEventListener('resize', close);
+})();
+</script>
+</body>
+</html>

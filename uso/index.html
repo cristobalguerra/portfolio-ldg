@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0C0C0C">
+<title>LDG · UDEM · Uso del contenido</title>
+<link rel="icon" href="/assets/favicon.svg?v=5" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/espacio.css?v=20261129a">
+<link rel="stylesheet" href="/assets/ldvn.css?v=20261129d">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="/"><img src="/assets/ldg-udem.png" alt="LDG UDEM" width="61" height="36"></a>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menú<span class="tick" aria-hidden="true"></span></button>
+  <nav id="site-menu" aria-label="Principal">
+    <ul>
+      <li><a href="/showcase.html">Showcase</a></li>
+      <li><a href="/trayecto.html">Trayecto</a></li>
+      <li class="acc"><a href="/estudiantes/">Estudiantes</a></li>
+      <li class="acc"><a href="/profesores/">Profesores</a></li>
+    </ul>
+  </nav>
+  <span class="pleca"><img src="/assets/udem-tag.png" alt="UDEM" width="120" height="60"></span>
+</header>
+
+<main>
+<article class="legal">
+<h1 class="display">Uso del contenido</h1>
+<h2>Autoría</h2>
+<p>Los proyectos que se muestran en este sitio son obra de sus autoras y autores, estudiantes y egresados de la Licenciatura en Diseño Gráfico de la Universidad de Monterrey. Se publican con fines académicos y de difusión del programa.</p>
+
+<h2>Qué puedes hacer</h2>
+<ul>
+  <li>Consultar los proyectos y descargar los documentos disponibles para uso personal y académico.</li>
+  <li>Citarlos o referirlos, con el nombre del proyecto, de sus autores y de la Universidad de Monterrey.</li>
+</ul>
+
+<h2>Qué requiere autorización</h2>
+<ul>
+  <li>Reproducir, distribuir, modificar o publicar los proyectos, sus imágenes o sus documentos.</li>
+  <li>Cualquier uso comercial.</li>
+</ul>
+<p>Las solicitudes se atienden en <a href="mailto:ldg.crgs@udem.edu">ldg.crgs@udem.edu</a>.</p>
+
+<h2>Marcas</h2>
+<p>Los nombres y logotipos de la Universidad de Monterrey, de la Escuela de Arte y Diseño y del Centro Roberto Garza Sada de Arte, Arquitectura y Diseño son marcas de la Universidad. Las marcas de terceros que aparecen en los proyectos pertenecen a sus titulares y se muestran solo como parte del trabajo académico.</p>
+
+<h2>Retiro de contenido</h2>
+<p>Si eres autor o titular de algún material publicado aquí y quieres que se corrija o se retire, escribe a <a href="mailto:ldg.crgs@udem.edu">ldg.crgs@udem.edu</a>.</p>
+
+<p class="fecha">Última actualización: noviembre de 2026</p>
+</article>
+</main>
+
+<footer class="pie">
+  <div class="pie-in">
+    <img class="pie-logos" src="/logos-institucionales.svg" alt="Escuela de Arte y Diseño · Centro Roberto Garza Sada de Arte, Arquitectura y Diseño · Universidad de Monterrey" width="330" height="55" loading="lazy">
+    <nav aria-label="Pie">
+      <a href="/showcase.html">Showcase</a>
+      <a href="/trayecto.html">Trayecto</a>
+      <a href="/estudiantes/">Estudiantes</a>
+      <a href="/profesores/">Profesores</a>
+    </nav>
+    <nav aria-label="Legal">
+      <a href="/privacidad/">Aviso de privacidad</a>
+      <a href="/uso/">Uso del contenido</a>
+    </nav>
+    <address>
+      Licenciatura en Diseño Gráfico<br>
+      Escuela de Arte y Diseño<br>
+      Av. Ignacio Morones Prieto 4500 Pte.<br>
+      66238 San Pedro Garza García, N.L., México<br>
+      <a href="mailto:ldg.crgs@udem.edu">ldg.crgs@udem.edu</a>
+    </address>
+  </div>
+  <p class="pie-rvoe">Licenciatura en Diseño Gráfico. Reconocimiento de Validez Oficial de Estudios (RVOE) otorgado por la Secretaría de Educación Pública de fecha 01 de marzo de 2021 según Acuerdo 20210415. Vigencia a partir de octubre de 2020.</p>
+  <p class="pie-c">© <span id="yy">2026</span> Universidad de Monterrey</p>
+</footer>
+
+<script>
+(function(){
+  document.getElementById('yy').textContent = new Date().getFullYear();
+  var bar = document.querySelector('.nav'), btn = document.querySelector('.menu-btn');
+  var close = function(){ bar.classList.remove('open'); btn.setAttribute('aria-expanded','false'); };
+  btn.addEventListener('click', function(){
+    var open = bar.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.addEventListener('click', function(e){ if(bar.classList.contains('open') && !bar.contains(e.target)) close(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
+  addEventListener('resize', close);
+})();
+</script>
+</body>
+</html>

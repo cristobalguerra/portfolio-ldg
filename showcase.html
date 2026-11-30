@@ -12,6 +12,7 @@
 <!-- Firebase (solo lectura · ldgProjects/ldgAwards). Si no carga la red, el script cae a los proyectos base. -->
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" integrity="sha384-sEVIly94UBRLKWdkYoPpSG7GD/e79YHMrxVyZaOk712Ga7+EAw6w1EFi+xBzBdd+" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js" integrity="sha384-1/m+A1jVWbD3yiK3/vtFvm1+LjK1WLpSoDY+Kaxppwn/yP9BVSgdHTNQVOjrzUO5" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js" integrity="sha384-EkqK+ezBWJuvO3hfrSx2iVqr3YQbhmnzn8kPhOpBZ+0GMVU5oGSgptwIu8D84HjE" crossorigin="anonymous"></script>
 <script>
   if (typeof firebase !== 'undefined') {
     firebase.initializeApp({
@@ -292,6 +293,17 @@ section{padding-block:clamp(60px,9vh,110px)}
 .modal-body [hidden]{display:none !important}
 .modal-acc{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:28px}
 .modal-acc .modal-dl{margin-top:0;background:none;border-width:0 0 1px;border-style:solid;border-color:var(--ink);color:var(--ink);cursor:pointer;font-family:var(--mono);font-stretch:87.5%;font-weight:400;letter-spacing:.02em;border-radius:0;padding:0 0 5px}
+.dl-gate{margin-top:22px;display:grid;gap:12px;max-width:420px}
+.dl-gate input[type=email]{width:100%;background:#191919;color:var(--ink);border:1px solid var(--line);padding:13px 14px;font:inherit;font-size:16px;border-radius:0}
+.dl-gate input[type=email]:focus{outline:none;border-color:var(--accent)}
+.dl-ok{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:var(--ink-soft)}
+.dl-ok input{margin-top:3px;accent-color:#FFF500}
+.dl-ok a{text-decoration:underline;text-underline-offset:3px}
+.dl-send{justify-self:start;background:var(--accent);color:#000;border:0;padding:13px 16px;cursor:pointer;font-family:var(--mono);font-stretch:87.5%;font-size:12px;text-transform:uppercase;letter-spacing:.02em}
+.dl-send:hover{background:#fff}
+.dl-send:disabled{opacity:.5;cursor:default}
+.dl-msg{font-size:13px;line-height:1.45;color:var(--ink-soft);min-height:1.2em}
+.dl-msg.mal{color:#FF4F00}
 .modal-nav{display:flex;align-items:center;gap:14px;margin-top:auto;padding-top:32px;font-family:var(--mono);font-stretch:87.5%;font-size:12px;color:var(--ink-dim)}
 .modal-nav button{width:44px;height:44px;display:grid;place-items:center;background:none;border:1px solid var(--line);color:var(--ink);font-size:16px;cursor:pointer;transition:border-color .2s,color .2s}
 .modal-nav button:hover{border-color:var(--accent);color:var(--accent)}
@@ -343,7 +355,7 @@ footer nav a:hover{color:var(--ink)}
 </style>
 <link rel="preload" href="assets/fonts/NewJune-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/NewJune-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/ldvn.css?v=20261129c">
+<link rel="stylesheet" href="assets/ldvn.css?v=20261129d">
 </head>
 <body>
 
@@ -393,15 +405,29 @@ footer nav a:hover{color:var(--ink)}
 </div>
 </section>
 
-<footer>
-  <span>© <span id="yy">2026</span> Diseño Gráfico · UDEM</span>
-  <nav aria-label="Pie">
-    <a href="showcase.html">Showcase</a>
-    <a href="trayecto.html">Trayecto</a>
-    <a href="estudiantes/">Estudiantes</a>
-    <a href="profesores/">Profesores</a>
-  </nav>
-  <span>Monterrey, MX</span>
+<footer class="pie">
+  <div class="pie-in">
+    <img class="pie-logos" src="logos-institucionales.svg" alt="Escuela de Arte y Diseño · Centro Roberto Garza Sada de Arte, Arquitectura y Diseño · Universidad de Monterrey" width="330" height="55" loading="lazy">
+    <nav aria-label="Pie">
+      <a href="showcase.html">Showcase</a>
+      <a href="trayecto.html">Trayecto</a>
+      <a href="estudiantes/">Estudiantes</a>
+      <a href="profesores/">Profesores</a>
+    </nav>
+    <nav aria-label="Legal">
+      <a href="privacidad/">Aviso de privacidad</a>
+      <a href="uso/">Uso del contenido</a>
+    </nav>
+    <address>
+      Licenciatura en Diseño Gráfico<br>
+      Escuela de Arte y Diseño<br>
+      Av. Ignacio Morones Prieto 4500 Pte.<br>
+      66238 San Pedro Garza García, N.L., México<br>
+      <a href="mailto:ldg.crgs@udem.edu">ldg.crgs@udem.edu</a>
+    </address>
+  </div>
+  <p class="pie-rvoe">Licenciatura en Diseño Gráfico. Reconocimiento de Validez Oficial de Estudios (RVOE) otorgado por la Secretaría de Educación Pública de fecha 01 de marzo de 2021 según Acuerdo 20210415. Vigencia a partir de octubre de 2020.</p>
+  <p class="pie-c">© <span id="yy">2026</span> Universidad de Monterrey</p>
 </footer>
 
 <!-- MODAL DE FICHA -->
@@ -425,6 +451,13 @@ footer nav a:hover{color:var(--ink)}
         <a class="modal-dl" id="mPdf" href="#" target="_blank" rel="noopener">Descargar PDF</a>
         <button class="modal-dl" id="mShare" type="button">Copiar liga</button>
       </div>
+      <form class="dl-gate" id="mGate" hidden novalidate>
+        <p class="label">Para descargar, confirma tu correo</p>
+        <input type="email" id="gMail" autocomplete="email" inputmode="email" placeholder="tu@correo.com" aria-label="Correo electrónico" required>
+        <label class="dl-ok"><input type="checkbox" id="gOk" required><span>Leí el <a href="privacidad/" target="_blank" rel="noopener">aviso de privacidad</a> y acepto el <a href="uso/" target="_blank" rel="noopener">uso del contenido</a>.</span></label>
+        <button class="dl-send" type="submit">Enviar liga de confirmación</button>
+        <p class="dl-msg" id="gMsg" role="status" aria-live="polite"></p>
+      </form>
       <div class="modal-nav">
         <button type="button" id="mPrev" aria-label="Proyecto anterior">←</button>
         <button type="button" id="mNext" aria-label="Proyecto siguiente">→</button>
@@ -669,6 +702,7 @@ footer nav a:hover{color:var(--ink)}
     var dl = $m('mPdf');
     if(p.pdfUrl){ dl.href = p.pdfUrl; dl.hidden = false; } else { dl.hidden = true; }
     $m('mShare').textContent = 'Copiar liga';
+    $m('mGate').hidden = true; $m('gMail').hidden = $m('gOk').parentNode.hidden = false; $m('mGate').querySelector('.dl-send').hidden = false; gMsg('');
     /* posición dentro de lo que se está viendo y a dónde lleva «siguiente» */
     var l = ordenados(), i = l.indexOf(p), varios = i >= 0 && l.length > 1;
     $m('mPrev').hidden = $m('mNext').hidden = !varios;
@@ -696,6 +730,66 @@ footer nav a:hover{color:var(--ink)}
     Array.prototype.forEach.call(this.children, function(x){ x.setAttribute('aria-pressed', x === b); });
     verImagen(b.getAttribute('data-u'), p);
   });
+  /* ---- descargas: solo con un correo confirmado ----
+     El correo se confirma con una liga de un solo uso (Firebase Authentication, «email link»).
+     Quien ya entró con su cuenta institucional en otro espacio del sitio ya está confirmado.
+     Cada descarga queda registrada en la base (descargas/), que solo lee la coordinación. */
+  var auth = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth() : null;
+  var LS_CORREO = 'ldg-descarga-correo';
+  if(auth) auth.languageCode = 'es';
+  function confirmado(){ var u = auth && auth.currentUser; return !!(u && u.email && u.emailVerified); }
+  function gMsg(txt, mal){ var g = $m('gMsg'); g.textContent = txt || ''; g.className = 'dl-msg' + (mal ? ' mal' : ''); }
+  function registrar(p){
+    try{
+      var u = auth.currentUser;
+      db.ref('descargas').push({ uid:u.uid, correo:u.email, proyecto:String(p.id), titulo:String(p.title || '').slice(0, 200), fecha:firebase.database.ServerValue.TIMESTAMP });
+    }catch(e){ /* el registro no debe impedir la descarga */ }
+  }
+  $m('mPdf').addEventListener('click', function(e){
+    var p = projects.filter(function(x){ return String(x.id) === openId; })[0];
+    if(confirmado()){ if(p) registrar(p); return; }      /* sigue la liga normal */
+    e.preventDefault();
+    var g = $m('mGate'); g.hidden = false;
+    if(!auth){ gMsg('No se pudo conectar con el servicio de confirmación. Revisa tu conexión y recarga la página.', true); return; }
+    try{ var prev = localStorage.getItem(LS_CORREO); if(prev && !$m('gMail').value) $m('gMail').value = prev; }catch(_){}
+    $m('gMail').focus();
+  });
+  $m('mGate').addEventListener('submit', function(e){
+    e.preventDefault();
+    var correo = $m('gMail').value.trim().toLowerCase(), btn = this.querySelector('.dl-send');
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)){ gMsg('Escribe un correo válido.', true); return; }
+    if(!$m('gOk').checked){ gMsg('Marca la casilla para continuar.', true); return; }
+    if(!auth){ gMsg('No se pudo conectar con el servicio de confirmación.', true); return; }
+    btn.disabled = true; gMsg('Enviando…');
+    auth.sendSignInLinkToEmail(correo, { url: location.origin + location.pathname + '?doc=' + encodeURIComponent(openId), handleCodeInApp: true })
+      .then(function(){
+        try{ localStorage.setItem(LS_CORREO, correo); }catch(_){}
+        gMsg('Te enviamos una liga a ' + correo + '. Ábrela en este mismo navegador y vuelve a esta ficha para descargar.');
+      })
+      .catch(function(err){
+        var c = err && err.code;
+        gMsg(c === 'auth/operation-not-allowed' ? 'La confirmación por correo aún no está activada en el sitio. Escribe a ldg.crgs@udem.edu.' :
+             c === 'auth/network-request-failed' ? 'No hay conexión. Inténtalo de nuevo.' :
+             c === 'auth/quota-exceeded' || c === 'auth/too-many-requests' ? 'Se enviaron demasiadas ligas. Inténtalo más tarde.' :
+             'No se pudo enviar la liga. Inténtalo de nuevo.', true);
+      })
+      .then(function(){ btn.disabled = false; });
+  });
+  /* regreso desde la liga del correo: se confirma la sesión y se abre la ficha del documento */
+  function volverDeLiga(){
+    if(!auth || !auth.isSignInWithEmailLink(location.href)) return;
+    var doc = new URLSearchParams(location.search).get('doc'), correo = '';
+    try{ correo = localStorage.getItem(LS_CORREO) || ''; }catch(_){}
+    if(!correo) correo = window.prompt('Escribe el correo al que llegó la liga') || '';
+    auth.signInWithEmailLink(correo.trim().toLowerCase(), location.href).then(function(){
+      history.replaceState(null, '', location.pathname + (doc ? '#p-' + encodeURIComponent(doc) : ''));
+      if(doc){ openById(doc, true); gMsg('Correo confirmado. Ya puedes descargar.'); $m('mGate').hidden = false; $m('gMail').hidden = $m('gOk').parentNode.hidden = true; $m('mGate').querySelector('.dl-send').hidden = true; }
+    }).catch(function(){
+      history.replaceState(null, '', location.pathname);
+      alert('La liga ya no es válida o se abrió en otro navegador. Pide una nueva desde la ficha del proyecto.');
+    });
+  }
+
   $m('mShare').addEventListener('click', function(){
     var b = this, liga = location.origin + location.pathname + '#p-' + encodeURIComponent(openId);
     var ok = function(){ b.textContent = 'Liga copiada'; }, mal = function(){ window.prompt('Copia esta liga', liga); };
@@ -817,6 +911,7 @@ footer nav a:hover{color:var(--ink)}
   renderChips(); renderGrid(); renderAwards();
   fromHash(true);
   initFirebase();
+  volverDeLiga();
 
   /* reveal al hacer scroll */
   var rvs = document.querySelectorAll('.rv');
