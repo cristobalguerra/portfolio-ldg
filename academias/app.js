@@ -188,9 +188,8 @@ function alertas() {
     if (!continuidad(a.id)) add('Sin medir', 'Continuidad sin medir: faltan planes analíticos 2021', { academia: a.id, id: 'c' + a.id });
   }
   const veces = {};
-  for (const a of D.academias) for (const p of [...lideresDe(a), ...a.apoyo]) (veces[p] = veces[p] || []).push(a.nombre);
+  for (const a of D.academias) for (const p of lideresDe(a)) (veces[p] = veces[p] || []).push(a.nombre);
   for (const [p, as] of Object.entries(veces)) if (as.length >= 3) add('Academias', `${p} aparece en ${as.length} academias: ${as.join(', ')}`, { id: p });
-  for (const m of mats(LDG)) if (!(S.imparte[m.clave] || []).length) add('Sin profesor asignado', 'Falta capturar quién la imparte', { clave: m.clave, g: 'capturar' });
   add('Entregables contra perfil de egreso', 'Falta cargar las competencias del perfil de egreso LDVN', { id: 'egreso' });
   add('Candado sin justificar', 'Faltan por cargar los candados del plan 2021', { id: 'c2021', g: 'fuente' });
   return r;
@@ -236,7 +235,6 @@ const enlaceMat = c => `<a href="javascript:abrir('${c}')">${esc(M[c].nombre)}</
 /* Lo que a una materia le falta y que esta persona puede capturar. */
 function faltantes(m) {
   const c = m.clave, f = [];
-  if (puedeMateria(m) && !imparten(c).length) f.push('Quién la imparte');
   if (puedeCurso(m) && !curso(c).plan) f.push('Plan de clase');
   if (puedeEntregables(m) && !entregables(c).length) f.push('Entregables');
   if (puedeCurso(m) && !ejemplos(c).length) f.push('Ejemplos');
@@ -373,7 +371,7 @@ function pintarFicha() {
     ${tab === 'periodo' ? `
     <h3>Academia</h3>
     <p>${ac ? ac.id + ' ' + esc(ac.nombre) : '<span class="gris">Sin academia</span>'}</p>
-    ${ac ? `${lideresDe(ac).map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(l)}</b><span class="clave">Líder de academia</span></span></div>`).join('')}<p class="chico gris">Apoyo: ${esc(ac.apoyo.join(', '))}</p>` : ''}
+    ${ac ? `${lideresDe(ac).map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(l)}</b><span class="clave">Líder de academia</span></span></div>`).join('')}` : ''}
     <h3>Quién la imparte</h3>
     ${imparten(sel).length ? `<ul class="filas">${imparten(sel).map((x, i) => `<li><span>${esc(x.nombre || x.correo)}${x.nombre ? `<span class="clave">${esc(x.correo)}</span>` : ''}</span>${quita(edita, `quitarImparte(${i})`)}</li>`).join('')}</ul>` : '<p class="gris">Sin asignar</p>'}
     ${edita ? `<form class="alta corta" data-f="imparte" onsubmit="addImparte(event)"><input type="text" name="nombre" placeholder="Nombre" aria-label="Nombre"><input type="text" name="correo" required placeholder="Correo con el que entra" aria-label="Correo" inputmode="email" autocapitalize="off"><button class="suave">Agregar</button></form>` : ''}
@@ -544,10 +542,11 @@ const lideresDe = a => a.lider.split(' y ').map(l => l.trim()).filter(Boolean);
 let modoAcad = 'panorama', planAcad = LDG;
 /* qué tiene capturado una materia, sin importar quién mira */
 function captura(m) {
-  const c = m.clave, r = [['Profesor', imparten(c).length > 0], ['Plan de clase', !!curso(c).plan], ['Entregables', entregables(c).length > 0], ['Ejemplos', ejemplos(c).length > 0]];
+  const c = m.clave, r = [['Plan de clase', !!curso(c).plan], ['Entregables', entregables(c).length > 0], ['Ejemplos', ejemplos(c).length > 0]];
   if (m.plan === LDVN) { if (m.semestre > 1) r.push(['Perfil de entrada', perfil(c).entrada.length > 0]); r.push(['Perfil de salida', perfil(c).salida.length > 0]); }
   return r;
 }
+const completa = m => captura(m).every(x => x[1]);
 const pctDe = (n, t) => (t ? Math.round(100 * n / t) : 0);
 function datosAcad(a) {
   const ahora = new Date().toISOString();
@@ -555,28 +554,30 @@ function datosAcad(a) {
   const js = S.juntas.filter(x => x.academia_id === a.id).sort((x, y) => x.fecha.localeCompare(y.fecha));
   const acs = js.flatMap(x => x.acuerdos);
   return { ls: lideresDe(a), eq: miembros(a.id), ms, m21: ms.filter(m => m.plan === LDG), mvn: ms.filter(m => m.plan === LDVN),
-    conProf: ms.filter(m => imparten(m.clave).length).length, capHechas: caps.filter(x => x[1]).length, capTotal: caps.length,
+    completas: ms.filter(completa).length, capHechas: caps.filter(x => x[1]).length, capTotal: caps.length,
     js, celebradas: js.filter(x => x.cerrada || x.fecha < ahora), proximas: js.filter(x => !x.cerrada && x.fecha >= ahora),
     acs, hechos: acs.filter(x => x.hecho).length };
 }
 const cabAcad = extra => `<div class="encabezado"><h1>Academias</h1><div class="acciones-acad">${extra}<div class="segmento"><button class="${modoAcad === 'panorama' ? 'on' : ''}" onclick="modoAcad='panorama';pintar()">Panorama</button><button class="${modoAcad === 'tablero' ? 'on' : ''}" onclick="modoAcad='tablero';pintar()">Tablero</button></div></div></div>`;
-const cuadro = m => `<a class="cu ${imparten(m.clave).length ? 'on' : ''}" href="javascript:abrir('${m.clave}')" title="${esc(m.nombre)} · ${imparten(m.clave).length ? esc(imparten(m.clave).map(x => x.nombre || x.correo).join(', ')) : 'sin profesor'}"><span class="oculto">${esc(m.nombre)}: ${imparten(m.clave).length ? 'con profesor' : 'sin profesor'}</span></a>`;
+const cuadro = m => { const cp = captura(m), h = cp.filter(x => x[1]).length, falta = cp.filter(x => !x[1]).map(x => x[0].toLowerCase());
+  const txt = !falta.length ? 'captura completa' : h ? 'falta ' + falta.join(', ') : 'sin captura';
+  return `<a class="cu ${!falta.length ? 'on' : h ? 'med' : ''}" href="javascript:abrir('${m.clave}')" title="${esc(m.nombre)} · ${txt}"><span class="oculto">${esc(m.nombre)}: ${txt}</span></a>`; };
 const barra = (n, t) => `<span class="barra-p" role="img" aria-label="${n} de ${t}"><i style="width:${pctDe(n, t)}%"></i></span>`;
 
 function vPanorama() {
   const ahora = new Date().toISOString(), filas = D.academias.map(a => ({ a, d: datosAcad(a) }));
-  const todas = D.materias, conProf = todas.filter(m => imparten(m.clave).length).length;
+  const todas = D.materias;
   const sinAcadM = todas.filter(m => m.academia == null), sinAcadP = profes().filter(p => !academiasDe(p.id).length && !D.academias.some(a => lideresDe(a).some(l => mismoNombre(l, p.nombre) || norm(l) === norm(p.nombre))));
   const js = S.juntas, acs = js.flatMap(x => x.acuerdos), abiertos = acs.filter(x => !x.hecho).length;
   const caps = todas.flatMap(captura), capH = caps.filter(x => x[1]).length;
   const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
   const celda = (rot, cuerpo, cls = '') => `<div class="pc ${cls}" data-r="${rot}">${cuerpo}</div>`;
-  const mats2 = (ms) => (ms.length ? `<span class="cus">${ms.map(cuadro).join('')}</span><span class="pn">${ms.filter(m => imparten(m.clave).length).length}/${ms.length}</span>` : '<span class="pn gris">—</span>');
+  const mats2 = (ms) => (ms.length ? `<span class="cus">${ms.map(cuadro).join('')}</span><span class="pn">${ms.filter(completa).length}/${ms.length}</span>` : '<span class="pn gris">—</span>');
   return `${cabAcad('')}
   <dl class="datos pano-datos">
     ${dato('Academias', D.academias.length, `${filas.filter(f => !f.d.ls.length).length || 'ninguna'} sin líder`)}
     ${dato('Profesores', profes().length, profes().length ? `${sinAcadP.length} sin academia` : 'banco vacío')}
-    ${dato('Materias con profesor', `${conProf}<small>/${todas.length}</small>`, `${pctDe(conProf, todas.length)}% atendidas`)}
+    ${dato('Materias', todas.length, sinAcadM.length ? `${sinAcadM.length} sin academia` : 'todas con academia')}
     ${dato('Captura', `${pctDe(capH, caps.length)}<small>%</small>`, `${capH} de ${caps.length} datos`)}
     ${dato('Juntas', js.filter(x => x.cerrada || x.fecha < ahora).length, `${js.filter(x => !x.cerrada && x.fecha >= ahora).length} por venir`)}
     ${dato('Acuerdos abiertos', abiertos, `${acs.length - abiertos} ${acs.length - abiertos === 1 ? 'cumplido' : 'cumplidos'}`)}
@@ -602,9 +603,9 @@ function vPanorama() {
   </section>
   <ul class="pano-ley chico gris">
     <li><i class="pt lid"></i> líder</li><li><i class="pt"></i> profesor</li>
-    <li><i class="cu on"></i> materia con profesor</li><li><i class="cu"></i> sin profesor</li>
+    <li><i class="cu on"></i> materia con captura completa</li><li><i class="cu med"></i> a medias</li><li><i class="cu"></i> sin captura</li>
     <li><i class="jt on"></i> junta con acta cerrada</li><li><i class="jt pas"></i> celebrada sin cerrar</li><li><i class="jt"></i> por venir</li>
-    <li>Captura: profesor, plan de clase, entregables, ejemplos y perfiles de cada materia</li>
+    <li>Captura: plan de clase, entregables, ejemplos y perfiles de cada materia</li>
   </ul>`;
 }
 
@@ -613,19 +614,17 @@ function vAcademia(a) {
   const ms = planAcad === LDG ? d.m21 : d.mvn;
   const op = (v, t, n) => `<button class="${planAcad === v ? 'on' : ''}" onclick="planAcad='${v}';pintar()">${t}<b>${n}</b></button>`;
   const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
-  const daDe = p => d.ms.filter(m => imparten(m.clave).some(x => (x.correo && x.correo === p.correo) || mismoNombre(x.nombre, p.nombre)));
   const persona = (nombre, rol, extra = '', boton = '') => `<li class="persona">${retrato(nombre, 'mini')}<span><b>${esc(nombre)}</b><span class="clave">${rol}${extra}</span></span>${boton}</li>`;
   const fuera = [...profes()].sort(porNombre).filter(p => !d.eq.some(x => x.id === p.id));
   const abiertos = d.js.flatMap(x => x.acuerdos.filter(k => !k.hecho).map(k => ({ ...k, j: x })));
   const liga = x => `<a href="javascript:irJunta(${x.id})">${esc(x.titulo)}</a>`;
-  const sinProf = d.ms.length - d.conProf;
   return `<p class="volver"><a href="#academias">← Academias</a></p>
   <div class="encabezado"><h1>${esc(a.nombre)}</h1></div>
   ${a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
   <dl class="datos pano-datos">
     ${dato('Equipo', d.ls.length + d.eq.length, `${d.ls.length} ${d.ls.length === 1 ? 'líder' : 'líderes'}`)}
     ${dato('Materias', d.ms.length, `${d.m21.length} plan 2021 · ${d.mvn.length} LDVN`)}
-    ${dato('Con profesor', `${d.conProf}<small>/${d.ms.length}</small>`, sinProf ? `<b class="falta">${sinProf} sin profesor</b>` : 'todas atendidas')}
+    ${dato('Completas', `${d.completas}<small>/${d.ms.length}</small>`, 'materias con toda su captura')}
     ${dato('Captura', `${pctDe(d.capHechas, d.capTotal)}<small>%</small>`, `${d.capHechas} de ${d.capTotal} datos`)}
     ${dato('Juntas', d.celebradas.length, `${d.proximas.length} por venir`)}
     ${dato('Acuerdos abiertos', d.acs.length - d.hechos, `${d.hechos} ${d.hechos === 1 ? 'cumplido' : 'cumplidos'}`)}
@@ -634,10 +633,9 @@ function vAcademia(a) {
     <div>
       <section class="bloque"><h2>Materias</h2>
         <div class="segmento" style="margin-bottom:14px">${op(LDG, 'Plan 2021', d.m21.length)}${op(LDVN, 'LDVN 2027', d.mvn.length)}</div>
-        ${ms.length ? `<table class="mats-a"><thead><tr><th>Sem.</th><th>Materia</th><th>Quién la imparte</th><th>Captura</th></tr></thead><tbody>
-          ${[...ms].sort((x, y) => (x.semestre ?? 99) - (y.semestre ?? 99) || porNombre(x, y)).map(m => { const cp = captura(m), im = imparten(m.clave);
+        ${ms.length ? `<table class="mats-a"><thead><tr><th>Sem.</th><th>Materia</th><th>Captura</th></tr></thead><tbody>
+          ${[...ms].sort((x, y) => (x.semestre ?? 99) - (y.semestre ?? 99) || porNombre(x, y)).map(m => { const cp = captura(m);
             return `<tr><td class="num">${m.semestre ?? '—'}</td><td>${enlaceMat(m.clave)}<span class="clave">${m.clave}</span></td>
-              <td>${im.length ? im.map(x => esc(x.nombre || x.correo)).join('<br>') : '<span class="falta">Sin profesor</span>'}</td>
               <td><span class="cus">${cp.map(([r, ok]) => `<i class="cu ${ok ? 'on' : ''}" title="${r}: ${ok ? 'capturado' : 'falta'}"></i>`).join('')}</span><span class="clave">${cp.filter(x => !x[1]).length ? 'Falta: ' + cp.filter(x => !x[1]).map(x => x[0].toLowerCase()).join(', ') : 'Completa'}</span></td></tr>`; }).join('')}
         </tbody></table>` : '<p class="gris">Esta academia no tiene materias en este plan.</p>'}
       </section>
@@ -645,7 +643,7 @@ function vAcademia(a) {
     <div>
       <section class="bloque"><h2>Equipo <span class="gris">${d.ls.length + d.eq.length}</span></h2>
         <ul class="filas-p">${d.ls.map(l => persona(l, 'Líder de academia')).join('')}
-        ${d.eq.map(p => { const da = daDe(p); return persona(p.nombre, da.length ? 'Imparte ' + da.map(m => esc(m.nombre)).join(', ') : 'Sin materia asignada en esta academia', '', puede ? `<button type="button" class="suave mini" onclick="quitarProfesor(${p.id},${a.id})">Quitar</button>` : ''); }).join('')}</ul>
+        ${d.eq.map(p => { return persona(p.nombre, 'Profesor', '', puede ? `<button type="button" class="suave mini" onclick="quitarProfesor(${p.id},${a.id})">Quitar</button>` : ''); }).join('')}</ul>
         ${!d.ls.length && !d.eq.length ? '<p class="gris">Aún no hay nadie en esta academia.</p>' : ''}
         ${puede && fuera.length ? `<select class="mas-lider mas-prof" aria-label="Agregar profesor a ${esc(a.nombre)}" onchange="if(this.value)ponerProfesor(+this.value,${a.id})"><option value="">+ Agregar profesor</option>${fuera.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>` : ''}
       </section>
@@ -724,7 +722,7 @@ function vAcademias() {
       </div>
       ${admin && elegido ? `<button type="button" class="suave mini pon-l" onclick="ponerLider(${a.id},${elegido.id})">Hacer líder</button>` : ''}
       ${eq.length ? `<ul class="equipo">${eq.map(p => `<li class="chip-p" data-prof="${p.id}" data-de="${a.id}" ${puede ? 'data-mueve' : ''} title="${esc(p.correo)}">${puede ? '<span class="asa" aria-hidden="true"></span>' : ''}<span>${esc(p.nombre)}</span>${puede ? `<button type="button" class="x" aria-label="Quitar a ${esc(p.nombre)} de ${esc(a.nombre)}" onclick="quitarProfesor(${p.id},${a.id})">×</button>` : ''}</li>`).join('')}</ul>`
-        : (a.apoyo.length ? `<p class="chico gris">Apoyo: ${esc(a.apoyo.join(', '))}</p>` : '')}
+        : ''}
       ${puede && !eq.length ? '<p class="hueco">Suelta aquí a un profesor</p>' : ''}
       ${puede && elegido && !dentro ? `<button type="button" class="pon" onclick="ponerProfesor(${elegido.id},${a.id})">Poner aquí</button>` : ''}
       ${ms.length ? `<ul class="simple chico materias-a">${ms.map(m => `<li ${admin ? `class="mat-a" data-mat="${esc(m.clave)}" data-de="${a.id}" data-mueve` : ''}>${admin ? '<span class="asa" aria-hidden="true"></span>' : ''}${enlaceMat(m.clave)}</li>`).join('')}</ul>` : (admin ? '<p class="hueco">Suelta aquí una materia</p>' : '')}
@@ -859,7 +857,7 @@ async function bajaProfesor(pid) {
   await guardar(sb && sb.from('profesores').delete().eq('id', pid));
   if (sb && p.foto) sb.storage.from('fotos').remove([p.foto]);
 }
-/* Punto de partida: líderes, apoyos y quienes ya imparten materias */
+/* Punto de partida: los líderes ya capturados */
 function semilla() {
   const r = [];
   const add = (nombre, correo, aid) => {
@@ -869,8 +867,7 @@ function semilla() {
     p.correo = p.correo || correo || '';
     if (aid != null && !p.academias.includes(aid)) p.academias.push(aid);
   };
-  for (const a of D.academias) { lideresDe(a).forEach(x => add(x, '', null)); a.apoyo.forEach(x => add(x, '', a.id)); }
-  for (const m of D.materias) if (m.academia != null) imparten(m.clave).forEach(x => add(x.nombre, x.correo, m.academia));
+  for (const a of D.academias) lideresDe(a).forEach(x => add(x, '', null));
   return r;
 }
 async function sembrar() {
@@ -1016,7 +1013,6 @@ function convocados(j) {
   for (const a of acs) {
     const lideres = a.lider.split(' y ').map(l => l.trim()).filter(Boolean);
     lideres.forEach(l => add(l, '', 'Líder de academia'));
-    a.apoyo.forEach(x => add(x, '', 'Apoyo'));
     miembros(a.id).forEach(p => add(p.nombre, p.correo, 'Profesor'));
     for (const m of D.materias) if (m.academia === a.id) imparten(m.clave).forEach(x => add(x.nombre, x.correo, 'Profesor'));
     /* la lista de acceso (solo la ve Dirección) da el correo de líderes y profesores de la academia */
@@ -1206,7 +1202,7 @@ function vDictamen() {
           ${m21.map(m => { const e = eqDe(m.clave); return `<tr><td>${m.clave} ${enlaceMat(m.clave)}</td><td><span class="tipo ${claseTipo(e.tipo)}">${e.tipo}</span> ${tira(e.cubiertas, e.total)}</td><td>${e.a ? `${e.a} ${enlaceMat(e.a)}` : '<span class="gris">—</span>'}</td></tr>`; }).join('')}
           ${suma.map(m => `<tr><td><span class="gris">—</span></td><td><span class="tipo ${claseTipo(tipoDe(m))}">${tipoDe(m) === 'Pendiente' ? 'Sin medir' : tipoDe(m)}</span></td><td>${m.clave} ${enlaceMat(m.clave)}</td></tr>`).join('')}
           </tbody></table>` : '<p class="gris">Sin materias cargadas</p>'}</div>
-        <div><p class="chico gris">Apoyo: ${esc(a.apoyo.join(', '))}</p>${(eq => eq.length ? `<p class="chico gris">Imparten: ${esc(eq.join(', '))}</p>` : '')([...new Set([...m21, ...mvn].flatMap(m => (S.imparte[m.clave] || []).map(x => x.nombre || x.correo)))])}<p class="chico" style="margin-top:8px">${esc(a.lectura)}</p>
+        <div>${(eq => eq.length ? `<p class="chico gris">Imparten: ${esc(eq.join(', '))}</p>` : '')([...new Set([...m21, ...mvn].flatMap(m => (S.imparte[m.clave] || []).map(x => x.nombre || x.correo)))])}<p class="chico" style="margin-top:8px">${esc(a.lectura)}</p>
           <div class="campo"><span>Dictamen</span><select ${no(esDireccion())} onchange="setDictamen(${a.id},this.value)"><option value="">Por definir</option>${DICTAMENES.map(d => `<option ${S.dictamen[a.id] === d ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
           <div class="campo"><span>Líder propuesto</span><input type="text" ${no(esDireccion())} placeholder="Por definir" value="${esc(S.liderPropuesto[a.id] || '')}" onchange="setLiderPropuesto(${a.id},this.value)"></div>
           ${n ? `<p class="chico" style="margin-top:12px"><a href="#alertas" onclick="filtroGrupo='decidir';filtroRegla=''" class="pend">${n} por decidir</a></p>` : ''}</div>

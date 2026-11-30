@@ -550,3 +550,5 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
   .pano-datos > div:nth-child(2n+1) { padding-left: 0 !important; }
   .pano-datos > div:nth-last-child(-n+2) { border-bottom: 0 !important; }
 }
+
+.cu.med { background: linear-gradient(135deg, var(--tinta) 50%, transparent 50%); }
