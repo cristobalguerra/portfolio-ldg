@@ -549,10 +549,11 @@ function vAcademias() {
     </form>
     ${profes().length > 6 ? `<input class="busca-p" type="search" placeholder="Buscar profesor" aria-label="Buscar profesor" value="${esc(buscaProf)}" oninput="filtraBanco('prof',this.value)">` : ''}
     ${profes().length ? `<ul class="lista-p">${[...profes()].sort(porNombre).map(p => {
-      const en = academiasDe(p.id), n = norm(p.nombre + ' ' + p.correo);
+      const lid = D.academias.filter(x => lideresDe(x).some(l => mismoNombre(l, p.nombre) || norm(l) === norm(p.nombre))).map(x => 'Líder de ' + x.nombre);
+      const en = [...lid, ...academiasDe(p.id).map(i => A[i]?.nombre || String(i))], n = norm(p.nombre + ' ' + p.correo);
       return `<li class="tarjeta-p ${p.id === selProf ? 'elegida' : ''}" data-prof="${p.id}" data-de="" data-mueve data-n="${esc(n)}" ${qp && !n.includes(qp) ? 'hidden' : ''}>
         <span class="asa" aria-hidden="true"></span>${retrato(p.nombre, 'mini')}
-        <button type="button" class="elige" aria-pressed="${p.id === selProf}" onclick="elegirProf(${p.id})"><b>${esc(p.nombre)}</b><span class="clave ${en.length ? '' : 'falta'}">${en.length ? en.map(i => esc(A[i]?.nombre || i)).join(' · ') : 'Sin academia'}</span></button>
+        <button type="button" class="elige" aria-pressed="${p.id === selProf}" onclick="elegirProf(${p.id})"><b>${esc(p.nombre)}</b><span class="clave ${en.length ? '' : 'falta'}">${en.length ? en.map(esc).join(' · ') : 'Sin academia'}</span></button>
         ${dir && p.id === selProf ? `<button type="button" class="suave mini" onclick="bajaProfesor(${p.id})">Dar de baja</button>` : ''}</li>`; }).join('')}</ul>`
       : `<p class="gris chico">Aún no hay profesores dados de alta.</p>${dir && semilla().length ? `<button type="button" class="suave" onclick="sembrar()">Traer los ${semilla().length} nombres ya capturados</button>` : ''}`}
     <p class="chico pista-p ${elegido ? '' : 'gris'}">${elegido ? `Elegiste a <b>${esc(elegido.nombre)}</b>. Pulsa «Poner aquí» en una academia.` : (profes().length ? 'Arrastra una tarjeta a una academia, o elígela y pulsa «Poner aquí».' : '')}</p>`;
