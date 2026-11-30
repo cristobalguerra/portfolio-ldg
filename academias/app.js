@@ -3,13 +3,14 @@
    Sin él, usa data.js y guarda las capturas en este navegador. */
 const CFG = new URLSearchParams(location.search).has('local') ? null : window.SUPABASE || null;
 const LS = 'ldvn-capturas-v1';
-const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [], etiquetas: [], matEtq: [], profEtq: [] };
+const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [], etiquetas: [], matEtq: [], profEtq: [], alcances: {} };
 const LDG = 'LDG 2021', LDVN = 'LDVN 2027';
 const ROLES = { direccion: 'Admin', lider: 'Líder de academia', profesor: 'Profesor', escolares: 'Servicios Escolares', pendiente: 'Sin rol' };
 
 let D = null, S = structuredClone(VACIO), M = {}, A = {};
 let sb = null, YO = { rol: 'direccion', academia: null, correo: '', nombre: '' };
 let USUARIOS = [], INVITACIONES = [];
+let ALC_OK = true;   // false mientras la base no tenga la tabla de alcances por año
 let ETQ_OK = true;   // false mientras la base no tenga las tablas de etiquetas
 let PREMIOS_OK = true;   // false mientras la base no tenga la tabla de premios
 let PEF_OK = true;    // false mientras la base no tenga la tabla de proyectos PEF
@@ -85,6 +86,8 @@ async function cargarRemoto() {
   const [et, me, pe] = await Promise.all([t('etiquetas').order('nombre'), t('materia_etiquetas'), t('profesor_etiquetas')]);
   ETQ_OK = !et.error && !me.error && !pe.error;
   S.etiquetas = ETQ_OK ? et.data.map(e => ({ id: e.id, nombre: e.nombre })) : []; S.matEtq = ETQ_OK ? me.data : []; S.profEtq = ETQ_OK ? pe.data : [];
+  const al = await t('alcances');
+  ALC_OK = !al.error; S.alcances = {}; if (ALC_OK) for (const r of al.data) S.alcances[r.anio] = r.texto;
   indexar();
   if (esDireccion()) {
     const [u, i] = await Promise.all([sb.from('usuarios').select('*').order('correo'), sb.from('invitaciones').select('*').order('correo')]);
@@ -338,6 +341,8 @@ function vResumen() {
 }
 
 /* ---------- malla ---------- */
+/* los Estudios son el eje de cada semestre: van primero en su columna y se distinguen */
+const esEstudio = m => /^estudio\b/i.test(m.nombre);
 function vMalla() {
   const dec = alertas().filter(a => a.grupo === 'decidir'), nDec = c => dec.filter(a => a.clave === c).length;
   const pares = sel ? (M[sel].plan === LDG ? [eqDe(sel)?.a] : eqHacia(sel).map(e => e.de)).filter(Boolean) : [];
@@ -348,14 +353,15 @@ function vMalla() {
     const boton = m => {
       const es = etqDeMat(m.clave), laMia = etqMalla ? es.find(x => x.etiqueta_id === +etqMalla) : null;
       const fuera = (filtroAcad !== '' && String(academiaDe(m)) !== filtroAcad) || (etqMalla && !laMia), n = nDec(m.clave), t = tipoDe(m);
-      return `<button class="mat ${m.clave === sel ? 'sel' : ''} ${pares.includes(m.clave) ? 'par' : ''} ${fuera ? 'fuera' : ''}" ${mueve ? `data-matsem="${m.clave}" data-de="${m.semestre ?? ''}" data-mueve` : ''} onclick="abrir('${m.clave}')">
+      return `<button class="mat ${esEstudio(m) ? 'estudio' : ''} ${m.clave === sel ? 'sel' : ''} ${pares.includes(m.clave) ? 'par' : ''} ${fuera ? 'fuera' : ''}" ${mueve ? `data-matsem="${m.clave}" data-de="${m.semestre ?? ''}" data-mueve` : ''} onclick="abrir('${m.clave}')">
           <span class="n">${esc(m.nombre)}</span><span class="meta">${VER_LDVN ? `<span class="tipo ${claseTipo(t)}" title="${t}"></span>` : ''}${m.clave}${m.creditos ? ` · ${m.creditos} cr` : ''}${VER_LDVN && n ? `<span class="av" title="Por decidir">${n} por decidir</span>` : ''}</span>
           ${laMia ? `<span class="etq-m una">${puntos(laMia.nivel)}<span>${NIVELES[laMia.nivel]}</span></span>` : !etqMalla && es.length ? `<span class="etq-m">${es.map(x => `<span>${puntos(x.nivel)}${esc(x.e.nombre)}</span>`).join('')}</span>` : ''}</button>`;
     };
     const sin = ms.filter(m => m.semestre == null);
     /* las materias sin semestre van en una bandeja aparte, debajo: así los nueve semestres caben a lo ancho */
     return `<section class="plan"><h2>${VER_LDVN ? p : 'Plan 2021'} <span class="gris">${ms.length} materias</span></h2>
-      <div class="rejilla" style="--sems:${sems.length}">${sems.map(s => `<div class="col" ${mueve ? `data-sem="${s}"` : ''}><div class="sem">Semestre ${s}</div>${ms.filter(m => m.semestre === s).map(boton).join('')}</div>`).join('')}</div>
+      ${ETQ_OK && p === LDG ? progresion(ms) : ''}
+      <div class="rejilla" style="--sems:${sems.length}">${sems.map(s => `<div class="col" ${mueve ? `data-sem="${s}"` : ''}><div class="sem">Semestre ${s}</div>${ms.filter(m => m.semestre === s).sort((x, y) => esEstudio(y) - esEstudio(x)).map(boton).join('')}</div>`).join('')}</div>
       ${sin.length || mueve ? `<div class="col sin-sem" ${mueve ? 'data-sem=""' : ''}><div class="sem">Sin semestre <span class="gris">${sin.length}</span></div><div class="bandeja">${sin.map(boton).join('') || '<span class="gris chico">Suelta aquí una materia para dejarla sin semestre.</span>'}</div></div>` : ''}
     </section>`;
   };
@@ -1303,6 +1309,39 @@ function fichaEtq(m, edita) {
     <p class="chico gris" style="margin-top:8px">Niveles: 1 introduce · 2 desarrolla · 3 domina.</p>
     ${edita && es.length ? `<h3>Profesores que aplican</h3>${aplican.length ? `<ul class="filas-p">${aplican.map(o => `<li class="persona">${retrato(o.p.nombre, 'mini')}<span><b>${esc(o.p.nombre)}</b><span class="clave">${o.c.length} de ${es.length} · ${o.c.map(x => esc(x.e.nombre)).join(', ')}</span></span></li>`).join('')}</ul>` : '<p class="gris">Ningún profesor tiene estas etiquetas todavía.</p>'}` : ''}`;
 }
+/* Progresión: qué trae ya el alumno al terminar cada semestre. Sale sola de las etiquetas: por cada una,
+   el nivel más alto alcanzado hasta ese semestre. Relleno = sube en ese semestre; contorno = ya lo traía.
+   Encima, el alcance de cada año, que escribe el administrador. */
+let verProg = true;
+function progresion(ms) {
+  const es = etqs(); if (!es.length) return '';
+  const S9 = [1, 2, 3, 4, 5, 6, 7, 8, 9], ANIOS = [[1, 2], [3, 4], [5, 6], [7, 8], [9]], ORD = ['1.er', '2.º', '3.er', '4.º', '5.º'];
+  const sem = c => ms.find(m => m.clave === c)?.semestre;
+  const fila = e => { let tope = 0;
+    const usos = (S.matEtq || []).filter(x => x.etiqueta_id === e.id && sem(x.materia) != null);
+    const celdas = S9.map(s => { const aqui = usos.filter(x => sem(x.materia) === s), sube = Math.max(0, ...aqui.map(x => x.nivel)) > tope;
+      if (sube) tope = Math.max(...aqui.map(x => x.nivel));
+      const quien = aqui.map(x => `${M[x.materia].nombre} (${x.nivel})`).join(', ');
+      return `<td class="${sube ? 'sube' : tope ? 'trae' : ''} ${s % 2 ? '' : 'fin'}" ${tope ? `title="${esc(e.nombre)}: ${NIVELES[tope].toLowerCase()}${quien ? ' · ' + esc(quien) : ''}"` : ''}>${tope ? puntos(tope) : ''}</td>`; }).join('');
+    return `<tr class="${String(e.id) === String(etqMalla) ? 'sel' : ''}"><th scope="row"><button type="button" class="liga" aria-pressed="${String(e.id) === String(etqMalla)}" onclick="etqMalla=etqMalla==='${e.id}'?'':'${e.id}';pintar()">${esc(e.nombre)}</button></th>${celdas}</tr>`; };
+  const alc = (i, ss) => { const t = (S.alcances || {})[i + 1] || '';
+    return `<th scope="colgroup" colspan="${ss.length}" class="alc fin"><span class="alc-a">${ORD[i]} año</span>${esDireccion() && ALC_OK
+      ? `<textarea rows="3" maxlength="400" aria-label="Alcance del ${ORD[i]} año" placeholder="Qué hace ya el alumno al terminar el año" onchange="setAlcance(${i + 1},this.value)">${esc(t)}</textarea>`
+      : (t ? `<span class="alc-t">${esc(t)}</span>` : '')}</th>`; };
+  return `<details class="prog" ${verProg ? 'open' : ''} ontoggle="verProg=this.open"><summary>Lo que el alumno ya trae <span class="gris">al terminar cada semestre</span></summary>
+    <div class="prog-caja"><table class="prog-t">
+      <thead><tr><td></td>${ANIOS.map((ss, i) => alc(i, ss)).join('')}</tr>
+        <tr><td></td>${S9.map(s => `<th scope="col" class="${s % 2 ? '' : 'fin'}">${s}</th>`).join('')}</tr></thead>
+      <tbody>${es.map(fila).join('')}</tbody></table></div>
+    <p class="chico gris prog-ley">${puntos(1)}introduce · ${puntos(2)}desarrolla · ${puntos(3)}domina. <span class="sube">${puntos(2)}</span>sube en ese semestre · <span class="trae">${puntos(2)}</span>ya lo traía. Toca una etiqueta para resaltar sus materias.</p></details>`;
+}
+async function setAlcance(anio, v) {
+  if (!esDireccion()) return;
+  const texto = v.trim().slice(0, 400);
+  if (await guardar(sb && sb.from('alcances').upsert({ anio, texto })) === false) return;
+  S.alcances[anio] = texto; if (!sb) guardar();
+}
+
 /* catálogo, en la vista de Materias: Admin y líderes agregan; solo Admin renombra o elimina */
 function adminEtq() {
   if (!puedeEtqAlta()) return '';

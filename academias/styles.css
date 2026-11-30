@@ -761,3 +761,30 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
 .etq-adm { margin: -4px 0 22px; border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); padding: 9px 0; max-width: 720px; }
 .etq-adm summary { cursor: pointer; font-family: var(--mono); font-size: .72rem; text-transform: uppercase; letter-spacing: .02em; }
 .etq-adm[open] { padding-bottom: 16px; }
+
+/* ---------- progresión: lo que el alumno ya trae al terminar cada semestre ---------- */
+.prog { margin: 0 0 26px; }
+.prog summary { cursor: pointer; font-family: var(--mono); font-size: .72rem; text-transform: uppercase; letter-spacing: .02em; padding: 8px 0; border-top: 1px solid var(--tinta); }
+.prog-caja { overflow-x: auto; }
+.prog-t { border-collapse: collapse; width: 100%; min-width: 720px; table-layout: fixed; }
+.prog-t td:first-child, .prog-t tbody th { width: 190px; }
+.prog-t th, .prog-t td { border-bottom: 1px solid var(--linea); padding: 5px 6px; text-align: center; vertical-align: middle; font-weight: 400; }
+.prog-t .fin { border-right: 1px solid var(--linea); }
+.prog-t thead th { font-family: var(--mono); font-size: .64rem; color: var(--gris); }
+.prog-t tbody th { text-align: left; padding-left: 0; }
+.prog-t .liga { background: none; border: 0; padding: 0; font: inherit; font-size: .86rem; color: var(--tinta); cursor: pointer; text-align: left; text-transform: none; letter-spacing: 0; }
+.prog-t .liga:hover { text-decoration: underline; }
+.prog-t tr.sel th, .prog-t tr.sel td { background: var(--amarillo); }
+.prog-t .nv { margin: 0; }
+.prog-t td.trae .nv i, .prog-ley .trae .nv i { border-color: var(--gris); }
+.prog-t td.trae .nv i.on, .prog-ley .trae .nv i.on { background: var(--gris); opacity: .55; }
+.prog-t .alc { text-align: left; vertical-align: top; padding: 8px 8px 10px; }
+.alc-a { display: block; font-family: var(--mono); font-size: .64rem; text-transform: uppercase; color: var(--tinta); margin-bottom: 5px; }
+.alc-t { display: block; font-family: var(--sans); font-size: .84rem; line-height: 1.3; color: var(--tinta); text-transform: none; letter-spacing: 0; }
+.prog-t .alc textarea { width: 100%; font-family: var(--sans); font-size: .82rem; line-height: 1.3; padding: 5px 6px; border: 1px solid var(--linea); background: var(--campo); color: var(--tinta); resize: vertical; }
+.prog-ley { margin-top: 8px; }
+.prog-ley .nv { margin: 0 4px 0 0; }
+
+/* los Estudios, primera materia de cada semestre */
+.mat.estudio { border-color: var(--tinta); border-top: 5px solid var(--tinta); }
+.mat.estudio .n { font-weight: 800; }
