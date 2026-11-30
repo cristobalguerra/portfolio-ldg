@@ -33,6 +33,27 @@
   function easeInOut(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
 
+  var ALUMNOS = {
+    '01': ['María Belén Valles González', 'Regina Carlin Mata', 'María Renée Rodríguez Iribe'],
+    '02': ['Andrea Paola Hernández Tamez', 'Itzel Aydee Rivera Elizondo'],
+    '04': ['Isela Itzel Wu Velazquez', 'Anna Georgina Ferrer Escobedo'],
+    '05': ['Cristina Delgado Garcia', 'Ana Valeria Pérez Lagunas', 'Sofía Jiménez Velasco'],
+    '07': ['Eugenia Touché Vanzzini', 'Mariana Rubio Márquez'],
+    '08': ['Alejandro Escobedo De León', 'Daniela Martínez Fernández'],
+    '10': ['Mario Gabriel Gutiérrez Camacho', 'Santiago García Lozano'],
+    '11': ['Ana Lucía Herrera Garza', 'Ana Lucía Recio Martínez', 'Mariana Rodríguez Reyes'],
+    '12': ['Ana Sofia López Molina', 'Valeria González Vallina'],
+    '13': ['Victoria Berumen Ochoa', 'Pamela Martínez Garza', 'Daniela Elizondo Leal'],
+    '14': ['Zulma Vizcaíno Vázquez', 'Patricia Ibarra Luebbert', 'Margarita Garza-Barrera Reyes'],
+    '15': ['Eugenia Malagon Yañez', 'Katia Fernanda Farías Alvarez'],
+    '16': ['Rebeca Carcur Stroh', 'Natalia Lozano Garza', 'Danna Paola Garza Guerra'],
+    '17': ['Alexa Treviño Fuentes', 'Mariana Jáuregui Herrera'],
+    '18': ['María Isabel Ferraris Salazar', 'Lucía María Benavides Martínez', 'Barbara Llano Escalante'],
+    '19': ['María Durán Méndez', 'María José Gaona Reyes'],
+    '20': ['Camila Sofia Torres Franco', 'Blanca Deneb Galaviz Gomez', 'Samantha Alejandra Gaona Treviño'],
+    '21': ['Melisa Vargas Sepúlveda'],
+    '24': ['Priscila Lobo Guerra']
+  };
   function titulo(p) {
     return (p.proy ? 'OT26·' + p.num + ' ' + p.proy + ' — ' : '') + p.etq;
   }
@@ -78,7 +99,7 @@
   onMq();
   if (mq.addEventListener) mq.addEventListener('change', onMq);
 
-  var etq = document.getElementById('pxEtq'), donde = document.getElementById('pxPos');
+  var etq = document.getElementById('pxEtq'), al = document.getElementById('pxAl');
   var prev = document.getElementById('pxPrev'), next = document.getElementById('pxNext');
 
   function cargar(c) {
@@ -91,8 +112,8 @@
   }
   function rotulo() {
     var p = DATOS[target];
-    etq.textContent = titulo(p);
-    donde.textContent = 'Pliego ' + (target + 1) + ' de ' + n;
+    etq.textContent = p.proy || p.etq;
+    al.textContent = p.proy ? (ALUMNOS[p.num] || []).join(' · ') : '';
     prev.disabled = target <= 0;
     next.disabled = target >= n - 1;
     items.forEach(function (el, i) { el.setAttribute('aria-hidden', i === target ? 'false' : 'true'); });

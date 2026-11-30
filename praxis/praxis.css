@@ -67,8 +67,8 @@
 .px-btn:hover,.px-btn:focus-visible{background:var(--px-lima);color:var(--px-tinta);border-color:var(--px-lima);outline:none}
 .px-btn[disabled]{opacity:.3;pointer-events:none}
 .px-donde{font-family:var(--mono);font-stretch:87.5%;font-size:12px;text-transform:uppercase;letter-spacing:.02em;color:rgba(255,255,255,.7);line-height:1.35;min-width:0}
-.px-donde #pxEtq{display:block;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.px-ayuda{max-width:980px;margin:12px auto 0;padding:0 var(--pad);font-size:13px;color:rgba(255,255,255,.5)}
+.px-donde #pxEtq{display:block;color:#fff;font-size:15px}
+.px-donde #pxAl{display:block;text-transform:none;letter-spacing:0;font-size:13px}
 
 /* ---------- índice ---------- */
 .px-indice{background:var(--px-papel);color:var(--px-tinta);padding:clamp(40px,6vw,88px) var(--pad)}
