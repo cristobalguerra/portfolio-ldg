@@ -3,13 +3,14 @@
    Sin él, usa data.js y guarda las capturas en este navegador. */
 const CFG = new URLSearchParams(location.search).has('local') ? null : window.SUPABASE || null;
 const LS = 'ldvn-capturas-v1';
-const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [] };
+const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [] };
 const LDG = 'LDG 2021', LDVN = 'LDVN 2027';
 const ROLES = { direccion: 'Dirección', lider: 'Líder de academia', profesor: 'Profesor', escolares: 'Servicios Escolares', pendiente: 'Sin rol' };
 
 let D = null, S = structuredClone(VACIO), M = {}, A = {};
 let sb = null, YO = { rol: 'direccion', academia: null, correo: '', nombre: '' };
 let USUARIOS = [], INVITACIONES = [];
+let PEF_OK = true;    // false mientras la base no tenga la tabla de proyectos PEF
 let TABLERO = true;   // false mientras la base no tenga las tablas del tablero de profesores
 
 const $ = id => document.getElementById(id);
@@ -74,6 +75,8 @@ async function cargarRemoto() {
   TABLERO = !pr.error && !mi.error;
   S.profesores = TABLERO ? pr.data.map(p => ({ id: p.id, nombre: p.nombre, correo: p.correo || '', foto: p.foto || '' })) : [];
   S.miembros = TABLERO ? mi.data.map(x => ({ academia_id: x.academia_id, profesor_id: x.profesor_id })) : [];
+  const pf = await t('pef_proyectos').order('id');
+  PEF_OK = !pf.error; S.pef = PEF_OK ? pf.data : [];
   indexar();
   if (esDireccion()) {
     const [u, i] = await Promise.all([sb.from('usuarios').select('*').order('correo'), sb.from('invitaciones').select('*').order('correo')]);
@@ -196,7 +199,7 @@ function alertas() {
 }
 
 /* ---------- navegación ---------- */
-const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', juntas: 'Juntas', resumen: 'Transición', usuarios: 'Usuarios' };
+const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', juntas: 'Juntas', pef: 'PEF', resumen: 'Transición', usuarios: 'Usuarios' };
 const SUB = { resumen: 'Resumen', dictamen: 'Continuidad y dictamen', equivalencias: 'Equivalencias', alumno: 'Alumno por semestre', alertas: 'Alertas', exportes: 'Exportar' };
 const SOLO_GESTION = ['resumen'];
 const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias, alumno, alertas, exportes) oculta por ahora; true la vuelve a mostrar
@@ -213,7 +216,7 @@ function pintar() {
     `<a href="#${k}" class="${k === v || (k === 'resumen' && v in SUB) ? 'activa' : ''}">${VISTAS[k]}${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('');
   $('sesion').innerHTML = '<a href="/profesores/">← Profesores</a>' + (sb ? `<span>${esc(YO.correo)} · ${ROLES[YO.rol]}${YO.rol === 'lider' && A[YO.academia] ? ' · ' + esc(A[YO.academia].nombre) : ''}</span><button class="suave mini" onclick="salir()">Salir</button>` : '');
   const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>` : '';
-  $('vista').innerHTML = sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
+  $('vista').innerHTML = sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
   pintarFicha();
 }
@@ -863,6 +866,7 @@ async function bajaProfesor(pid) {
   if (!p || !esDireccion() || !confirm(`¿Dar de baja a ${p.nombre}? Sale de todas sus academias.`)) return;
   S.profesores = S.profesores.filter(x => x.id !== pid);
   S.miembros = S.miembros.filter(x => x.profesor_id !== pid);
+  for (const x of pefs()) for (const [c] of LUGARES) if (x[c] === pid) x[c] = null;
   selProf = null; pintar();
   await guardar(sb && sb.from('profesores').delete().eq('id', pid));
   if (sb && p.foto) sb.storage.from('fotos').remove([p.foto]);
@@ -901,7 +905,7 @@ let arr = null, arrastro = false;
 /* dónde puede caer lo que se arrastra: un profesor, en el renglón de líderes (Dirección) o en una academia; una materia, en una academia */
 function destino(el, a) {
   if (!el) return null;
-  if (a.tipo === 'prof' && esDireccion()) { const l = el.closest('[data-lider]'); if (l) return l; }
+  if (a.tipo === 'prof' && esDireccion()) { const l = el.closest('[data-lider], [data-slot]'); if (l) return l; }
   const z = el.closest('[data-zona]');
   if (!z) return null;
   const id = z.dataset.zona;
@@ -924,7 +928,7 @@ document.addEventListener('pointermove', e => {
     arr.sombra.classList.add('fantasma'); arr.sombra.style.width = Math.min(arr.w, 320) + 'px';
     document.body.appendChild(arr.sombra);
     document.body.classList.add('arrastrando'); arr.el.classList.add('origen');
-    for (const z of document.querySelectorAll('[data-zona], [data-lider]')) z.classList.toggle('vale', destino(z, arr) === z);
+    for (const z of document.querySelectorAll('[data-zona], [data-lider], [data-slot]')) z.classList.toggle('vale', destino(z, arr) === z);
   }
   arr.sombra.style.transform = `translate(${e.clientX - Math.min(arr.dx, 300)}px,${e.clientY - arr.dy}px)`;
   const vale = destino(document.elementFromPoint(e.clientX, e.clientY), arr);
@@ -937,10 +941,11 @@ function soltarArrastre(e) {
   if (!a.on) return;
   a.sombra.remove(); a.el.classList.remove('origen');
   document.body.classList.remove('arrastrando');
-  for (const z of document.querySelectorAll('[data-zona], [data-lider]')) z.classList.remove('vale', 'sobre');
+  for (const z of document.querySelectorAll('[data-zona], [data-lider], [data-slot]')) z.classList.remove('vale', 'sobre');
   arrastro = true; setTimeout(() => (arrastro = false), 0);   // el clic que sigue al soltar no elige la tarjeta ni abre la ficha
   if (e.type !== 'pointerup' || !a.zona) return;
   const z = a.zona;
+  if (z.hasAttribute('data-slot')) return asignarPef(+z.dataset.pef, z.dataset.slot, a.ref);
   if (z.hasAttribute('data-lider')) return ponerLider(+z.dataset.lider, a.ref);
   const id = z.dataset.zona === '' ? null : +z.dataset.zona;
   if (a.tipo === 'mat') return ponerMateria(a.ref, id);
@@ -950,6 +955,112 @@ document.addEventListener('pointerup', soltarArrastre);
 document.addEventListener('pointercancel', soltarArrastre);
 /* tras arrastrar una materia, su liga no debe abrir la ficha */
 document.addEventListener('click', e => { if (arrastro && e.target.closest('[data-mueve]')) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+/* ---------- PEF: proyectos de Pre-PEF con su asesor y dos sinodales ----------
+   Dirección, líderes y profesores registran proyectos; solo Dirección asigna. Las personas salen del banco de profesores. */
+const LUGARES = [['asesor_id', 'Asesor'], ['sinodal1_id', 'Sinodal 1'], ['sinodal2_id', 'Sinodal 2']];
+const ETAPAS = { prepef: 'Pre-PEF', pef: 'PEF' };
+let pefPeriodo = null, pefNuevo = false, pefEdita = null, buscaPef = '';
+const pefs = () => S.pef || [];
+const puedePefAlta = () => PEF_OK && ['direccion', 'lider', 'profesor'].includes(YO.rol);
+const puedePefEditar = p => PEF_OK && (esDireccion() || (!!YO.correo && p.creado_por === YO.correo && YO.rol !== 'escolares'));
+const profDe = id => profes().find(x => x.id === id) || null;
+
+function vPef() {
+  const dir = esDireccion() && PEF_OK, actual = periodoActual().nombre;
+  const periodos = [...new Set([actual, ...pefs().map(p => p.periodo)])];
+  if (!pefPeriodo || !periodos.includes(pefPeriodo)) pefPeriodo = periodos.includes(actual) && pefs().some(p => p.periodo === actual) ? actual : (pefs().length ? pefs()[pefs().length - 1].periodo : actual);
+  const ps = pefs().filter(p => p.periodo === pefPeriodo);
+  const carga = id => ({ a: ps.filter(p => p.asesor_id === id).length, s: ps.filter(p => p.sinodal1_id === id || p.sinodal2_id === id).length });
+  const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
+  const conAsesor = ps.filter(p => p.asesor_id).length, conSin = ps.filter(p => p.sinodal1_id && p.sinodal2_id).length;
+  const enUso = new Set(ps.flatMap(p => [p.asesor_id, p.sinodal1_id, p.sinodal2_id]).filter(Boolean));
+  const campos = (p = {}) => `<label class="campo"><span>Título del proyecto</span><input type="text" name="titulo" required value="${esc(p.titulo || '')}" autocomplete="off"></label>
+      <label class="campo"><span>Alumnos (uno por renglón)</span><textarea name="alumnos" rows="3">${esc((p.alumnos || []).join('\n'))}</textarea></label>
+      <label class="campo"><span>De qué trata</span><textarea name="resumen" rows="3">${esc(p.resumen || '')}</textarea></label>
+      <label class="campo"><span>Liga al documento (opcional)</span><input type="url" name="liga" placeholder="https://" value="${esc(p.liga || '')}" autocomplete="off"></label>
+      <div class="pef-par"><label class="campo"><span>Etapa</span><select name="etapa">${Object.entries(ETAPAS).map(([k, t]) => `<option value="${k}" ${(p.etapa || 'prepef') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="campo"><span>Periodo</span><input type="text" name="periodo" required value="${esc(p.periodo || pefPeriodo)}" autocomplete="off"></label></div>`;
+  const lugar = (p, [campo, rot]) => { const x = profDe(p[campo]), libres = [...profes()].sort(porNombre).filter(q => !LUGARES.some(([c]) => p[c] === q.id));
+    return `<div class="lugar ${x ? 'lleno' : ''}" ${dir ? `data-slot="${campo}" data-pef="${p.id}"` : ''}>
+      <span class="at-r">${rot}</span>
+      ${x ? `<span class="lugar-p">${retrato(x.nombre, 'mini')}<b>${esc(x.nombre)}</b>${dir ? `<button type="button" class="x" aria-label="Quitar a ${esc(x.nombre)} como ${rot.toLowerCase()} de ${esc(p.titulo)}" onclick="asignarPef(${p.id},'${campo}',null)">×</button>` : ''}</span>`
+        : dir && profes().length ? `<select class="mas-lider" aria-label="Asignar ${rot.toLowerCase()} a ${esc(p.titulo)}" onchange="if(this.value)asignarPef(${p.id},'${campo}',+this.value)"><option value="">+ Asignar</option>${libres.map(q => `<option value="${q.id}">${esc(q.nombre)}</option>`).join('')}</select>`
+        : '<span class="at-0 falta">Sin asignar</span>'}
+    </div>`; };
+  const tarjeta = p => (pefEdita === p.id && puedePefEditar(p)
+    ? `<article class="pef"><form class="pef-form" onsubmit="guardarPef(event,${p.id})">${campos(p)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="pefEdita=null;pintar()">Cancelar</button><button type="button" class="suave" onclick="bajaPef(${p.id})">Eliminar proyecto</button></p></form></article>`
+    : `<article class="pef">
+      <div class="pef-t"><p class="at-r">${ETAPAS[p.etapa] || p.etapa}</p><h2>${esc(p.titulo)}</h2>
+        ${p.alumnos.length ? `<p class="pef-al">${p.alumnos.map(esc).join(' · ')}</p>` : '<p class="pef-al gris">Sin alumnos capturados</p>'}
+        ${p.resumen ? `<p class="pef-res">${esc(p.resumen)}</p>` : ''}
+        <p class="chico pef-ac">${/^https?:\/\//i.test(p.liga) ? `<a href="${esc(p.liga)}" target="_blank" rel="noopener">Ver documento</a>` : ''}${puedePefEditar(p) ? `<a href="javascript:void 0" onclick="pefEdita=${p.id};pefNuevo=false;pintar()">Editar</a>` : ''}</p></div>
+      <div class="lugares">${LUGARES.map(l => lugar(p, l)).join('')}</div>
+    </article>`);
+  const q = norm(buscaPef);
+  const banco = !dir ? '' : `<section class="plantel" aria-label="Profesores">
+    <h2>Profesores <span class="cuenta-p">${profes().length}</span></h2>
+    ${profes().length > 6 ? `<input class="busca-p" type="search" placeholder="Buscar profesor" aria-label="Buscar profesor" value="${esc(buscaPef)}" oninput="buscaPef=this.value;filtraBanco('prof',this.value)">` : ''}
+    ${profes().length ? `<ul class="lista-p">${[...profes()].sort(porNombre).map(x => { const c = carga(x.id), n = norm(x.nombre + ' ' + x.correo);
+      return `<li class="tarjeta-p" data-prof="${x.id}" data-de="" data-mueve data-n="${esc(n)}" ${q && !n.includes(q) ? 'hidden' : ''}><span class="asa" aria-hidden="true"></span>${retrato(x.nombre, 'mini')}
+        <span class="elige"><b>${esc(x.nombre)}</b><span class="clave ${c.a + c.s ? '' : 'gris'}">${c.a + c.s ? `${c.a} ${c.a === 1 ? 'asesoría' : 'asesorías'} · ${c.s} como sinodal` : 'Sin proyectos'}</span></span></li>`; }).join('')}</ul>
+      <p class="chico gris pista-p">Arrastra a un profesor al lugar de asesor o sinodal, o usa «+ Asignar» en el proyecto.</p>`
+      : '<p class="gris chico">El banco de profesores está vacío. Dalos de alta en Academias → Tablero.</p>'}
+  </section>`;
+  return `<div class="encabezado"><h1>PEF</h1><div class="acciones-acad">
+      ${puedePefAlta() && !pefNuevo ? `<button type="button" class="suave" onclick="pefNuevo=true;pefEdita=null;pintar();document.querySelector('.pef-form input')?.focus()">Nuevo proyecto</button>` : ''}
+      ${periodos.length > 1 ? `<select aria-label="Periodo" onchange="pefPeriodo=this.value;pintar()">${periodos.map(x => `<option ${x === pefPeriodo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<span class="at-0">${esc(pefPeriodo)}</span>`}
+    </div></div>
+  ${!PEF_OK ? '<p class="nota-p">El apartado de PEF todavía no está activado en la base.</p>' : ''}
+  <dl class="datos pano-datos pano-4">
+    ${dato('Proyectos', ps.length, `${ps.filter(p => p.etapa === 'prepef').length} en Pre-PEF · ${ps.filter(p => p.etapa === 'pef').length} en PEF`)}
+    ${dato('Con asesor', `${conAsesor}<small>/${ps.length}</small>`, ps.length - conAsesor ? `<b class="falta">${ps.length - conAsesor} sin asesor</b>` : (ps.length ? 'todos asignados' : '—'))}
+    ${dato('Con dos sinodales', `${conSin}<small>/${ps.length}</small>`, ps.length - conSin ? `<b class="falta">${ps.length - conSin} incompletos</b>` : (ps.length ? 'todos completos' : '—'))}
+    ${dato('Profesores participando', enUso.size, `de ${profes().length} en el banco`)}
+  </dl>
+  ${pefNuevo && puedePefAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPef(event,null)"><h2>Nuevo proyecto</h2>${campos()}<p class="pef-bot"><button>Registrar proyecto</button><button type="button" class="suave" onclick="pefNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
+  <div class="tablero ${dir ? '' : 'solo'}">${banco}
+    <div class="pefs">${ps.length ? ps.map(tarjeta).join('') : `<p class="gris">No hay proyectos registrados en ${esc(pefPeriodo)}.${puedePefAlta() ? ' Empieza con «Nuevo proyecto».' : ''}</p>`}</div>
+  </div>`;
+}
+async function guardarPef(ev, id) {
+  ev.preventDefault();
+  const f = ev.target, liga = f.liga.value.trim();
+  if (liga && !/^https?:\/\//i.test(liga)) return aviso('La liga debe empezar con https://');
+  const fila = { titulo: f.titulo.value.trim().replace(/\s+/g, ' '), alumnos: lineas(f.alumnos.value), resumen: f.resumen.value.trim(), liga, etapa: f.etapa.value, periodo: f.periodo.value.trim().replace(/\s+/g, ' ') };
+  if (!fila.titulo || !fila.periodo) return;
+  if (id == null) {
+    if (!puedePefAlta()) return;
+    const nueva = await crear('pef_proyectos', fila);
+    if (!nueva) return;
+    S.pef.push({ asesor_id: null, sinodal1_id: null, sinodal2_id: null, creado_por: YO.correo || '', ...nueva }); if (!sb) guardar();
+    pefNuevo = false;
+  } else {
+    const p = pefs().find(x => x.id === id);
+    if (!p || !puedePefEditar(p)) return;
+    if (await guardar(sb && sb.from('pef_proyectos').update(fila).eq('id', id)) === false) return;
+    Object.assign(p, fila); if (!sb) guardar();
+    pefEdita = null;
+  }
+  pefPeriodo = fila.periodo; pintar();
+}
+/* pone (o quita, con pid null) a una persona en un lugar; si ya estaba en otro lugar del mismo proyecto, la mueve */
+async function asignarPef(id, campo, pid) {
+  const p = pefs().find(x => x.id === id);
+  if (!p || !esDireccion() || !LUGARES.some(([c]) => c === campo)) return aviso('Solo Dirección asigna asesor y sinodales');
+  if (pid != null && p[campo] === pid) return;
+  const cambio = { [campo]: pid };
+  if (pid != null) for (const [c] of LUGARES) if (c !== campo && p[c] === pid) cambio[c] = null;
+  Object.assign(p, cambio); pintar();
+  if (!sb) return guardar();
+  await guardar(sb.from('pef_proyectos').update(cambio).eq('id', id));
+}
+async function bajaPef(id) {
+  const p = pefs().find(x => x.id === id);
+  if (!p || !puedePefEditar(p) || !confirm(`¿Eliminar el proyecto «${p.titulo}»?`)) return;
+  if (await guardar(sb && sb.from('pef_proyectos').delete().eq('id', id)) === false) return;
+  S.pef = S.pef.filter(x => x.id !== id); pefEdita = null; if (!sb) guardar(); pintar();
+}
 
 /* ---------- juntas, minutas y firmas ---------- */
 let selJunta = null, fichaTab = null;   // fichaTab: pestaña elegida en la ficha; null = la que toca según el plan

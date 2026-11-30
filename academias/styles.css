@@ -602,3 +602,33 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
   .ats { border-left: 0; }
   .at.sin { padding-inline: 12px; }
 }
+
+/* ---------- PEF: proyectos con asesor y sinodales ---------- */
+.pefs { display: grid; gap: 0; border-top: 1px solid var(--tinta); min-width: 0; }
+.pef { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px 32px; padding: 22px 0; border-bottom: 1px solid var(--linea); align-items: start; }
+.pef h2 { font-size: 1.35rem; font-weight: 800; font-stretch: 88%; line-height: 1.15; margin: 2px 0 6px; overflow-wrap: anywhere; }
+.pef-al { font-size: .95rem; }
+.pef-res { font-size: .9rem; color: var(--gris); margin-top: 8px; max-width: 60ch; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pef-ac { margin-top: 10px; display: flex; gap: 16px; }
+.lugares { display: grid; gap: 8px; }
+.lugar { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 10px; padding: 7px 10px; border: 1px dashed var(--linea); min-height: 46px; }
+.lugar .at-r { margin: 0; }
+.lugar.lleno { border-style: solid; background: var(--campo); }
+.lugar-p { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lugar-p .retrato.mini { width: 30px; height: 30px; font-size: .62rem !important; }
+.lugar-p b { flex: 1; min-width: 0; font-weight: 600; font-size: .92rem; overflow-wrap: anywhere; }
+.lugar-p .x { background: none; color: var(--gris); border: 0; padding: 0; width: 24px; height: 24px; font-size: 1.05rem; line-height: 1; font-family: var(--sans); border-radius: 4px; flex: none; }
+.lugar-p .x:hover, .lugar-p .x:focus-visible { background: var(--tinta) !important; color: var(--fondo) !important; }
+.lugar .mas-lider { justify-self: start; }
+.arrastrando .lugar.vale { outline: 2px dashed var(--tinta); outline-offset: 2px; }
+.arrastrando .lugar.sobre { outline-style: solid; background: var(--amarillo); }
+.plantel span.elige { flex: 1; min-width: 0; }
+.plantel span.elige b { display: block; font-weight: 600; font-size: .95rem; overflow-wrap: anywhere; }
+.pef-form { display: grid; gap: 12px; max-width: 640px; grid-column: 1 / -1; }
+.pef-form.nuevo { margin: 0 0 36px; padding: 20px; background: var(--campo); border: 1px solid var(--linea); }
+.pef-form input[type=text], .pef-form input[type=url], .pef-form textarea, .pef-form select { width: 100%; border: 1px solid var(--linea); border-radius: 4px; padding: 8px 9px; background: var(--fondo); }
+.pef-par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pef-bot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.acciones-acad select { border: 1px solid var(--linea); border-radius: 4px; padding: 7px 9px; background: var(--fondo); }
+@media (max-width: 1100px) { .pef { grid-template-columns: 1fr; } }
+@media print { .pef-ac, .lugar .mas-lider, .lugar-p .x { display: none !important; } }
