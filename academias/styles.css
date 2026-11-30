@@ -470,3 +470,8 @@ a.boton:hover { background: var(--tinta); color: var(--fondo); }
 .admin-a { display: flex; gap: 6px; margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--linea); }
 .fantasma.mat-a, .fantasma.tarjeta-m { font-size: .9rem; }
 @media print { .admin-a, .hueco-l, .pon-l, .acciones-acad .suave, .acciones-acad form { display: none !important; } }
+
+.mas-lider { font-family: var(--mono); font-size: .66rem; text-transform: uppercase; letter-spacing: .02em; padding: 4px 6px; border: 1px solid var(--linea); border-radius: 4px; background: transparent; color: var(--gris); max-width: 100%; cursor: pointer; }
+.mas-lider:hover, .mas-lider:focus-visible { border-color: var(--tinta); color: var(--tinta); }
+.arrastrando .mas-lider { display: none; }
+@media print { .mas-lider { display: none !important; } }
