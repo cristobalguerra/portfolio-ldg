@@ -342,7 +342,8 @@ function vResumen() {
 
 /* ---------- malla ---------- */
 /* los Estudios son el eje de cada semestre: van primero en su columna y se distinguen */
-const esEstudio = m => /^estudio\b/i.test(m.nombre);
+const NO_ESTUDIO = ['DX2147'];   // Introducción a la Composición Visual se llama «Estudio de…» pero no está catalogada como Estudio
+const esEstudio = m => /^estudio\b/i.test(m.nombre) && !NO_ESTUDIO.includes(m.clave);
 function vMalla() {
   const dec = alertas().filter(a => a.grupo === 'decidir'), nDec = c => dec.filter(a => a.clave === c).length;
   const pares = sel ? (M[sel].plan === LDG ? [eqDe(sel)?.a] : eqHacia(sel).map(e => e.de)).filter(Boolean) : [];
