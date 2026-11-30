@@ -404,7 +404,7 @@ function vMalla() {
     /* las materias sin semestre van en una bandeja aparte, debajo: así los nueve semestres caben a lo ancho */
     return `<section class="plan"><h2>${VER_LDVN ? p : 'Plan 2021'} <span class="gris">${ms.length} materias</span></h2>
       ${ETQ_OK && p === LDG ? progresion(ms) : ''}
-      <div class="rejilla ${anios ? 'con-anios' : ''}" style="--sems:${sems.length}">${anios}${sems.map(s => `<div class="col" ${mueve ? `data-sem="${s}"` : ''}><div class="sem">Semestre ${s}</div>${ms.filter(m => m.semestre === s).sort((x, y) => esEstudio(y) - esEstudio(x)).map(boton).join('')}</div>`).join('')}</div>
+      <div class="rejilla ${anios ? 'con-anios' : ''} ${anios && sems.length % 2 ? 'impar' : ''}" style="--sems:${sems.length}">${anios}${sems.map(s => `<div class="col" ${mueve ? `data-sem="${s}"` : ''}><div class="sem">Semestre ${s}</div>${ms.filter(m => m.semestre === s).sort((x, y) => esEstudio(y) - esEstudio(x)).map(boton).join('')}</div>`).join('')}</div>
       ${sin.length || mueve ? `<div class="col sin-sem" ${mueve ? 'data-sem=""' : ''}><div class="sem">Sin semestre <span class="gris">${sin.length}</span></div><div class="bandeja">${sin.map(boton).join('') || '<span class="gris chico">Suelta aquí una materia para dejarla sin semestre.</span>'}</div></div>` : ''}
     </section>`;
   };

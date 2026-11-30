@@ -806,3 +806,42 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
 .au-b i { flex: 1; height: 6px; border: 1px solid var(--tinta); }
 .au-b i.on { background: var(--tinta); }
 .au-t { display: block; margin-top: 4px; font-family: var(--mono); font-size: .56rem; line-height: 1.2; text-transform: uppercase; letter-spacing: .01em; color: var(--gris); }
+
+/* ---------- malla: color, rótulos que no se cortan y móvil ---------- */
+/* el amarillo marca lo que estructura la carrera: los años, los Estudios y la autonomía */
+.anio-r { display: inline-block; background: var(--amarillo); color: #000; padding: 6px 10px 5px; margin: 0 0 12px; }
+.anio { padding-top: 0; }
+.au-b i.on { background: var(--amarillo); }
+.mat.estudio { background: var(--amarillo); color: #000; }
+.mat.estudio:hover, .mat.estudio.sel { background: #FFF86B; }
+.mat.estudio .meta { color: #2a2a2a; }
+.mat.estudio .etq-m { border-top-color: rgba(0, 0, 0, .3); color: #000; }
+.mat.estudio .nv i { border-color: #000; } .mat.estudio .nv i.on { background: #000; }
+.mat:hover { border-color: var(--tinta); }
+.prog-t thead tr:first-child th { background: var(--amarillo); color: #000; border-right: 3px solid var(--fondo); border-bottom: 0; font-weight: 700; }
+.prog summary::marker, .etq-adm summary::marker { color: var(--tinta); }
+/* etiquetas dentro de cada materia: letra condensada, parte solo entre palabras */
+.etq-m { font-family: var(--sans); font-stretch: 68%; font-weight: 600; font-size: .7rem; letter-spacing: 0; gap: 4px; }
+.etq-m > span { overflow-wrap: break-word; align-items: center; }
+.etq-m.una { font-size: .76rem; }
+/* el último año solo tiene un semestre: su columna es más ancha para que el alcance se lea */
+.rejilla.con-anios.impar { grid-template-columns: repeat(calc(var(--sems) - 1), minmax(104px, 1fr)) minmax(150px, 1.6fr); }
+.anio textarea { min-height: 7em; }
+@media (max-width: 700px) {
+  .encabezado .controles { width: 100%; }
+  .encabezado .controles select { flex: 1 1 100%; min-width: 0; }
+  /* la malla se recorre de lado, con columnas anchas y legibles */
+  .rejilla, .rejilla.con-anios, .rejilla.con-anios.impar { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 172px; scroll-snap-type: x proximity; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
+  .rejilla.con-anios, .rejilla.con-anios.impar { grid-auto-flow: row; grid-template-columns: repeat(var(--sems), 172px); }
+  .rejilla .col { scroll-snap-align: start; }
+  .anio { scroll-snap-align: start; }
+  .anio p, .anio textarea { font-size: .86rem; }
+  .prog-caja { margin-inline: -16px; padding-inline: 16px; }
+  .prog-t { min-width: 640px; }
+  .prog-t td:first-child, .prog-t tbody th { width: 150px; position: sticky; left: -16px; background: var(--fondo); z-index: 1; padding-left: 16px; padding-right: 8px; }
+  .prog-t .liga { font-size: .8rem; line-height: 1.2; }
+  .prog-t tr.sel th { background: var(--amarillo); }
+  .etq-adm { max-width: none; }
+  .bandeja { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}
+.prog-t .liga { font-family: var(--sans); font-stretch: 100%; }
