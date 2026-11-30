@@ -1325,13 +1325,15 @@ function progresion(ms) {
       const quien = aqui.map(x => `${M[x.materia].nombre} (${x.nivel})`).join(', ');
       return `<td class="${sube ? 'sube' : tope ? 'trae' : ''} ${s % 2 ? '' : 'fin'}" ${tope ? `title="${esc(e.nombre)}: ${NIVELES[tope].toLowerCase()}${quien ? ' · ' + esc(quien) : ''}"` : ''}>${tope ? puntos(tope) : ''}</td>`; }).join('');
     return `<tr class="${String(e.id) === String(etqMalla) ? 'sel' : ''}"><th scope="row"><button type="button" class="liga" aria-pressed="${String(e.id) === String(etqMalla)}" onclick="etqMalla=etqMalla==='${e.id}'?'':'${e.id}';pintar()">${esc(e.nombre)}</button></th>${celdas}</tr>`; };
-  const alc = (i, ss) => { const t = (S.alcances || {})[i + 1] || '';
-    return `<th scope="colgroup" colspan="${ss.length}" class="alc fin"><span class="alc-a">${ORD[i]} año</span>${esDireccion() && ALC_OK
+  /* el alcance de cada año va en renglones a todo lo ancho: se lee completo; en la tabla solo queda el rótulo del año */
+  const alc = (i, ss) => { const t = (S.alcances || {})[i + 1] || '', ed = esDireccion() && ALC_OK;
+    return !ed && !t ? '' : `<div class="alc"><dt>${ORD[i]} año <span class="gris">sem. ${ss.join(' y ')}</span></dt><dd>${ed
       ? `<textarea rows="3" maxlength="400" aria-label="Alcance del ${ORD[i]} año" placeholder="Qué hace ya el alumno al terminar el año" onchange="setAlcance(${i + 1},this.value)">${esc(t)}</textarea>`
-      : (t ? `<span class="alc-t">${esc(t)}</span>` : '')}</th>`; };
+      : esc(t)}</dd></div>`; };
   return `<details class="prog" ${verProg ? 'open' : ''} ontoggle="verProg=this.open"><summary>Lo que el alumno ya trae <span class="gris">al terminar cada semestre</span></summary>
+    <dl class="alcs">${ANIOS.map((ss, i) => alc(i, ss)).join('')}</dl>
     <div class="prog-caja"><table class="prog-t">
-      <thead><tr><td></td>${ANIOS.map((ss, i) => alc(i, ss)).join('')}</tr>
+      <thead><tr><td></td>${ANIOS.map((ss, i) => `<th scope="colgroup" colspan="${ss.length}" class="fin">${ORD[i]} año</th>`).join('')}</tr>
         <tr><td></td>${S9.map(s => `<th scope="col" class="${s % 2 ? '' : 'fin'}">${s}</th>`).join('')}</tr></thead>
       <tbody>${es.map(fila).join('')}</tbody></table></div>
     <p class="chico gris prog-ley">${puntos(1)}introduce · ${puntos(2)}desarrolla · ${puntos(3)}domina. <span class="sube">${puntos(2)}</span>sube en ese semestre · <span class="trae">${puntos(2)}</span>ya lo traía. Toca una etiqueta para resaltar sus materias.</p></details>`;

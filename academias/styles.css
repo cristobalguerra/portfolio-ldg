@@ -788,3 +788,12 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
 /* los Estudios, primera materia de cada semestre */
 .mat.estudio { border-color: var(--tinta); border-top: 5px solid var(--tinta); }
 .mat.estudio .n { font-weight: 800; }
+
+/* alcance por año, en renglones a todo lo ancho */
+.alcs { margin: 0 0 14px; }
+.alcs .alc { display: grid; grid-template-columns: 190px 1fr; gap: 0 6px; padding: 9px 0 10px; border-bottom: 1px solid var(--linea); }
+.alcs dt { font-family: var(--mono); font-size: .68rem; text-transform: uppercase; letter-spacing: .02em; padding-top: 2px; }
+.alcs dt .gris { display: block; margin-top: 2px; }
+.alcs dd { margin: 0; font-size: .92rem; line-height: 1.4; max-width: 78ch; }
+.alcs textarea { width: 100%; min-height: 4.6em; font-family: var(--sans); font-size: .92rem; line-height: 1.4; padding: 6px 8px; border: 1px solid var(--linea); background: var(--campo); color: var(--tinta); resize: vertical; field-sizing: content; }
+@media (max-width: 640px) { .alcs .alc { grid-template-columns: 1fr; gap: 4px; } }
