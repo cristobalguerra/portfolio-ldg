@@ -3,13 +3,14 @@
    Sin él, usa data.js y guarda las capturas en este navegador. */
 const CFG = new URLSearchParams(location.search).has('local') ? null : window.SUPABASE || null;
 const LS = 'ldvn-capturas-v1';
-const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [], etiquetas: [], matEtq: [], profEtq: [], alcances: {} };
+const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [], etiquetas: [], matEtq: [], profEtq: [], alcances: {}, proyectos: [], actividades: [] };
 const LDG = 'LDG 2021', LDVN = 'LDVN 2027';
 const ROLES = { direccion: 'Admin', lider: 'Líder de academia', profesor: 'Profesor', escolares: 'Servicios Escolares', pendiente: 'Sin rol' };
 
 let D = null, S = structuredClone(VACIO), M = {}, A = {};
 let sb = null, YO = { rol: 'direccion', academia: null, correo: '', nombre: '' };
 let USUARIOS = [], INVITACIONES = [];
+let PROY_OK = true, AGENDA_OK = true;   // false mientras la base no tenga esas tablas
 let ALC_OK = true;   // false mientras la base no tenga la tabla de alcances por año
 let ETQ_OK = true;   // false mientras la base no tenga las tablas de etiquetas
 let PREMIOS_OK = true;   // false mientras la base no tenga la tabla de premios
@@ -88,6 +89,9 @@ async function cargarRemoto() {
   S.etiquetas = ETQ_OK ? et.data.map(e => ({ id: e.id, nombre: e.nombre })) : []; S.matEtq = ETQ_OK ? me.data : []; S.profEtq = ETQ_OK ? pe.data : [];
   const al = await t('alcances');
   ALC_OK = !al.error; S.alcances = {}; if (ALC_OK) for (const r of al.data) S.alcances[r.anio] = r.texto;
+  const [py, ag] = await Promise.all([t('proyectos').order('id'), t('actividades').order('fecha')]);
+  PROY_OK = !py.error; S.proyectos = PROY_OK ? py.data : [];
+  AGENDA_OK = !ag.error; S.actividades = AGENDA_OK ? ag.data : [];
   indexar();
   if (esDireccion()) {
     const [u, i] = await Promise.all([sb.from('usuarios').select('*').order('correo'), sb.from('invitaciones').select('*').order('correo')]);
@@ -210,7 +214,7 @@ function alertas() {
 }
 
 /* ---------- navegación ---------- */
-const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', juntas: 'Juntas', pef: 'PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios' };
+const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', agenda: 'Agenda', proyectos: 'Proyectos', juntas: 'Juntas', pef: 'PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios' };
 const SUB = { resumen: 'Resumen', dictamen: 'Continuidad y dictamen', equivalencias: 'Equivalencias', alumno: 'Alumno por semestre', alertas: 'Alertas', exportes: 'Exportar' };
 const SOLO_GESTION = ['resumen'];
 const VER_LDVN = false;     // el plan LDVN 2027 no se muestra por ahora en ninguna vista; true lo regresa
@@ -228,7 +232,7 @@ function pintar() {
     `<a href="#${k}" class="${k === v || (k === 'resumen' && v in SUB) ? 'activa' : ''}">${VISTAS[k]}${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('');
   $('sesion').innerHTML = '<a href="/profesores/">← Profesores</a>' + (sb ? `<span>${esc(YO.correo)} · ${ROLES[YO.rol]}${YO.rol === 'lider' && A[YO.academia] ? ' · ' + esc(A[YO.academia].nombre) : ''}</span><button class="suave mini" onclick="salir()">Salir</button>` : '');
   const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>` : '';
-  $('vista').innerHTML = sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
+  $('vista').innerHTML = sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
   pintarFicha();
 }
@@ -298,7 +302,13 @@ function vInicio() {
 
   const yo = ETQ_OK ? miProfesor() : null;
   const bEtq = yo ? bloque('Tus etiquetas', etqDeProf(yo.id).length || null, `<p class="ayuda" style="margin:0 0 12px">Lo que dominas y puedes enseñar. Con esto se ve a qué materias aplicas.</p><div class="etq-p">${chipsProf(yo.id, true)}</div>`) : '';
-  const izq = bMias + bEtq + bAcad + bDec + bEsc, der = bFirma + bProx + bAcu;
+  const misProy = yo || miProfesor() ? proyectos().filter(p => p.profesores.includes((yo || miProfesor()).id) && p.estado !== 'terminado') : [];
+  const bProy = misProy.length ? bloque('Tus proyectos', misProy.length, `<ul class="lista">${misProy.map(p => `<li><a href="#proyectos"><b>${esc(p.titulo)}</b></a><span class="clave">${ESTADOS[p.estado]}${p.entrega ? ' · entrega ' + dia(p.entrega) : ''}</span></li>`).join('')}</ul>`) : '';
+  const vienen = actividades().filter(a => (a.fecha_fin || a.fecha) >= hoyISO()).slice(0, 4);
+  const bAgenda = AGENDA_OK && (vienen.length || puedeActAlta()) ? bloque('Agenda', vienen.length || null, vienen.length
+    ? `<ul class="lista">${vienen.map(a => `<li><a href="#agenda"><b>${esc(a.titulo)}</b></a><span class="clave">${TIPOS_ACT[a.tipo]} · ${rango(a)}${a.lugar ? ' · ' + esc(a.lugar) : ''}</span></li>`).join('')}</ul>`
+    : '<p class="gris">Nada programado</p>', '<p class="chico" style="margin-top:12px"><a href="#agenda">Ver la agenda</a></p>') : '';
+  const izq = bMias + bProy + bEtq + bAcad + bDec + bEsc, der = bFirma + bProx + bAgenda + bAcu;
   return `<div class="encabezado"><h1>${YO.nombre ? esc(YO.nombre.split(' ')[0]) : 'Inicio'}</h1></div>
   <div class="dos inicio"><div>${izq}</div><div>${der}</div></div>`;
 }
@@ -463,6 +473,7 @@ function pintarFicha() {
     ${edCurso ? `<p class="ej-alta"><label class="boton-foto">Subir ejemplos<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this)"></label><span class="ayuda">Imágenes o PDF, hasta 20 MB cada uno. Puedes elegir varios.</span></p>` : ''}
     ${premiosDeMateria(sel).length || edCurso ? `<h3>Premios</h3>${premiosDeMateria(sel).length ? `<ul class="simple">${premiosDeMateria(sel).map(x => `<li><b>${esc([x.distincion, x.premio].filter(Boolean).join(' · '))}</b> <span class="gris">${x.anio}</span>${x.trabajo ? `<span class="clave">${esc(x.trabajo)}${x.alumnos.length ? ' · ' + x.alumnos.map(esc).join(', ') : ''}</span>` : ''}</li>`).join('')}</ul>` : '<p class="gris">Ninguno registrado</p>'}
     ${puedePremioAlta() ? `<p class="chico" style="margin-top:8px"><a href="#premios" onclick="premioNuevo=true;premioEdita=null;premioOrigen='mat:${sel}';sel=null">Registrar un premio de esta materia</a></p>` : ''}` : ''}
+    ${AGENDA_OK ? fichaAgenda(sel) : ''}
     <h3>Entregables</h3>
     ${entregables(sel).length ? `<ul class="filas">${entregables(sel).map(e => `<li><span>${esc(e.nombre)}${e.competencia ? `<span class="clave">${esc(e.competencia)}</span>` : ''}</span>${quita(puedeEntregables(m), `quitarEntregable(${e.id})`)}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
     ${puedeEntregables(m) ? `<form class="alta corta" data-f="entregables" onsubmit="addEntregable(event)"><input type="text" name="nombre" required placeholder="Entregable" aria-label="Entregable"><input type="text" name="competencia" placeholder="Competencia que evidencia" aria-label="Competencia que evidencia"><button class="suave">Agregar</button></form>` : ''}
@@ -1245,6 +1256,206 @@ async function bajaPef(id) {
   if (!p || !puedePefEditar(p) || !confirm(`¿Eliminar el proyecto «${p.titulo}»?`)) return;
   if (await guardar(sb && sb.from('pef_proyectos').delete().eq('id', id)) === false) return;
   S.pef = S.pef.filter(x => x.id !== id); pefEdita = null; if (!sb) guardar(); pintar();
+}
+
+/* ---------- proyectos asignados ----------
+   Encargos del programa que el administrador reparte entre profesores, para llevar el control: quién, para cuándo y cómo va.
+   Solo el administrador los crea, asigna y cambia; los demás los consultan. */
+const ESTADOS = { por_iniciar: 'Por iniciar', en_curso: 'En curso', terminado: 'Terminado' };
+let proyNuevo = false, proyEdita = null, proyProf = '', proyEstado = '';
+const proyectos = () => S.proyectos || [];
+const hoyISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const dia = f => (f ? new Date(f + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '') : '');
+const vencido = p => !!p.entrega && p.estado !== 'terminado' && p.entrega < hoyISO();
+function vProyectos() {
+  const dir = esDireccion() && PROY_OK, todos = [...proyectos()].sort((a, b) => (a.estado === 'terminado') - (b.estado === 'terminado') || (a.entrega || '9999').localeCompare(b.entrega || '9999') || b.id - a.id);
+  const conProf = profes().filter(x => todos.some(p => p.profesores.includes(x.id))).sort(porNombre);
+  if (proyProf && !conProf.some(x => x.id === +proyProf)) proyProf = '';
+  const ps = todos.filter(p => (!proyProf || p.profesores.includes(+proyProf)) && (!proyEstado || p.estado === proyEstado));
+  const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
+  const nombres = p => p.profesores.map(id => profes().find(x => x.id === id)).filter(Boolean);
+  const campos = (p = {}) => `<label class="campo"><span>Proyecto</span><input type="text" name="titulo" required maxlength="160" value="${esc(p.titulo || '')}" placeholder="Qué hay que hacer" autocomplete="off"></label>
+    <label class="campo"><span>Descripción</span><textarea name="descripcion" rows="3" placeholder="Alcance, entregable, con quién se coordina">${esc(p.descripcion || '')}</textarea></label>
+    <div class="pef-par"><label class="campo"><span>Entrega</span><input type="date" name="entrega" value="${esc(p.entrega || '')}"></label>
+    <label class="campo"><span>Estado</span><select name="estado">${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === (p.estado || 'por_iniciar') ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+    ${profes().length ? `<fieldset class="campo prem-profs"><legend>Profesores asignados</legend>${[...profes()].sort(porNombre).map(x => `<label><input type="checkbox" name="prof" value="${x.id}" ${(p.profesores || []).includes(x.id) ? 'checked' : ''}> ${esc(x.nombre)}</label>`).join('')}</fieldset>` : '<p class="gris chico">Da de alta profesores en Academias para poder asignarles proyectos.</p>'}`;
+  const fila = p => (proyEdita === p.id && dir
+    ? `<tr class="edita"><td colspan="5"><form class="pef-form" onsubmit="guardarProyecto(event,${p.id})">${campos(p)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="proyEdita=null;pintar()">Cancelar</button><button type="button" class="suave" onclick="bajaProyecto(${p.id})">Eliminar proyecto</button></p></form></td></tr>`
+    : `<tr class="${p.estado === 'terminado' ? 'hecho' : ''}">
+      <th scope="row">${esc(p.titulo)}${p.descripcion ? `<span class="prem-o">${esc(p.descripcion)}</span>` : ''}</th>
+      <td>${nombres(p).length ? nombres(p).map(x => esc(x.nombre)).join('<br>') : '<span class="falta">Sin asignar</span>'}</td>
+      <td class="num ${vencido(p) ? 'falta' : ''}">${p.entrega ? dia(p.entrega) : '—'}${vencido(p) ? '<span class="prem-o falta">Vencido</span>' : ''}</td>
+      <td>${dir ? `<select class="est est-${p.estado}" aria-label="Estado de ${esc(p.titulo)}" onchange="setEstadoProyecto(${p.id},this.value)">${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === p.estado ? 'selected' : ''}>${t}</option>`).join('')}</select>` : `<span class="est est-${p.estado}">${ESTADOS[p.estado]}</span>`}</td>
+      <td class="acc">${dir ? `<a href="javascript:void 0" onclick="proyEdita=${p.id};proyNuevo=false;pintar()">Editar</a>` : ''}</td></tr>`);
+  return `<div class="encabezado"><h1>Proyectos</h1><div class="acciones-acad">
+      ${dir && !proyNuevo ? `<button type="button" class="suave" onclick="proyNuevo=true;proyEdita=null;pintar();document.querySelector('.pef-form input')?.focus()">Nuevo proyecto</button>` : ''}
+      ${conProf.length ? `<select aria-label="Profesor" onchange="proyProf=this.value;pintar()"><option value="">Todos los profesores</option>${conProf.map(x => `<option value="${x.id}" ${String(x.id) === String(proyProf) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
+      ${todos.length ? `<select aria-label="Estado" onchange="proyEstado=this.value;pintar()"><option value="">Todos los estados</option>${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === proyEstado ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
+    </div></div>
+  ${!PROY_OK ? '<p class="nota-p">El apartado de proyectos todavía no está activado en la base.</p>' : ''}
+  <dl class="datos pano-datos pano-4">
+    ${dato('Proyectos', todos.length, todos.length ? `${todos.filter(p => p.estado === 'terminado').length} terminados` : 'ninguno registrado')}
+    ${dato('En curso', todos.filter(p => p.estado === 'en_curso').length, `${todos.filter(p => p.estado === 'por_iniciar').length} por iniciar`)}
+    ${dato('Vencidos', todos.filter(vencido).length, todos.filter(vencido).length ? 'pasaron su fecha de entrega' : 'ninguno')}
+    ${dato('Profesores con proyecto', conProf.length, `${todos.filter(p => !nombres(p).length).length} proyectos sin asignar`)}
+  </dl>
+  ${proyNuevo && dir ? `<form class="pef-form nuevo" onsubmit="guardarProyecto(event,null)"><h2>Nuevo proyecto</h2>${campos()}<p class="pef-bot"><button>Asignar proyecto</button><button type="button" class="suave" onclick="proyNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
+  ${ps.length ? `<div class="prem-caja"><table class="prem-t proy-t">
+      <thead><tr><th scope="col">Proyecto</th><th scope="col">Profesores</th><th scope="col">Entrega</th><th scope="col">Estado</th><th scope="col"><span class="oculto">Acciones</span></th></tr></thead>
+      <tbody>${ps.map(fila).join('')}</tbody></table></div>`
+    : `<p class="gris">${todos.length ? 'Ningún proyecto con ese filtro.' : 'Aún no hay proyectos asignados.' + (dir ? ' Empieza con «Nuevo proyecto».' : '')}</p>`}`;
+}
+async function guardarProyecto(ev, id) {
+  ev.preventDefault();
+  if (!esDireccion()) return aviso('Solo el administrador asigna proyectos');
+  const f = ev.target;
+  const fila = { titulo: f.titulo.value.trim().replace(/\s+/g, ' '), descripcion: f.descripcion.value.trim(), entrega: f.entrega.value || null, estado: f.estado.value, profesores: [...f.querySelectorAll('input[name=prof]:checked')].map(i => +i.value) };
+  if (!fila.titulo) return;
+  if (id == null) {
+    const n = await crear('proyectos', fila); if (!n) return;
+    S.proyectos.push({ creado_por: YO.correo || '', ...fila, ...n }); proyNuevo = false;
+  } else {
+    const p = proyectos().find(x => x.id === id); if (!p) return;
+    if (await guardar(sb && sb.from('proyectos').update(fila).eq('id', id)) === false) return;
+    Object.assign(p, fila); proyEdita = null;
+  }
+  if (!sb) guardar();
+  pintar();
+}
+async function setEstadoProyecto(id, v) {
+  const p = proyectos().find(x => x.id === id);
+  if (!p || !esDireccion() || !(v in ESTADOS)) return;
+  if (await guardar(sb && sb.from('proyectos').update({ estado: v }).eq('id', id)) === false) return;
+  p.estado = v; if (!sb) guardar(); pintar();
+}
+async function bajaProyecto(id) {
+  const p = proyectos().find(x => x.id === id);
+  if (!p || !esDireccion() || !confirm(`¿Eliminar el proyecto «${p.titulo}»?`)) return;
+  if (await guardar(sb && sb.from('proyectos').delete().eq('id', id)) === false) return;
+  S.proyectos = S.proyectos.filter(x => x.id !== id); proyEdita = null; if (!sb) guardar(); pintar();
+}
+
+/* ---------- agenda: open studios y viajes académicos ----------
+   El mapa de los esfuerzos del programa. Un open studio dice cuándo, dónde y a qué hora, y suele ser de un Estudio,
+   aunque cualquier materia puede tenerlo. Un viaje dice a dónde, de cuándo a cuándo, su brief y qué revalida.
+   Los registran Admin, líderes y profesores; los edita Admin o quien los registró. Ambos pueden llevar flyer. */
+const TIPOS_ACT = { open_studio: 'Open studio', viaje: 'Viaje académico' };
+let actNueva = '', actEdita = null, actTipo = '', actMateria = '';
+const actividades = () => S.actividades || [];
+const puedeActAlta = () => AGENDA_OK && ['direccion', 'lider', 'profesor'].includes(YO.rol);
+const puedeActEditar = a => AGENDA_OK && (esDireccion() || (!!YO.correo && a.creado_por === YO.correo && YO.rol !== 'escolares'));
+const flyerUrl = a => (!a.flyer ? '' : /^data:/.test(a.flyer) ? a.flyer : CFG.url + '/storage/v1/object/public/actividades/' + a.flyer);
+const rango = a => (a.fecha_fin && a.fecha_fin !== a.fecha ? `${dia(a.fecha)} – ${dia(a.fecha_fin)}` : dia(a.fecha)) + (a.hora ? ` · ${a.hora} h` : '');
+const revalida = a => [a.revalida_materia && M[a.revalida_materia] ? M[a.revalida_materia].nombre : '', a.revalida_nota].filter(Boolean).join(' · ');
+function camposAct(tipo, a = {}) {
+  const os = tipo === 'open_studio', ms = [...matsVis()].sort((x, y) => esEstudio(y) - esEstudio(x) || porNombre(x, y)), mat = a.id ? a.materia : actMateria;
+  const opciones = (v, vacio) => `<option value="">${vacio}</option><optgroup label="Estudios">${ms.filter(esEstudio).map(m => `<option value="${m.clave}" ${m.clave === v ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('')}</optgroup><optgroup label="Otras materias">${ms.filter(m => !esEstudio(m)).map(m => `<option value="${m.clave}" ${m.clave === v ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('')}</optgroup>`;
+  return `<label class="campo"><span>${os ? 'Open studio' : 'Viaje'}</span><input type="text" name="titulo" required maxlength="160" value="${esc(a.titulo || '')}" placeholder="${os ? 'Open studio de Identidad de Marca' : 'Viaje académico a Ciudad de México'}" autocomplete="off"></label>
+    <label class="campo"><span>${os ? 'Materia' : 'Materia que lo organiza'}</span><select name="materia">${opciones(mat || '', os ? 'Sin materia (de todo el programa)' : 'Ninguna en particular')}</select></label>
+    ${os ? `<div class="pef-par"><label class="campo"><span>Cuándo</span><input type="date" name="fecha" required value="${esc(a.fecha || '')}"></label>
+      <label class="campo"><span>A qué hora</span><input type="time" name="hora" value="${esc(a.hora || '')}"></label></div>`
+      : `<div class="pef-par"><label class="campo"><span>Salida</span><input type="date" name="fecha" required value="${esc(a.fecha || '')}"></label>
+      <label class="campo"><span>Regreso</span><input type="date" name="fecha_fin" value="${esc(a.fecha_fin || '')}"></label></div>`}
+    <label class="campo"><span>${os ? 'Dónde' : 'Destino'}</span><input type="text" name="lugar" value="${esc(a.lugar || '')}" placeholder="${os ? 'Salón, taller o galería del CRGS' : 'Ciudad, país; qué se visita'}" autocomplete="off"></label>
+    <label class="campo"><span>${os ? 'Descripción' : 'Brief'}</span><textarea name="descripcion" rows="4" placeholder="${os ? 'Qué se muestra y a quién se invita' : 'Objetivo del viaje, qué se visita, qué entregan los alumnos'}">${esc(a.descripcion || '')}</textarea></label>
+    ${os ? '' : `<label class="campo"><span>Revalida materia</span><select name="revalida_materia">${opciones(a.revalida_materia || '', 'No revalida una materia')}</select></label>
+      <label class="campo"><span>Qué revalida</span><input type="text" name="revalida_nota" value="${esc(a.revalida_nota || '')}" placeholder="Si no es una materia completa: créditos, un parcial, una optativa…" autocomplete="off"></label>`}
+    <label class="campo"><span>Flyer (opcional)</span><input type="file" name="flyer" accept="image/jpeg,image/png,image/webp"></label>`;
+}
+function tarjetaAct(a) {
+  if (actEdita === a.id && puedeActEditar(a)) return `<article class="act edita"><form class="pef-form" onsubmit="guardarActividad(event,${a.id},'${a.tipo}')">${camposAct(a.tipo, a)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="actEdita=null;pintar()">Cancelar</button>${a.flyer ? `<button type="button" class="suave" onclick="quitarFlyer(${a.id})">Quitar flyer</button>` : ''}<button type="button" class="suave" onclick="bajaActividad(${a.id})">Eliminar</button></p></form></article>`;
+  const d = new Date(a.fecha + 'T12:00:00'), m = a.materia && M[a.materia] ? M[a.materia] : null, rv = revalida(a);
+  return `<article class="act ${a.tipo}">
+    <div class="act-f" aria-hidden="true"><b>${d.getDate()}</b><span>${d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '')}</span><span>${d.getFullYear()}</span></div>
+    <div class="act-c">
+      <p class="act-k"><span class="act-tipo">${TIPOS_ACT[a.tipo]}</span>${rango(a)}</p>
+      <h2>${esc(a.titulo)}</h2>
+      <dl class="act-d">
+        ${a.lugar ? `<div><dt>${a.tipo === 'viaje' ? 'Destino' : 'Dónde'}</dt><dd>${esc(a.lugar)}</dd></div>` : ''}
+        ${m ? `<div><dt>Materia</dt><dd><a href="javascript:abrir('${m.clave}')">${esc(m.nombre)}</a></dd></div>` : ''}
+        ${a.tipo === 'viaje' ? `<div><dt>Revalida</dt><dd>${rv ? esc(rv) : '<span class="gris">No revalida</span>'}</dd></div>` : ''}
+      </dl>
+      ${a.descripcion ? `<p class="act-t">${esc(a.descripcion)}</p>` : ''}
+      ${puedeActEditar(a) ? `<p class="chico pef-ac"><a href="javascript:void 0" onclick="actEdita=${a.id};actNueva='';pintar()">Editar</a></p>` : ''}
+    </div>
+    ${a.flyer ? `<a class="act-fl" href="${esc(flyerUrl(a))}" target="_blank" rel="noopener" aria-label="Ver el flyer de ${esc(a.titulo)}"><img src="${esc(flyerUrl(a))}" alt="" loading="lazy"></a>` : ''}
+  </article>`;
+}
+function vAgenda() {
+  const hoy = hoyISO(), todas = [...actividades()].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id);
+  const ver = todas.filter(a => !actTipo || a.tipo === actTipo), fin = a => a.fecha_fin || a.fecha;
+  const vienen = ver.filter(a => fin(a) >= hoy), pasadas = ver.filter(a => fin(a) < hoy).reverse();
+  const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
+  const anio = hoy.slice(0, 4), delAnio = t => todas.filter(a => a.tipo === t && a.fecha.startsWith(anio));
+  const op = (v, t) => `<button class="${actTipo === v ? 'on' : ''}" onclick="actTipo='${v}';pintar()">${t}</button>`;
+  const alta = t => `<button type="button" class="suave" onclick="actNueva='${t}';actEdita=null;actMateria='';pintar();document.querySelector('.pef-form input')?.focus()">${t === 'viaje' ? 'Nuevo viaje' : 'Nuevo open studio'}</button>`;
+  return `<div class="encabezado"><h1>Agenda</h1><div class="acciones-acad">
+      ${puedeActAlta() && !actNueva ? alta('open_studio') + alta('viaje') : ''}
+      <div class="segmento">${op('', 'Todo')}${op('open_studio', 'Open studios')}${op('viaje', 'Viajes')}</div>
+    </div></div>
+  ${!AGENDA_OK ? '<p class="nota-p">La agenda todavía no está activada en la base.</p>' : ''}
+  <dl class="datos pano-datos pano-4">
+    ${dato('Por venir', todas.filter(a => fin(a) >= hoy).length, todas.length ? `${todas.filter(a => fin(a) < hoy).length} ya ocurrieron` : 'nada registrado')}
+    ${dato(`Open studios ${anio}`, delAnio('open_studio').length, (n => `${n} ${n === 1 ? 'materia' : 'materias'}`)(new Set(delAnio('open_studio').map(a => a.materia).filter(Boolean)).size))}
+    ${dato(`Viajes ${anio}`, delAnio('viaje').length, (n => `${n} con revalidación`)(delAnio('viaje').filter(a => revalida(a)).length))}
+    ${dato('Con flyer', todas.filter(a => a.flyer).length, `${todas.filter(a => !a.flyer).length} sin flyer`)}
+  </dl>
+  ${actNueva && puedeActAlta() ? `<form class="pef-form nuevo" onsubmit="guardarActividad(event,null,'${actNueva}')"><h2>${actNueva === 'viaje' ? 'Nuevo viaje académico' : 'Nuevo open studio'}</h2>${camposAct(actNueva)}<p class="pef-bot"><button>Publicar en la agenda</button><button type="button" class="suave" onclick="actNueva='';pintar()">Cancelar</button></p></form>` : ''}
+  ${vienen.length ? `<section class="acts"><h2 class="acts-r">Por venir <span class="gris">${vienen.length}</span></h2>${vienen.map(tarjetaAct).join('')}</section>` : ''}
+  ${pasadas.length ? `<section class="acts pas"><h2 class="acts-r">Ya ocurrieron <span class="gris">${pasadas.length}</span></h2>${pasadas.map(tarjetaAct).join('')}</section>` : ''}
+  ${!ver.length ? `<p class="gris">${todas.length ? 'Nada de ese tipo en la agenda.' : 'La agenda está vacía.' + (puedeActAlta() ? ' Empieza con «Nuevo open studio» o «Nuevo viaje».' : '')}</p>` : ''}`;
+}
+/* en la ficha de la materia: sus open studios y los viajes que organiza o que la revalidan */
+function fichaAgenda(c) {
+  const as = actividades().filter(a => a.materia === c || a.revalida_materia === c).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  if (!as.length && !puedeActAlta()) return '';
+  return `<h3>Open studio y viajes</h3>${as.length ? `<ul class="simple">${as.map(a => `<li><a href="#agenda" onclick="sel=null"><b>${esc(a.titulo)}</b></a> <span class="gris">${TIPOS_ACT[a.tipo]}</span><span class="clave">${rango(a)}${a.lugar ? ' · ' + esc(a.lugar) : ''}${a.revalida_materia === c ? ' · revalida esta materia' : ''}</span></li>`).join('')}</ul>` : '<p class="gris">Ninguno registrado</p>'}
+    ${puedeActAlta() ? `<p class="chico" style="margin-top:8px"><a href="#agenda" onclick="actNueva='open_studio';actEdita=null;actMateria='${c}';sel=null">Registrar un open studio de esta materia</a></p>` : ''}`;
+}
+async function guardarActividad(ev, id, tipo) {
+  ev.preventDefault();
+  const f = ev.target, file = f.flyer.files[0], v = n => (f[n] ? f[n].value.trim() : '');
+  const fila = { tipo, titulo: v('titulo').replace(/\s+/g, ' '), materia: v('materia') || null, fecha: v('fecha'), fecha_fin: v('fecha_fin') || null, hora: v('hora'), lugar: v('lugar'), descripcion: v('descripcion'), revalida_materia: v('revalida_materia') || null, revalida_nota: v('revalida_nota') };
+  if (!fila.titulo || !fila.fecha) return;
+  if (fila.fecha_fin && fila.fecha_fin < fila.fecha) return aviso('El regreso no puede ser antes de la salida');
+  const vieja = id == null ? null : actividades().find(x => x.id === id);
+  if (id == null ? !puedeActAlta() : !vieja || !puedeActEditar(vieja)) return;
+  if (file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return aviso('El flyer debe ser JPG o PNG');
+    let blob; try { blob = await achicarEjemplo(file); } catch (e) { return aviso('No se pudo leer esa imagen'); }
+    if (sb) {
+      const ruta = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const up = await sb.storage.from('actividades').upload(ruta, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+      if (up.error) return aviso('No se subió el flyer: ' + up.error.message);
+      fila.flyer = ruta;
+    } else fila.flyer = await aDataUrl(blob);
+  }
+  if (id == null) {
+    const n = await crear('actividades', fila);
+    if (!n) { if (sb && fila.flyer) sb.storage.from('actividades').remove([fila.flyer]); return; }
+    S.actividades.push({ flyer: null, creado_por: YO.correo || '', ...fila, ...n }); actNueva = ''; actMateria = '';
+  } else {
+    if (await guardar(sb && sb.from('actividades').update(fila).eq('id', id)) === false) return;
+    if (sb && file && vieja.flyer) sb.storage.from('actividades').remove([vieja.flyer]);
+    Object.assign(vieja, fila); actEdita = null;
+  }
+  if (!sb) guardar();
+  pintar();
+}
+async function quitarFlyer(id) {
+  const a = actividades().find(x => x.id === id);
+  if (!a || !a.flyer || !puedeActEditar(a)) return;
+  const viejo = a.flyer;
+  if (await guardar(sb && sb.from('actividades').update({ flyer: null }).eq('id', id)) === false) return;
+  a.flyer = null; if (!sb) guardar(); else sb.storage.from('actividades').remove([viejo]);
+  pintar();
+}
+async function bajaActividad(id) {
+  const a = actividades().find(x => x.id === id);
+  if (!a || !puedeActEditar(a) || !confirm(`¿Eliminar «${a.titulo}» de la agenda?`)) return;
+  if (await guardar(sb && sb.from('actividades').delete().eq('id', id)) === false) return;
+  if (sb && a.flyer) sb.storage.from('actividades').remove([a.flyer]);
+  S.actividades = S.actividades.filter(x => x.id !== id); actEdita = null; if (!sb) guardar(); pintar();
 }
 
 /* ---------- etiquetas ----------

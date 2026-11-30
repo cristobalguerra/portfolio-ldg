@@ -845,3 +845,41 @@ a.cu:hover, a.cu:focus-visible { outline: 2px solid var(--amarillo); outline-off
   .bandeja { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 }
 .prog-t .liga { font-family: var(--sans); font-stretch: 100%; }
+
+/* ---------- proyectos asignados ---------- */
+.pef-form input[type=date], .pef-form input[type=time] { width: 100%; border: 1px solid var(--linea); border-radius: 4px; padding: 7px 9px; background: var(--fondo); font: inherit; color: var(--tinta); }
+.proy-t tbody th { min-width: 240px; }
+.proy-t tr.hecho th, .proy-t tr.hecho td { color: var(--gris); }
+.est { display: inline-block; font-family: var(--mono); font-size: .66rem; text-transform: uppercase; letter-spacing: .02em; padding: 4px 8px; border: 1px solid var(--tinta); border-radius: 0; background: transparent; color: var(--tinta); white-space: nowrap; }
+select.est { cursor: pointer; padding-right: 4px; }
+.est-en_curso { background: var(--amarillo); color: #000; }
+.est-terminado { background: var(--tinta); color: var(--fondo); }
+.prem-t .falta, .prem-o.falta { color: var(--atencion); }
+/* ---------- agenda: open studios y viajes ---------- */
+.acts { margin-bottom: 44px; }
+.acts-r { font-size: 1.6rem !important; font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: 1; padding-bottom: 10px; border-bottom: 1px solid var(--tinta); margin-bottom: 0; }
+.acts-r .gris { font-family: var(--mono); font-size: .72rem; font-stretch: 87.5%; font-weight: 400; vertical-align: middle; }
+.act { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 0 24px; padding: 22px 0 24px; border-bottom: 1px solid var(--linea); align-items: start; }
+.act.edita { display: block; }
+.act-f { display: grid; justify-items: start; font-family: var(--mono); font-size: .68rem; text-transform: uppercase; line-height: 1.3; color: var(--gris); }
+.act-f b { font-family: var(--sans); font-stretch: 62%; font-weight: 900; font-size: 3.4rem; line-height: .82; color: var(--tinta); margin-bottom: 6px; }
+.act-k { font-family: var(--mono); font-size: .68rem; text-transform: uppercase; letter-spacing: .02em; color: var(--gris); margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.act-tipo { background: var(--amarillo); color: #000; padding: 3px 7px; }
+.act.viaje .act-tipo { background: var(--tinta); color: var(--fondo); }
+.act h2 { font-size: 1.35rem; font-weight: 800; font-stretch: 88%; line-height: 1.12; margin-bottom: 10px; overflow-wrap: anywhere; }
+.act-d { display: grid; gap: 3px; margin: 0 0 10px; }
+.act-d > div { display: grid; grid-template-columns: 84px 1fr; gap: 8px; }
+.act-d dt { font-family: var(--mono); font-size: .64rem; text-transform: uppercase; color: var(--gris); padding-top: 3px; }
+.act-d dd { margin: 0; font-size: .92rem; }
+.act-t { font-size: .92rem; line-height: 1.45; max-width: 68ch; white-space: pre-line; }
+.act-fl { display: block; width: 150px; border: 1px solid var(--linea); line-height: 0; }
+.act-fl img { width: 100%; height: auto; display: block; }
+.act-fl:hover, .act-fl:focus-visible { border-color: var(--tinta); outline: 2px solid var(--amarillo); outline-offset: 1px; }
+.acts.pas .act-f b, .acts.pas .act h2 { color: var(--gris); }
+@media (max-width: 700px) {
+  .act { grid-template-columns: 62px minmax(0, 1fr); gap: 0 14px; }
+  .act-f b { font-size: 2.4rem; }
+  .act-fl { grid-column: 2; width: 100%; max-width: 240px; margin-top: 12px; }
+  .act-d > div { grid-template-columns: 72px 1fr; }
+  .pef-par { grid-template-columns: 1fr; }
+}
