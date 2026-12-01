@@ -33,6 +33,7 @@ function indexar() {
 
 /* ---------- permisos (la base los vuelve a comprobar) ---------- */
 const esDireccion = () => YO.rol === 'direccion';
+const esDueno = () => esDireccion() && !!YO.dueno;   // quien administra a los usuarios: uno solo, se marca en la base
 const puedeMateria = m => esDireccion() || (YO.rol === 'lider' && m.academia != null && m.academia === YO.academia);
 const puedeEntregables = m => puedeMateria(m) || YO.rol === 'profesor';
 const puedeResponsable = () => esDireccion() || YO.rol === 'lider';
@@ -217,10 +218,12 @@ function alertas() {
 const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', agenda: 'Agenda', proyectos: 'Proyectos', juntas: 'Juntas', pef: 'PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios' };
 const SUB = { resumen: 'Resumen', dictamen: 'Continuidad y dictamen', equivalencias: 'Equivalencias', alumno: 'Alumno por semestre', alertas: 'Alertas', exportes: 'Exportar' };
 const SOLO_GESTION = ['resumen'];
+/* el menú va por secciones: la primera vista de cada grupo da nombre a la sección; las demás salen en el submenú */
+const SECCIONES = [['inicio'], ['academias', 'juntas', 'proyectos'], ['malla', 'agenda'], ['pef', 'premios'], ['resumen'], ['usuarios']];
 const VER_LDVN = false;     // el plan LDVN 2027 no se muestra por ahora en ninguna vista; true lo regresa
 const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias, alumno, alertas, exportes) oculta por ahora; true la vuelve a mostrar
 let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = VER_LDVN ? LDVN : LDG;
-const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'resumen') && (k !== 'usuarios' || (sb && esDireccion())) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
+const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'resumen') && (k !== 'usuarios' || (sb && esDueno())) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
 const acadHash = () => { const m = /^academia-(\d+)$/.exec(location.hash.slice(1)); return m && A[+m[1]] ? +m[1] : null; };
 const vista = () => { const h = location.hash.slice(1); if (acadHash() != null) return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
 
@@ -228,10 +231,12 @@ function pintar() {
   if (!D) return;
   document.body.classList.remove('en-puerta');
   const v = vista(), n = alertas().filter(a => a.grupo === 'decidir').length;
-  $('nav').innerHTML = visibles().map(k =>
-    `<a href="#${k}" class="${k === v || (k === 'resumen' && v in SUB) ? 'activa' : ''}">${VISTAS[k]}${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('');
+  const vis = visibles(), grupos = SECCIONES.map(g => g.filter(k => vis.includes(k))).filter(g => g.length), mio = grupos.find(g => g.includes(v)) || [];
+  $('nav').innerHTML = grupos.map(g => { const k = g[0];
+    return `<a href="#${k}" class="${g.includes(v) || (k === 'resumen' && v in SUB) ? 'activa' : ''}">${VISTAS[k]}${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`; }).join('');
   $('sesion').innerHTML = '<a href="/profesores/">← Profesores</a>' + (sb ? `<span>${esc(YO.correo)} · ${ROLES[YO.rol]}${YO.rol === 'lider' && A[YO.academia] ? ' · ' + esc(A[YO.academia].nombre) : ''}</span><button class="suave mini" onclick="salir()">Salir</button>` : '');
-  const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>` : '';
+  const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>`
+    : mio.length > 1 ? `<div class="sub" role="navigation" aria-label="${VISTAS[mio[0]]}">${mio.map(k => `<a href="#${k}" class="${k === v ? 'activa' : ''}" ${k === v ? 'aria-current="page"' : ''}>${VISTAS[k]}</a>`).join('')}</div>` : '';
   $('vista').innerHTML = sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
   pintarFicha();
@@ -2072,12 +2077,13 @@ function vUsuarios() {
 }
 async function invitar(ev) {
   ev.preventDefault();
+  if (!esDueno()) return aviso('Solo el titular de la plataforma administra a los usuarios');
   const f = ev.target, rol = f.rol.value, academia_id = f.academia.value === '' ? null : +f.academia.value;
   if (rol === 'lider' && academia_id == null) return aviso('Un líder necesita academia');
   await guardar(sb.from('invitaciones').upsert({ correo: f.correo.value.trim().toLowerCase(), rol, academia_id }));
   await cargarRemoto(); pintar();
 }
-async function retirar(correo) { await guardar(sb.from('invitaciones').delete().eq('correo', correo)); await cargarRemoto(); pintar(); }
+async function retirar(correo) { if (!esDueno()) return; await guardar(sb.from('invitaciones').delete().eq('correo', correo)); await cargarRemoto(); pintar(); }
 
 /* ---------- acceso ---------- */
 function puerta(html) {
@@ -2094,8 +2100,9 @@ function entrarGoogle() {
 async function salir() { await sb.auth.signOut(); }
 async function entrar(sesion) {
   if (!sesion) { D = null; sel = null; $('ficha').hidden = true; document.body.classList.remove('con-ficha'); return pedirAcceso(RECHAZO); }
-  const { data } = await sb.from('usuarios').select('rol, academia_id').eq('id', sesion.user.id).maybeSingle();
-  YO = { rol: data?.rol || 'pendiente', academia: data?.academia_id ?? null, correo: sesion.user.email, nombre: sesion.user.user_metadata?.full_name || '' };
+  let { data } = await sb.from('usuarios').select('rol, academia_id, dueno').eq('id', sesion.user.id).maybeSingle();
+  if (!data) ({ data } = await sb.from('usuarios').select('rol, academia_id').eq('id', sesion.user.id).maybeSingle());   // base sin la columna de dueño
+  YO = { rol: data?.rol || 'pendiente', dueno: !!data?.dueno, academia: data?.academia_id ?? null, correo: sesion.user.email, nombre: sesion.user.user_metadata?.full_name || '' };
   if (YO.rol === 'pendiente') return puerta(`<h1>Acceso</h1><p>${esc(YO.correo)} no está en la lista de acceso. Pídelo a la Dirección de programa.</p><button class="suave" onclick="salir()">Salir</button>`);
   try { await cargarRemoto(); pintar(); } catch (e) { puerta(`<h1>Sin conexión con la base</h1><p class="gris">${esc(e.message)}</p>`); }
 }
