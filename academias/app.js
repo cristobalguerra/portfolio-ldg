@@ -1673,7 +1673,7 @@ function vPremios() {
   ${premioNuevo && puedePremioAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPremio(event,null)"><h2>Nuevo premio</h2>${campos()}<p class="pef-bot"><button>Registrar premio</button><button type="button" class="suave" onclick="premioNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
   ${premioVista === 'profes' ? panel() : ps.length ? `<div class="prem-caja"><table class="prem-t">
       <thead><tr><th scope="col">Premio</th><th scope="col">Distinción</th><th scope="col">Trabajo</th><th scope="col">Alumnos</th><th scope="col">Profesores</th><th scope="col"><span class="oculto">Acciones</span></th></tr></thead>
-      <tbody>${ps.map((p, i) => (i === 0 || ps[i - 1].anio !== p.anio ? `<tr class="prem-anio"><th colspan="6" scope="colgroup">${p.anio}<span>${ps.filter(x => x.anio === p.anio).length} ${ps.filter(x => x.anio === p.anio).length === 1 ? 'premio' : 'premios'}</span></th></tr>` : '') + fila(p)).join('')}</tbody></table></div>`
+      <tbody>${ps.map((p, i) => (i === 0 || ps[i - 1].anio !== p.anio ? `<tr class="prem-anio"><th colspan="6" scope="colgroup"><b>${p.anio}</b><span>${ps.filter(x => x.anio === p.anio).length} ${ps.filter(x => x.anio === p.anio).length === 1 ? 'premio' : 'premios'}</span></th></tr>` : '') + fila(p)).join('')}</tbody></table></div>`
     : `<p class="gris">${todos.length ? 'Ningún premio con ese filtro.' : 'Aún no hay premios registrados.' + (puedePremioAlta() ? ' Empieza con «Nuevo premio».' : '')}</p>`}`;
 }
 async function guardarPremio(ev, id) {

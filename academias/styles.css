@@ -1014,3 +1014,12 @@ main:has(> .ats), main:has(> .tablero) { max-width: none; }
   .prem-t td .est { margin-top: 4px; }
 }
 .prem-t tbody tr:not(.prem-anio) th { font-weight: 700 !important; }
+
+/* Acento de color para la jerarquía: el amarillo marca lo que manda en cada bloque
+   (quien lleva la academia, quien asesora el proyecto, el año, el día de la junta). Uno por bloque, nunca en lo secundario. */
+.lid-t .at-r, .celda > .at-r:not(.rot-c), .lugares .lugar:first-child > .at-r { display: inline-block; justify-self: start; background: var(--amarillo); color: #000; padding: 3px 7px 2px; }
+.lid-t .at-r { margin-bottom: 6px; }
+.celda > .at-r:not(.rot-c) { margin-bottom: 6px; }
+.prem-t .prem-anio th b { display: inline-block; background: var(--amarillo); color: #000; padding: 4px 9px 1px; font-weight: 900; }
+.aj-f b { display: inline-block; background: var(--amarillo); color: #000; padding: 3px 7px 0; margin-bottom: 4px; }
+.aj-f b { display: table; }
