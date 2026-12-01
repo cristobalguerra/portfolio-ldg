@@ -819,6 +819,7 @@ function vAcademia(a) {
   return `<p class="volver"><a href="#academias">← Academias</a></p>
   <div class="encabezado"><h1>${esc(a.nombre)}</h1></div>
   ${a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
+  <div class="acad-lid">${d.ls.length ? d.ls.map(l => `<div class="lid grande">${retrato(l)}<span class="lid-t"><span class="at-r">Líder de academia</span><b>${esc(l)}</b></span></div>`).join('') : '<span class="at-0 falta">Sin líder asignado</span>'}</div>
   <div class="dos acad-pag">
     <div>
       <section class="bloque"><h2>Materias</h2>
@@ -826,15 +827,14 @@ function vAcademia(a) {
         ${ms.length ? `<table class="mats-a"><thead><tr><th>Sem.</th><th>Materia</th><th>Captura</th></tr></thead><tbody>
           ${[...ms].sort((x, y) => (x.semestre ?? 99) - (y.semestre ?? 99) || porNombre(x, y)).map(m => { const cp = captura(m);
             return `<tr><td class="num">${m.semestre ?? '—'}</td><td>${enlaceMat(m.clave)}<span class="clave">${m.clave}</span></td>
-              <td><span class="cus">${cp.map(([r, ok]) => `<i class="cu ${ok ? 'on' : ''}" title="${r}: ${ok ? 'capturado' : 'falta'}"></i>`).join('')}</span><span class="clave">${cp.filter(x => !x[1]).length ? 'Falta: ' + cp.filter(x => !x[1]).map(x => x[0].toLowerCase()).join(', ') : 'Completa'}</span></td></tr>`; }).join('')}
+              <td>${cp.every(x => x[1]) ? 'Completa' : cp.some(x => x[1]) ? `<span class="falta">Falta: ${cp.filter(x => !x[1]).map(x => x[0].toLowerCase()).join(', ')}</span>` : '<span class="gris">Sin captura</span>'}</td></tr>`; }).join('')}
         </tbody></table>` : '<p class="gris">Esta academia no tiene materias en este plan.</p>'}
       </section>
     </div>
     <div>
-      <section class="bloque"><h2>Equipo <span class="gris">${d.ls.length + d.eq.length}</span></h2>
-        <ul class="filas-p">${d.ls.map(l => persona(l, 'Líder de academia')).join('')}
-        ${d.eq.map(p => { return persona(p.nombre, 'Profesor', '', puede ? `<button type="button" class="suave mini" onclick="quitarProfesor(${p.id},${a.id})">Quitar</button>` : ''); }).join('')}</ul>
-        ${!d.ls.length && !d.eq.length ? '<p class="gris">Aún no hay nadie en esta academia.</p>' : ''}
+      <section class="bloque"><h2>Equipo <span class="gris">${d.eq.length}</span></h2>
+        <ul class="filas-p">${d.eq.map(p => { return persona(p.nombre, 'Profesor', '', puede ? `<button type="button" class="suave mini" onclick="quitarProfesor(${p.id},${a.id})">Quitar</button>` : ''); }).join('')}</ul>
+        ${!d.eq.length ? '<p class="gris">Aún no hay profesores en el equipo.</p>' : ''}
         ${puede && fuera.length ? `<select class="mas-lider mas-prof" aria-label="Agregar profesor a ${esc(a.nombre)}" onchange="if(this.value)ponerProfesor(+this.value,${a.id})"><option value="">+ Agregar profesor</option>${fuera.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>` : ''}
       </section>
       <section class="bloque"><h2>Juntas <span class="gris">${d.js.length}</span></h2>
@@ -1831,6 +1831,9 @@ function vJuntas() {
   const firma = YO.rol !== 'escolares' ? S.juntas.filter(x => x.cerrada && !x.firmas.some(f => f.correo === YO.correo)) : [];
   const abiertos = S.juntas.filter(x => x.cerrada).flatMap(x => x.acuerdos.filter(a => !a.hecho).map(a => ({ ...a, x })));
   const liga = x => `<a href="javascript:void 0" onclick="selJunta=${x.id};pintar()">${esc(x.titulo)}</a>`;
+  /* las que vienen se leen como agenda: el día manda, luego el asunto, la hora, el lugar y a qué academia toca */
+  const agenda = xs => `<ul class="agenda-j">${xs.map(x => { const f = new Date(x.fecha);
+    return `<li><a href="javascript:void 0" onclick="selJunta=${x.id};pintar()"><span class="aj-f"><b>${f.getDate()}</b>${f.toLocaleString('es-MX', { month: 'short' }).replace('.', '')}</span><span class="aj-t"><b>${esc(x.titulo)}</b><span class="clave">${f.toLocaleString('es-MX', { weekday: 'long' })} · ${f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}${x.lugar ? ' · ' + esc(x.lugar) : ''}</span></span><span class="aj-a">${x.academia_id == null ? 'Todas las academias' : esc(A[x.academia_id]?.nombre || '')}</span></a></li>`; }).join('')}</ul>`;
   const tabla = xs => `<table><thead><tr><th>Fecha</th><th>Junta</th><th>Academia</th><th>Estado</th><th class="num">Acuerdos</th></tr></thead><tbody>
     ${xs.map(x => `<tr class="fila" onclick="selJunta=${x.id};pintar()"><td class="num" style="text-align:left">${fecha(x.fecha)}</td><td><b>${esc(x.titulo)}</b>${x.lugar ? `<span class="clave">${esc(x.lugar)}</span>` : ''}</td><td>${acad(x)}</td><td>${estadoJunta(x)}</td><td class="num">${x.acuerdos.length}</td></tr>`).join('')}
     </tbody></table>`;
@@ -1844,7 +1847,7 @@ function vJuntas() {
   ${firma.length || abiertos.length ? `<div class="dos">
     ${firma.length ? `<section class="bloque"><h2>Por firmar <span class="gris">${firma.length}</span></h2><ul class="lista">${firma.map(x => `<li>${liga(x)}<span class="clave">${fecha(x.fecha, false)}</span></li>`).join('')}</ul></section>` : ''}
     ${abiertos.length ? `<section class="bloque"><h2>Acuerdos abiertos <span class="gris">${abiertos.length}</span></h2><ul class="lista">${abiertos.map(a => `<li>${esc(a.texto)}<span class="clave">${a.responsable ? esc(a.responsable) + ' · ' : ''}${a.fecha_limite ? 'para el ' + fecha(a.fecha_limite + 'T12:00', false) + ' · ' : ''}${liga(a.x)}</span></li>`).join('')}</ul></section>` : ''}</div>` : ''}
-  <section class="bloque"><h2>Próximas <span class="gris">${proximas.length}</span></h2>${proximas.length ? tabla(proximas) : '<p class="gris">Ninguna convocada</p>'}</section>
+  <section class="bloque"><h2>Próximas <span class="gris">${proximas.length}</span></h2>${proximas.length ? agenda(proximas) : '<p class="gris">Ninguna convocada</p>'}</section>
   ${pasadas.length ? `<section class="bloque"><h2>Anteriores <span class="gris">${pasadas.length}</span></h2>${tabla(pasadas)}</section>` : ''}`;
 }
 /* ---------- acta: el documento de la junta ---------- */

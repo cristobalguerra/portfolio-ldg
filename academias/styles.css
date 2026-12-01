@@ -937,3 +937,42 @@ select.est { cursor: pointer; padding-right: 4px; }
 .lugares .lugar:first-child .lugar-p .retrato.mini { width: 56px; height: 56px; border-radius: 0 !important; font-size: 1rem !important; }
 .lugares .lugar:first-child .lugar-p b { font-size: 1.08rem; font-weight: 700; line-height: 1.15; }
 .encabezado + .pano-res { margin-top: -10px; }
+
+/* Página de academia: quien la lleva abre la página; la captura se dice con palabras */
+.acad-lid { display: flex; flex-wrap: wrap; gap: 20px 40px; margin: 0 0 36px; }
+.lid.grande { gap: 20px; }
+.lid.grande .retrato { width: 128px; height: 128px; }
+.lid.grande .retrato.sin { font-size: 2.2rem; }
+.lid.grande .lid-t b { font-size: 1.6rem; font-weight: 800; font-stretch: 88%; line-height: 1.1; }
+.mats-a .falta { font-size: .9rem; }
+
+/* Juntas por venir como agenda: día grande, asunto, cuándo y dónde, y la academia a la derecha */
+.agenda-j { list-style: none; margin: 0; padding: 0; }
+.agenda-j li { border-bottom: 1px solid var(--linea); }
+.agenda-j a { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 0 20px; align-items: center; padding: 14px 0; text-decoration: none; }
+.agenda-j a:hover .aj-t b { text-decoration: underline; }
+.aj-f { font-family: var(--mono); font-size: .7rem; text-transform: uppercase; color: var(--gris); line-height: 1.1; }
+.aj-f b { display: block; font-family: var(--sans); font-size: 2.4rem; font-weight: 900; font-stretch: 62%; color: var(--tinta); line-height: .95; }
+.aj-t b { display: block; font-size: 1.15rem; font-weight: 700; line-height: 1.2; }
+.aj-t .clave::first-letter { text-transform: uppercase; }
+.aj-a { font-family: var(--mono); font-size: .68rem; text-transform: uppercase; color: var(--gris); text-align: right; max-width: 22ch; }
+@media (max-width: 560px) { .agenda-j a { grid-template-columns: 52px minmax(0, 1fr); } .aj-a { grid-column: 2; text-align: left; margin-top: 4px; max-width: none; } .lid.grande .retrato { width: 96px; height: 96px; } .lid.grande .lid-t b { font-size: 1.3rem; } }
+
+/* Pantallas angostas: primero el contenido (academias, proyectos) y después el banco de profesores; las tablas de materias se apilan en vez de recorrerse de lado */
+@media (max-width: 900px) {
+  .tablero .plantel { order: 2; }
+  .tablero .lista-p { max-height: 60vh; }
+  .matriz { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+}
+@media (max-width: 560px) {
+  .matriz { grid-template-columns: 1fr; }
+  .celda .fotos { aspect-ratio: auto; height: 220px; }
+  .desliza table.mats-a { min-width: 0; }
+  .mats-a thead { display: none; }
+  .mats-a tr { display: grid; grid-template-columns: 2em minmax(0, 1fr); gap: 2px 8px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+  .mats-a td { border: 0; padding: 0; }
+  .mats-a td.num { text-align: left; color: var(--gris); }
+  .mats-a td:nth-child(3) { grid-column: 2; font-size: .86rem; }
+  .pef { grid-template-columns: 1fr; }
+  .acad-pag { grid-template-columns: 1fr; }
+}
