@@ -50,9 +50,18 @@ function cargarLocal() {
   }
   indexar();
 }
-async function cargarRemoto() {
+/* Todas las tablas se piden a la vez, en una sola tanda: antes eran once tandas en fila y la app tardaba el doble en abrir.
+   traer() lanza las consultas; armar() acomoda lo que llegó. */
+function traer() {
   const t = n => sb.from(n).select('*');
-  const [ac, ma, eq, en, ca, re] = await Promise.all([t('academias').order('id'), t('materias').order('semestre').order('clave'), t('equivalencias').order('id'), t('entregables').order('id'), t('candados').order('id'), t('responsables')]);
+  return Promise.all([t('academias').order('id'), t('materias').order('semestre').order('clave'), t('equivalencias').order('id'), t('entregables').order('id'), t('candados').order('id'), t('responsables'),
+    t('imparte'), t('cursos'), t('ejemplos').order('id'), t('juntas').order('fecha'), t('acuerdos').order('id'), t('firmas').order('firmado_en'),
+    t('profesores').order('nombre'), t('academia_profesores'), t('pef_proyectos').order('id'), t('premios').order('anio', { ascending: false }).order('id', { ascending: false }),
+    t('etiquetas').order('nombre'), t('materia_etiquetas'), t('profesor_etiquetas'), t('alcances'), t('proyectos').order('id'), t('actividades').order('fecha'),
+    t('usuarios').order('correo'), t('invitaciones').order('correo')]);
+}
+async function cargarRemoto() { armar(await traer()); }
+function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv]) {
   const err = [ac, ma, eq, en, ca, re].find(x => x.error);
   if (err) throw err.error;
   S = structuredClone(VACIO);
@@ -70,34 +79,25 @@ async function cargarRemoto() {
   for (const e of en.data) (S.entregables[e.materia] = S.entregables[e.materia] || []).push({ id: e.id, nombre: e.nombre, competencia: e.competencia });
   S.candados = ca.data;
   for (const r of re.data) S.responsable[r.alerta] = r.responsable;
-  const [im, cu, ej, ju, acu, fi] = await Promise.all([t('imparte'), t('cursos'), t('ejemplos').order('id'), t('juntas').order('fecha'), t('acuerdos').order('id'), t('firmas').order('firmado_en')]);
   const err2 = [im, cu, ej, ju, acu, fi].find(x => x.error);
   if (err2) throw err2.error;
   for (const r of im.data) (S.imparte[r.materia] = S.imparte[r.materia] || []).push({ nombre: r.nombre, correo: r.correo });
   for (const r of cu.data) S.curso[r.materia] = { cliente: r.cliente, plan: r.plan };
   for (const r of ej.data) (S.ejemplos[r.materia] = S.ejemplos[r.materia] || []).push(r);
   S.juntas = ju.data.map(j => ({ ...j, acuerdos: acu.data.filter(a => a.junta === j.id), firmas: fi.data.filter(f => f.junta === j.id) }));
-  const [pr, mi] = await Promise.all([t('profesores').order('nombre'), t('academia_profesores')]);
   TABLERO = !pr.error && !mi.error;
   S.profesores = TABLERO ? pr.data.map(p => ({ id: p.id, nombre: p.nombre, correo: p.correo || '', foto: p.foto || '' })) : [];
   S.miembros = TABLERO ? mi.data.map(x => ({ academia_id: x.academia_id, profesor_id: x.profesor_id })) : [];
-  const pf = await t('pef_proyectos').order('id');
   PEF_OK = !pf.error; S.pef = PEF_OK ? pf.data : [];
-  const pm = await t('premios').order('anio', { ascending: false }).order('id', { ascending: false });
   PREMIOS_OK = !pm.error; S.premios = PREMIOS_OK ? pm.data : [];
-  const [et, me, pe] = await Promise.all([t('etiquetas').order('nombre'), t('materia_etiquetas'), t('profesor_etiquetas')]);
   ETQ_OK = !et.error && !me.error && !pe.error;
   S.etiquetas = ETQ_OK ? et.data.map(e => ({ id: e.id, nombre: e.nombre })) : []; S.matEtq = ETQ_OK ? me.data : []; S.profEtq = ETQ_OK ? pe.data : [];
-  const al = await t('alcances');
   ALC_OK = !al.error; S.alcances = {}; if (ALC_OK) for (const r of al.data) S.alcances[r.anio] = r.texto;
-  const [py, ag] = await Promise.all([t('proyectos').order('id'), t('actividades').order('fecha')]);
   PROY_OK = !py.error; S.proyectos = PROY_OK ? py.data : [];
   AGENDA_OK = !ag.error; S.actividades = AGENDA_OK ? ag.data : [];
   indexar();
-  if (esDireccion()) {
-    const [u, i] = await Promise.all([sb.from('usuarios').select('*').order('correo'), sb.from('invitaciones').select('*').order('correo')]);
-    USUARIOS = u.data || []; INVITACIONES = i.data || [];
-  }
+  /* la base solo entrega estas dos listas completas a un administrador */
+  USUARIOS = esDireccion() ? us.data || [] : []; INVITACIONES = esDireccion() ? inv.data || [] : [];
 }
 /* guarda: en local todo el estado; en remoto, la operación que se le pase */
 async function guardar(op) {
@@ -2100,11 +2100,12 @@ function entrarGoogle() {
 async function salir() { await sb.auth.signOut(); }
 async function entrar(sesion) {
   if (!sesion) { D = null; sel = null; $('ficha').hidden = true; document.body.classList.remove('con-ficha'); return pedirAcceso(RECHAZO); }
+  const datos = traer(); datos.catch(() => {});   // las tablas viajan a la par de la consulta del rol; la base decide qué entrega
   let { data } = await sb.from('usuarios').select('rol, academia_id, dueno').eq('id', sesion.user.id).maybeSingle();
   if (!data) ({ data } = await sb.from('usuarios').select('rol, academia_id').eq('id', sesion.user.id).maybeSingle());   // base sin la columna de dueño
   YO = { rol: data?.rol || 'pendiente', dueno: !!data?.dueno, academia: data?.academia_id ?? null, correo: sesion.user.email, nombre: sesion.user.user_metadata?.full_name || '' };
   if (YO.rol === 'pendiente') return puerta(`<h1>Acceso</h1><p>${esc(YO.correo)} no está en la lista de acceso. Pídelo a la Dirección de programa.</p><button class="suave" onclick="salir()">Salir</button>`);
-  try { await cargarRemoto(); pintar(); } catch (e) { puerta(`<h1>Sin conexión con la base</h1><p class="gris">${esc(e.message)}</p>`); }
+  try { armar(await datos); pintar(); } catch (e) { puerta(`<h1>Sin conexión con la base</h1><p class="gris">${esc(e.message)}</p>`); }
 }
 /* si Google devolvió un error (correo fuera de la lista), se explica en la puerta */
 const VUELTA = new URLSearchParams(location.hash.slice(1) || location.search);
