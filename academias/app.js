@@ -1321,7 +1321,7 @@ async function bajaProyecto(id) {
    aunque cualquier materia puede tenerlo. Un viaje dice a dónde, de cuándo a cuándo, su brief y qué revalida.
    Los registran Admin, líderes y profesores; los edita Admin o quien los registró. Ambos pueden llevar flyer. */
 const TIPOS_ACT = { open_studio: 'Open studio', viaje: 'Viaje académico' };
-let actNueva = '', actEdita = null, actTipo = '', actMateria = '';
+let actNueva = '', actEdita = null, actTipo = '', actMateria = '', actProf = '';
 const actividades = () => S.actividades || [];
 const puedeActAlta = () => AGENDA_OK && ['direccion', 'lider', 'profesor'].includes(YO.rol);
 const puedeActEditar = a => AGENDA_OK && (esDireccion() || (!!YO.correo && a.creado_por === YO.correo && YO.rol !== 'escolares'));
@@ -1341,8 +1341,10 @@ function camposAct(tipo, a = {}) {
     <label class="campo"><span>${os ? 'Descripción' : 'Brief'}</span><textarea name="descripcion" rows="4" placeholder="${os ? 'Qué se muestra y a quién se invita' : 'Objetivo del viaje, qué se visita, qué entregan los alumnos'}">${esc(a.descripcion || '')}</textarea></label>
     ${os ? '' : `<label class="campo"><span>Revalida materia</span><select name="revalida_materia">${opciones(a.revalida_materia || '', 'No revalida una materia')}</select></label>
       <label class="campo"><span>Qué revalida</span><input type="text" name="revalida_nota" value="${esc(a.revalida_nota || '')}" placeholder="Si no es una materia completa: créditos, un parcial, una optativa…" autocomplete="off"></label>`}
+    ${profes().length ? `<fieldset class="campo prem-profs"><legend>${os ? 'Profesores a cargo' : 'Profesores responsables'}</legend>${[...profes()].sort(porNombre).map(x => `<label><input type="checkbox" name="prof" value="${x.id}" ${(a.profesores || []).includes(x.id) ? 'checked' : ''}> ${esc(x.nombre)}</label>`).join('')}</fieldset>` : ''}
     <label class="campo"><span>Flyer (opcional)</span><input type="file" name="flyer" accept="image/jpeg,image/png,image/webp"></label>`;
 }
+const profesDeAct = a => (a.profesores || []).map(id => profes().find(x => x.id === id)).filter(Boolean);
 function tarjetaAct(a) {
   if (actEdita === a.id && puedeActEditar(a)) return `<article class="act edita"><form class="pef-form" onsubmit="guardarActividad(event,${a.id},'${a.tipo}')">${camposAct(a.tipo, a)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="actEdita=null;pintar()">Cancelar</button>${a.flyer ? `<button type="button" class="suave" onclick="quitarFlyer(${a.id})">Quitar flyer</button>` : ''}<button type="button" class="suave" onclick="bajaActividad(${a.id})">Eliminar</button></p></form></article>`;
   const d = new Date(a.fecha + 'T12:00:00'), m = a.materia && M[a.materia] ? M[a.materia] : null, rv = revalida(a);
@@ -1353,6 +1355,7 @@ function tarjetaAct(a) {
       <h2>${esc(a.titulo)}</h2>
       <dl class="act-d">
         ${a.lugar ? `<div><dt>${a.tipo === 'viaje' ? 'Destino' : 'Dónde'}</dt><dd>${esc(a.lugar)}</dd></div>` : ''}
+        ${profesDeAct(a).length ? `<div><dt>${profesDeAct(a).length === 1 ? 'Responsable' : 'Responsables'}</dt><dd>${profesDeAct(a).map(x => esc(x.nombre)).join(' · ')}</dd></div>` : ''}
         ${m ? `<div><dt>Materia</dt><dd><a href="javascript:abrir('${m.clave}')">${esc(m.nombre)}</a></dd></div>` : ''}
         ${a.tipo === 'viaje' ? `<div><dt>Revalida</dt><dd>${rv ? esc(rv) : '<span class="gris">No revalida</span>'}</dd></div>` : ''}
       </dl>
@@ -1364,7 +1367,9 @@ function tarjetaAct(a) {
 }
 function vAgenda() {
   const hoy = hoyISO(), todas = [...actividades()].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id);
-  const ver = todas.filter(a => !actTipo || a.tipo === actTipo), fin = a => a.fecha_fin || a.fecha;
+  const conProf = profes().filter(x => todas.some(a => (a.profesores || []).includes(x.id))).sort(porNombre);
+  if (actProf && !conProf.some(x => x.id === +actProf)) actProf = '';
+  const ver = todas.filter(a => (!actTipo || a.tipo === actTipo) && (!actProf || (a.profesores || []).includes(+actProf))), fin = a => a.fecha_fin || a.fecha;
   const vienen = ver.filter(a => fin(a) >= hoy), pasadas = ver.filter(a => fin(a) < hoy).reverse();
   const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
   const anio = hoy.slice(0, 4), delAnio = t => todas.filter(a => a.tipo === t && a.fecha.startsWith(anio));
@@ -1372,6 +1377,7 @@ function vAgenda() {
   const alta = t => `<button type="button" class="suave" onclick="actNueva='${t}';actEdita=null;actMateria='';pintar();document.querySelector('.pef-form input')?.focus()">${t === 'viaje' ? 'Nuevo viaje' : 'Nuevo open studio'}</button>`;
   return `<div class="encabezado"><h1>Agenda</h1><div class="acciones-acad">
       ${puedeActAlta() && !actNueva ? alta('open_studio') + alta('viaje') : ''}
+      ${conProf.length ? `<select aria-label="Profesor" onchange="actProf=this.value;pintar()"><option value="">Todos los profesores</option>${conProf.map(x => `<option value="${x.id}" ${String(x.id) === String(actProf) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
       <div class="segmento">${op('', 'Todo')}${op('open_studio', 'Open studios')}${op('viaje', 'Viajes')}</div>
     </div></div>
   ${!AGENDA_OK ? '<p class="nota-p">La agenda todavía no está activada en la base.</p>' : ''}
@@ -1391,7 +1397,7 @@ function fichaAgenda(c) {
 async function guardarActividad(ev, id, tipo) {
   ev.preventDefault();
   const f = ev.target, file = f.flyer.files[0], v = n => (f[n] ? f[n].value.trim() : '');
-  const fila = { tipo, titulo: v('titulo').replace(/\s+/g, ' '), materia: v('materia') || null, fecha: v('fecha'), fecha_fin: v('fecha_fin') || null, hora: v('hora'), lugar: v('lugar'), descripcion: v('descripcion'), revalida_materia: v('revalida_materia') || null, revalida_nota: v('revalida_nota') };
+  const fila = { tipo, titulo: v('titulo').replace(/\s+/g, ' '), materia: v('materia') || null, fecha: v('fecha'), fecha_fin: v('fecha_fin') || null, hora: v('hora'), lugar: v('lugar'), descripcion: v('descripcion'), revalida_materia: v('revalida_materia') || null, revalida_nota: v('revalida_nota'), profesores: [...f.querySelectorAll('input[name=prof]:checked')].map(i => +i.value) };
   if (!fila.titulo || !fila.fecha) return;
   if (fila.fecha_fin && fila.fecha_fin < fila.fecha) return aviso('El regreso no puede ser antes de la salida');
   const vieja = id == null ? null : actividades().find(x => x.id === id);
