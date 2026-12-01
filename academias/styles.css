@@ -916,3 +916,24 @@ select.est { cursor: pointer; padding-right: 4px; }
 .cap { text-transform: uppercase; white-space: nowrap; }
 .cap.falta { color: var(--atencion); }
 .at-j { margin-top: auto; margin-bottom: 0; }
+
+/* Tablero: mismos rótulos que el panorama (líder, equipo, materias); el equipo se lee como lista con retrato */
+.celda h2 { font-size: 1.4rem; font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: .98; letter-spacing: -.005em; margin: 14px 0 12px; }
+.celda h2 a { text-decoration: none; }
+.celda h2 a:hover { text-decoration: underline; text-decoration-color: currentColor; }
+.celda > .at-r { margin-bottom: 4px; }
+.lider-n { font-weight: 700; font-size: 1.02rem; line-height: 1.2; }
+.rot-c { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--linea); }
+.celda .equipo, .celda .materias-a { border-top: 0; margin-top: 4px; padding-top: 0; }
+.celda .equipo { display: grid; gap: 6px; }
+.chip-p { display: flex; }
+.chip-p > span:not(.asa):not(.retrato) { flex: 1; min-width: 0; }
+.chip-p .retrato.mini { width: 26px; height: 26px; font-size: .56rem; }
+.celda .rot-c + .hueco { margin-top: 4px; }
+
+/* PEF: el asesor es quien lleva el proyecto y se ve primero y más grande; los sinodales acompañan */
+.lugares .lugar:first-child { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 10px; }
+.lugares .lugar:first-child .lugar-p { gap: 12px; }
+.lugares .lugar:first-child .lugar-p .retrato.mini { width: 56px; height: 56px; border-radius: 0 !important; font-size: 1rem !important; }
+.lugares .lugar:first-child .lugar-p b { font-size: 1.08rem; font-weight: 700; line-height: 1.15; }
+.encabezado + .pano-res { margin-top: -10px; }

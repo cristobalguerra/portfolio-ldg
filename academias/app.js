@@ -907,16 +907,19 @@ function vAcademias() {
     return `<article class="celda ${puede ? 'mia' : ''}" data-zona="${a.id}" ${puede ? 'data-puede' : ''}>
       ${ls.length ? `<div class="fotos">${ls.map(l => retrato(l)).join('')}</div>` : ''}
       <h2><a class="pa" href="#academia-${a.id}">${esc(a.nombre)}</a></h2>
+      <span class="at-r">${ls.length > 1 ? 'Líderes' : 'Líder'}</span>
       <div class="lideres" ${admin ? `data-lider="${a.id}"` : ''}>
         ${ls.length ? ls.map((l, i) => `<span class="lider-n">${esc(l)}${admin ? `<button type="button" class="x" aria-label="Quitar a ${esc(l)} como líder de ${esc(a.nombre)}" onclick="quitarLider(${a.id},${i})">×</button>` : ''}</span>`).join('') : `<span class="gris chico">Sin líder</span>`}
         ${admin ? `<span class="hueco-l">${ls.length ? 'Suelta aquí otro líder' : 'Suelta aquí al líder'}</span>` : ''}
         ${admin && profes().length ? `<select class="mas-lider" aria-label="${ls.length ? 'Agregar otro líder a' : 'Elegir líder de'} ${esc(a.nombre)}" onchange="if(this.value)ponerLider(${a.id},+this.value)"><option value="">${ls.length ? '+ Otro líder' : '+ Elegir líder'}</option>${[...profes()].sort(porNombre).filter(p => !ls.some(l => mismoNombre(l, p.nombre) || norm(l) === norm(p.nombre))).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>` : ''}
       </div>
       ${admin && elegido ? `<button type="button" class="suave mini pon-l" onclick="ponerLider(${a.id},${elegido.id})">Hacer líder</button>` : ''}
-      ${eq.length ? `<ul class="equipo">${eq.map(p => `<li class="chip-p" data-prof="${p.id}" data-de="${a.id}" ${puede ? 'data-mueve' : ''} title="${esc(p.correo)}">${puede ? '<span class="asa" aria-hidden="true"></span>' : ''}<span>${esc(p.nombre)}</span>${puede ? `<button type="button" class="x" aria-label="Quitar a ${esc(p.nombre)} de ${esc(a.nombre)}" onclick="quitarProfesor(${p.id},${a.id})">×</button>` : ''}</li>`).join('')}</ul>`
+      ${eq.length || puede ? `<span class="at-r rot-c">Equipo <b>${eq.length}</b></span>` : ''}
+      ${eq.length ? `<ul class="equipo">${eq.map(p => `<li class="chip-p" data-prof="${p.id}" data-de="${a.id}" ${puede ? 'data-mueve' : ''} title="${esc(p.correo)}">${puede ? '<span class="asa" aria-hidden="true"></span>' : ''}${retrato(p.nombre, 'mini')}<span>${esc(p.nombre)}</span>${puede ? `<button type="button" class="x" aria-label="Quitar a ${esc(p.nombre)} de ${esc(a.nombre)}" onclick="quitarProfesor(${p.id},${a.id})">×</button>` : ''}</li>`).join('')}</ul>`
         : ''}
       ${puede && !eq.length ? '<p class="hueco">Suelta aquí a un profesor</p>' : ''}
       ${puede && elegido && !dentro ? `<button type="button" class="pon" onclick="ponerProfesor(${elegido.id},${a.id})">Poner aquí</button>` : ''}
+      ${ms.length || admin ? `<span class="at-r rot-c">Materias <b>${ms.length}</b></span>` : ''}
       ${ms.length ? `<ul class="simple chico materias-a">${ms.map(m => `<li ${admin ? `class="mat-a" data-mat="${esc(m.clave)}" data-de="${a.id}" data-mueve` : ''}>${admin ? '<span class="asa" aria-hidden="true"></span>' : ''}${enlaceMat(m.clave)}</li>`).join('')}</ul>` : (admin ? '<p class="hueco">Suelta aquí una materia</p>' : '')}
       ${admin && matEl && academiaDe(matEl) !== a.id ? `<button type="button" class="pon" onclick="ponerMateria('${esc(matEl.clave)}',${a.id})">Poner aquí</button>` : ''}
       ${admin ? `<p class="admin-a"><button type="button" class="suave mini" onclick="renombrarAcademia(${a.id})">Renombrar</button><button type="button" class="suave mini" onclick="bajaAcademia(${a.id})">Eliminar</button></p>` : ''}</article>`;
@@ -1201,6 +1204,7 @@ function vPef() {
       ${puedePefAlta() && !pefNuevo ? `<button type="button" class="suave" onclick="pefNuevo=true;pefEdita=null;pintar();document.querySelector('.pef-form input')?.focus()">Nuevo proyecto</button>` : ''}
       ${periodos.length > 1 ? `<select aria-label="Periodo" onchange="pefPeriodo=this.value;pintar()">${periodos.map(x => `<option ${x === pefPeriodo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<span class="at-0">${esc(pefPeriodo)}</span>`}
     </div></div>
+  ${ps.length ? `<p class="pano-res">${ps.length} ${ps.length === 1 ? 'proyecto' : 'proyectos'} en ${esc(pefPeriodo)} · ${conAsesor} con asesor · ${conSin} con sus dos sinodales</p>` : ''}
   ${!PEF_OK ? '<p class="nota-p">El apartado de PEF todavía no está activado en la base.</p>' : ''}
   ${pefNuevo && puedePefAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPef(event,null)"><h2>Nuevo proyecto</h2>${campos()}<p class="pef-bot"><button>Registrar proyecto</button><button type="button" class="suave" onclick="pefNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
   <div class="tablero ${dir ? '' : 'solo'}">${banco}
