@@ -703,7 +703,8 @@ document.addEventListener('keydown', e => {
 /* Fotos: las mismas del directorio del CRGS que ya usa el sitio (assets/profes). */
 const FOTOS = (/^(localhost|127\.)/.test(location.hostname) ? 'https://portfolioldg.com' : '') + '/assets/profes/';
 const FOTO = [['ceballos', 'natalia-ceballos'], ['trujillo', 'sergio-trujillo'], ['garrido', 'marco-garrido'], ['angulo', 'rolando-angulo'], ['delgado de robles', 'carlos-delgado'],
-  ['mateos', 'fernando-mateos'], ['moreno guzm', 'iliana-moreno'], ['guerra tamez', 'cristobal-guerra'], ['garcia hern', 'mariel-garcia'], ['guizar', 'eduardo-guizar']];
+  ['mateos', 'fernando-mateos'], ['moreno guzm', 'iliana-moreno'], ['guerra tamez', 'cristobal-guerra'], ['garcia hern', 'mariel-garcia'], ['guizar', 'eduardo-guizar'],
+  ['ochoa zamarripa', 'jessica-ochoa'], ['guajardo', 'gabriela-guajardo'], ['diana chapa', 'diana-chapa'], ['amparo maria vazquez', 'amparo-vazquez'], ['mayra garcia', 'mayra-garcia']];
 /* la foto cargada en el banco de profesores manda; si no hay, la del directorio del sitio; si no, las iniciales */
 const fotoUrl = p => (!p.foto ? '' : p.foto.startsWith('data:') ? p.foto : CFG.url + '/storage/v1/object/public/fotos/' + p.foto);
 const retrato = (nombre, cls = '') => {
