@@ -213,9 +213,6 @@ function alertas() {
   return r;
 }
 
-/* En lugar de tableros de cifras, cada vista dice solo lo que falta atender; si no falta nada, no dice nada */
-const pend = xs => { const v = xs.filter(Boolean); return v.length ? `<p class="pend">${v.join('<span aria-hidden="true"> · </span>')}</p>` : ''; };
-
 /* ---------- navegación ---------- */
 const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', agenda: 'Agenda', proyectos: 'Proyectos', juntas: 'Juntas', pef: 'PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios' };
 const SUB = { resumen: 'Resumen', dictamen: 'Continuidad y dictamen', equivalencias: 'Equivalencias', alumno: 'Alumno por semestre', alertas: 'Alertas', exportes: 'Exportar' };
@@ -784,7 +781,6 @@ function vPanorama() {
       ${eje(d.js)}
     </article>`; };
   return `${cabAcad('')}
-  ${pend([(n => n && `<b>${n}</b> ${n === 1 ? 'academia sin líder' : 'academias sin líder'}`)(D.academias.filter(x => !lideresDe(x).length).length), sinAcadP.length && `<b>${sinAcadP.length}</b> ${sinAcadP.length === 1 ? 'profesor sin academia' : 'profesores sin academia'}`, sinAcadM.length && `<b>${sinAcadM.length}</b> ${sinAcadM.length === 1 ? 'materia sin academia' : 'materias sin academia'}`])}
   <section class="ats" aria-label="Panorama por academia">
     ${D.academias.map(ficha).join('')}
     ${sinAcadM.length || sinAcadP.length ? `<article class="at sin">
@@ -814,7 +810,6 @@ function vAcademia(a) {
   return `<p class="volver"><a href="#academias">← Academias</a></p>
   <div class="encabezado"><h1>${esc(a.nombre)}</h1></div>
   ${a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
-  ${pend([(n => n && `<b>${n}</b> ${n === 1 ? 'materia con captura incompleta' : 'materias con captura incompleta'}`)(d.ms.length - d.completas), (n => n && `<b>${n}</b> ${n === 1 ? 'acuerdo abierto' : 'acuerdos abiertos'}`)(d.acs.length - d.hechos), !d.ls.length && 'Sin líder'])}
   <div class="dos acad-pag">
     <div>
       <section class="bloque"><h2>Materias</h2>
@@ -1198,7 +1193,6 @@ function vPef() {
       ${periodos.length > 1 ? `<select aria-label="Periodo" onchange="pefPeriodo=this.value;pintar()">${periodos.map(x => `<option ${x === pefPeriodo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<span class="at-0">${esc(pefPeriodo)}</span>`}
     </div></div>
   ${!PEF_OK ? '<p class="nota-p">El apartado de PEF todavía no está activado en la base.</p>' : ''}
-  ${pend([ps.length - conAsesor && `<b>${ps.length - conAsesor}</b> sin asesor`, ps.length - conSin && `<b>${ps.length - conSin}</b> sin sus dos sinodales`])}
   ${pefNuevo && puedePefAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPef(event,null)"><h2>Nuevo proyecto</h2>${campos()}<p class="pef-bot"><button>Registrar proyecto</button><button type="button" class="suave" onclick="pefNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
   <div class="tablero ${dir ? '' : 'solo'}">${banco}
     <div class="pefs-c">${ps.some(p => clavesDe(p).length) ? `<div class="reglas claves-filtro" role="group" aria-label="Filtrar por palabra clave"><button class="${pefClave === '' ? 'on' : ''}" onclick="pefClave='';pintar()">Todos<b>${ps.length}</b></button>${Object.entries(CLAVES).filter(([k]) => ps.some(p => clavesDe(p).includes(k))).map(([k, t]) => `<button class="${pefClave === k ? 'on' : ''}" onclick="pefClave='${k}';pintar()">${t}<b>${ps.filter(p => clavesDe(p).includes(k)).length}</b></button>`).join('')}</div>` : ''}
@@ -1279,7 +1273,6 @@ function vProyectos() {
       ${todos.length ? `<select aria-label="Estado" onchange="proyEstado=this.value;pintar()"><option value="">Todos los estados</option>${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === proyEstado ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
     </div></div>
   ${!PROY_OK ? '<p class="nota-p">El apartado de proyectos todavía no está activado en la base.</p>' : ''}
-  ${pend([(n => n && `<b>${n}</b> ${n === 1 ? 'vencido' : 'vencidos'}`)(todos.filter(vencido).length), (n => n && `<b>${n}</b> sin asignar`)(todos.filter(p => !nombres(p).length).length)])}
   ${proyNuevo && dir ? `<form class="pef-form nuevo" onsubmit="guardarProyecto(event,null)"><h2>Nuevo proyecto</h2>${campos()}<p class="pef-bot"><button>Asignar proyecto</button><button type="button" class="suave" onclick="proyNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
   ${ps.length ? `<div class="prem-caja"><table class="prem-t proy-t">
       <thead><tr><th scope="col">Proyecto</th><th scope="col">Profesores</th><th scope="col">Entrega</th><th scope="col">Estado</th><th scope="col"><span class="oculto">Acciones</span></th></tr></thead>
@@ -1657,7 +1650,6 @@ function vPremios() {
       ${anios.length > 1 ? `<select aria-label="Año" onchange="premioAnio=this.value;pintar()"><option value="">Todos los años</option>${anios.map(a => `<option ${String(a) === String(premioAnio) ? 'selected' : ''}>${a}</option>`).join('')}</select>` : ''}
     </div></div>
   ${!PREMIOS_OK ? '<p class="nota-p">El apartado de premios todavía no está activado en la base.</p>' : ''}
-  ${pend([(n => n && `<b>${n}</b> sin profesor ligado`)(todos.filter(p => !(p.profesores || []).length).length)])}
   ${premioNuevo && puedePremioAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPremio(event,null)"><h2>Nuevo premio</h2>${campos()}<p class="pef-bot"><button>Registrar premio</button><button type="button" class="suave" onclick="premioNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
   ${premioVista === 'profes' ? panel() : ps.length ? `<div class="prem-caja"><table class="prem-t">
       <thead><tr><th scope="col">Año</th><th scope="col">Premio</th><th scope="col">Distinción</th><th scope="col">Trabajo</th><th scope="col">Alumnos</th><th scope="col">Profesores</th><th scope="col"><span class="oculto">Acciones</span></th></tr></thead>
