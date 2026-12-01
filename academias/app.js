@@ -318,7 +318,7 @@ function vInicio() {
   const bAcads = esDireccion() ? bloque('Academias', D.academias.length, `<ul class="lista ini-ac">${D.academias.map(a => { const ls = lideresDe(a), d = datosAcad(a);
     return `<li><a href="#academia-${a.id}">${ls.length ? retrato(ls[0], 'mini') : '<span class="retrato sin mini"></span>'}<span><b>${esc(a.nombre)}</b><span class="clave ${ls.length ? '' : 'falta'}">${ls.length ? ls.map(esc).join(' · ') : 'Sin líder'} · ${d.ms.length} ${d.ms.length === 1 ? 'materia' : 'materias'} · ${d.eq.length} en el equipo</span></span></a></li>`; }).join('')}</ul>`, '<p class="chico" style="margin-top:12px"><a href="#academias">Ver el panorama</a></p>') : '';
   const perN = periodoActual().nombre, pfs = PEF_OK ? pefs().filter(p => p.periodo === perN) : [], sinA = pfs.filter(p => !p.asesor_id).length, sinS = pfs.filter(p => !(p.sinodal1_id && p.sinodal2_id)).length;
-  const bPef = esDireccion() && pfs.length ? bloque(`PEF · ${esc(perN)}`, pfs.length, `<p>${sinA ? `<span class="falta">${sinA} sin asesor</span>` : 'Todos con asesor'} · ${sinS ? `<span class="falta">${sinS} sin sus dos sinodales</span>` : 'todos con sus dos sinodales'}</p>`, '<p class="chico" style="margin-top:12px"><a href="#pef">Ver los proyectos</a></p>') : '';
+  const bPef = esDireccion() && (sinA || sinS) ? bloque(`PEF · ${esc(perN)}`, pfs.length, `<p class="falta">${[sinA ? `${sinA} sin asesor` : '', sinS ? `${sinS} sin sus dos sinodales` : ''].filter(Boolean).join(' · ')}</p>`, '<p class="chico" style="margin-top:12px"><a href="#pef">Ver los proyectos</a></p>') : '';
   const izq = bMias + bProy + bEtq + bAcad + bAcads + bPef + bDec + bEsc, der = bFirma + bProx + bAgenda + bAcu;
   return `<div class="encabezado"><h1>${YO.nombre ? esc(YO.nombre.split(' ')[0]) : 'Inicio'}</h1></div>
   ${izq && der ? `<div class="dos inicio"><div>${izq}</div><div>${der}</div></div>` : `<div class="inicio">${izq || der}</div>`}`;
@@ -777,8 +777,6 @@ function vPanorama() {
   const ahora = new Date().toISOString(), per = periodoActual();
   const esLider = p => D.academias.some(a => lideresDe(a).some(l => mismoNombre(l, p.nombre) || norm(l) === norm(p.nombre)));
   const sinAcadM = matsVis().filter(m => m.academia == null), sinAcadP = profes().filter(p => !academiasDe(p.id).length && !esLider(p));
-  const delPer = S.juntas.filter(x => new Date(x.fecha) >= per.ini && new Date(x.fecha) < per.fin);
-  const nComp = matsVis().filter(completa).length;
   const lider = l => `<div class="lid">${retrato(l)}<span class="lid-t"><span class="at-r">Líder</span><b>${esc(l)}</b></span></div>`;
   const persona = p => `<li>${retrato(p.nombre, 'mini')}<span>${esc(p.nombre)}</span></li>`;
   const equipo = (ps, vacio) => `<div class="at-s"><span class="at-r">Equipo <b>${ps.length}</b></span>${ps.length ? `<ul class="at-eq">${ps.map(persona).join('')}</ul>` : `<span class="at-0">${vacio}</span>`}</div>`;
@@ -790,6 +788,7 @@ function vPanorama() {
         return `<li><span class="sem">${m.semestre ? m.semestre + 'º' : '—'}</span><a href="javascript:abrir('${m.clave}')" title="${esc(m.nombre)} · ${av.nota}">${esc(m.nombre)}</a>${av.txt ? `<span class="cap">${av.txt}</span>` : ''}</li>`; }).join('')}</ol>`
       : '<span class="at-0">Sin materias</span>'}</div>`; };
   const juntas = js => { const mios = js.filter(x => new Date(x.fecha) >= per.ini && new Date(x.fecha) < per.fin);
+    if (!mios.length) return '';
     return `<div class="at-s at-j"><span class="at-r">Juntas · ${esc(per.nombre)} <b>${mios.length}</b></span>${mios.length
       ? `<ul class="at-js">${mios.map(x => { const e = x.cerrada ? 'acta cerrada' : x.fecha < ahora ? 'sin cerrar' : 'por venir';
         return `<li><a href="javascript:irJunta(${x.id})">${fecha(x.fecha, false)} · ${esc(x.titulo)}</a><span class="cap ${e === 'sin cerrar' ? 'falta' : ''}">${e}</span></li>`; }).join('')}</ul>`
@@ -803,7 +802,7 @@ function vPanorama() {
       ${juntas(d.js)}
     </article>`; };
   return `${cabAcad('')}
-  <p class="pano-res">${D.academias.length} academias · ${matsVis().length} materias${nComp ? `, ${nComp} con captura completa` : ', ninguna con captura completa todavía'} · ${delPer.length ? `${delPer.length} ${delPer.length === 1 ? 'junta' : 'juntas'}` : 'sin juntas'} en ${esc(per.nombre)}</p>
+  ${(() => { const sinL = D.academias.filter(a => !lideresDe(a).length).length, t = [sinL ? `${sinL} ${sinL === 1 ? 'academia' : 'academias'} sin líder` : '', sinAcadM.length ? `${sinAcadM.length} ${sinAcadM.length === 1 ? 'materia' : 'materias'} sin academia` : ''].filter(Boolean); return t.length ? `<p class="pano-res falta">${t.join(' · ')}</p>` : ''; })()}
   <section class="ats" aria-label="Panorama por academia">
     ${D.academias.map(ficha).join('')}
     ${sinAcadM.length || sinAcadP.length ? `<article class="at sin">
@@ -1212,7 +1211,7 @@ function vPef() {
       ${puedePefAlta() && !pefNuevo ? `<button type="button" class="suave" onclick="pefNuevo=true;pefEdita=null;pintar();document.querySelector('.pef-form input')?.focus()">Nuevo proyecto</button>` : ''}
       ${periodos.length > 1 ? `<select aria-label="Periodo" onchange="pefPeriodo=this.value;pintar()">${periodos.map(x => `<option ${x === pefPeriodo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<span class="at-0">${esc(pefPeriodo)}</span>`}
     </div></div>
-  ${ps.length ? `<p class="pano-res">${ps.length} ${ps.length === 1 ? 'proyecto' : 'proyectos'} en ${esc(pefPeriodo)} · ${conAsesor} con asesor · ${conSin} con sus dos sinodales</p>` : ''}
+  ${ps.length && (conAsesor < ps.length || conSin < ps.length) ? `<p class="pano-res falta">${[conAsesor < ps.length ? `${ps.length - conAsesor} sin asesor` : '', conSin < ps.length ? `${ps.length - conSin} sin sus dos sinodales` : ''].filter(Boolean).join(' · ')}</p>` : ''}
   ${!PEF_OK ? '<p class="nota-p">El apartado de PEF todavía no está activado en la base.</p>' : ''}
   ${pefNuevo && puedePefAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPef(event,null)"><h2>Nuevo proyecto</h2>${campos()}<p class="pef-bot"><button>Registrar proyecto</button><button type="button" class="suave" onclick="pefNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
   <div class="tablero ${dir ? '' : 'solo'}">${banco}

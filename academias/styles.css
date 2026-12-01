@@ -1023,3 +1023,4 @@ main:has(> .ats), main:has(> .tablero) { max-width: none; }
 .prem-t .prem-anio th b { display: inline-block; background: var(--amarillo); color: #000; padding: 4px 9px 1px; font-weight: 900; }
 .aj-f b { display: inline-block; background: var(--amarillo); color: #000; padding: 3px 7px 0; margin-bottom: 4px; }
 .aj-f b { display: table; }
+.pano-res.falta { color: var(--atencion); }
