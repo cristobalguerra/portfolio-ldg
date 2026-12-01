@@ -976,3 +976,8 @@ select.est { cursor: pointer; padding-right: 4px; }
   .pef { grid-template-columns: 1fr; }
   .acad-pag { grid-template-columns: 1fr; }
 }
+
+/* Las vistas de retícula (panorama, tablero, PEF) usan todo el ancho de la ventana; las de lectura conservan su medida */
+main:has(> .ats), main:has(> .tablero) { max-width: none; }
+.ats { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+@media (min-width: 1500px) { .tablero .pefs { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; } }
