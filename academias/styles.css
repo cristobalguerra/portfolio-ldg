@@ -981,3 +981,36 @@ select.est { cursor: pointer; padding-right: 4px; }
 main:has(> .ats), main:has(> .tablero) { max-width: none; }
 .ats { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
 @media (min-width: 1500px) { .tablero .pefs { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; } }
+
+/* Personas con retrato en proyectos y premios; premios agrupados por año; inicio de Dirección con sus academias */
+.pers-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.pers-l li { display: flex; align-items: center; gap: 8px; line-height: 1.25; }
+.pers-l .retrato.mini { width: 26px; height: 26px; font-size: .56rem; }
+.prem-t tbody th { font-size: 1rem !important; }
+.proy-t tbody th { font-size: 1.12rem !important; }
+.prem-t .prem-anio th { font-size: 2.3rem !important; font-weight: 900; font-stretch: 62%; line-height: 1; padding: 30px 0 8px; border-bottom: 1px solid var(--tinta); }
+.prem-t .prem-anio:first-child th { padding-top: 18px; }
+.prem-t .prem-anio th span { font-family: var(--mono); font-size: .66rem; font-weight: 400; font-stretch: 100%; text-transform: uppercase; color: var(--gris); margin-left: 12px; vertical-align: middle; }
+.ini-ac a { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.ini-ac .retrato.mini { width: 40px; height: 40px; font-size: .78rem; }
+.ini-ac a > span:not(.retrato) { min-width: 0; }
+.ini-ac b { display: block; }
+.ini-ac a:hover b { text-decoration: underline; }
+.inicio .agenda-j a { grid-template-columns: 56px minmax(0, 1fr); }
+.inicio .aj-a { grid-column: 2; text-align: left; max-width: none; margin-top: 3px; }
+.inicio .aj-f b { font-size: 2rem; }
+
+/* Premios y proyectos en pantallas angostas: cada renglón se apila como ficha en lugar de recorrerse de lado */
+@media (max-width: 700px) {
+  .prem-t { min-width: 0; }
+  .prem-t thead { display: none; }
+  .prem-t tbody tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--linea); }
+  .prem-t tbody th, .prem-t tbody td { display: block; border: 0; padding: 2px 0; min-width: 0; }
+  .prem-t tbody .acc { text-align: left; padding-top: 6px; }
+  .prem-t tbody .acc:empty { display: none; }
+  .prem-t tbody tr.prem-anio { padding: 0; border: 0; }
+  .prem-t .prem-anio th { padding: 22px 0 6px; border-bottom: 1px solid var(--tinta); }
+  .prem-t tr.edita td { padding: 14px 12px; }
+  .prem-t td .est { margin-top: 4px; }
+}
+.prem-t tbody tr:not(.prem-anio) th { font-weight: 700 !important; }

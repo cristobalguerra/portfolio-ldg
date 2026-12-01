@@ -293,7 +293,8 @@ function vInicio() {
   const firma = YO.rol !== 'escolares' ? js.filter(j => j.cerrada && !j.firmas.some(f => f.correo === YO.correo)) : [];
   const abiertos = js.filter(j => j.cerrada).flatMap(j => j.acuerdos.filter(a => !a.hecho).map(a => ({ ...a, j })));
   const bProx = bloque('Próximas juntas', proximas.length || null, proximas.length
-    ? `<ul class="lista">${proximas.map(j => `<li>${liga(j)}<span class="clave">${fecha(j.fecha)}${j.lugar ? ' · ' + esc(j.lugar) : ''}</span></li>`).join('')}</ul>`
+    ? `<ul class="agenda-j">${proximas.map(j => { const f = new Date(j.fecha);
+      return `<li><a href="javascript:irJunta(${j.id})"><span class="aj-f"><b>${f.getDate()}</b>${f.toLocaleString('es-MX', { month: 'short' }).replace('.', '')}</span><span class="aj-t"><b>${esc(j.titulo)}</b><span class="clave">${f.toLocaleString('es-MX', { weekday: 'long' })} · ${f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}${j.lugar ? ' · ' + esc(j.lugar) : ''}</span></span><span class="aj-a">${j.academia_id == null ? 'Todas las academias' : esc(A[j.academia_id]?.nombre || '')}</span></a></li>`; }).join('')}</ul>`
     : '<p class="gris">Ninguna convocada</p>', puedeConvocar() ? '<p class="chico" style="margin-top:12px"><a href="#juntas" onclick="convocando=true">Convocar una junta</a></p>' : '');
   const bFirma = firma.length ? bloque('Minutas por firmar', firma.length, `<ul class="lista">${firma.map(j => `<li>${liga(j)}<span class="clave">${fecha(j.fecha, false)}</span></li>`).join('')}</ul>`) : '';
   const bAcu = abiertos.length ? bloque('Acuerdos abiertos', abiertos.length, `<ul class="lista">${abiertos.map(a => `<li>${esc(a.texto)}<span class="clave">${a.responsable ? esc(a.responsable) + ' · ' : ''}${a.fecha_limite ? 'para el ' + fecha(a.fecha_limite + 'T12:00', false) + ' · ' : ''}${liga(a.j)}</span></li>`).join('')}</ul>`) : '';
@@ -313,9 +314,14 @@ function vInicio() {
   const bAgenda = AGENDA_OK && (vienen.length || puedeActAlta()) ? bloque('Agenda', vienen.length || null, vienen.length
     ? `<ul class="lista">${vienen.map(a => `<li><a href="#agenda"><b>${esc(a.titulo)}</b></a><span class="clave">${TIPOS_ACT[a.tipo]} · ${rango(a)}${a.lugar ? ' · ' + esc(a.lugar) : ''}</span></li>`).join('')}</ul>`
     : '<p class="gris">Nada programado</p>', '<p class="chico" style="margin-top:12px"><a href="#agenda">Ver la agenda</a></p>') : '';
-  const izq = bMias + bProy + bEtq + bAcad + bDec + bEsc, der = bFirma + bProx + bAgenda + bAcu;
+  /* Dirección abre con el programa completo: cada academia con quien la lleva, y cómo va el PEF del periodo */
+  const bAcads = esDireccion() ? bloque('Academias', D.academias.length, `<ul class="lista ini-ac">${D.academias.map(a => { const ls = lideresDe(a), d = datosAcad(a);
+    return `<li><a href="#academia-${a.id}">${ls.length ? retrato(ls[0], 'mini') : '<span class="retrato sin mini"></span>'}<span><b>${esc(a.nombre)}</b><span class="clave ${ls.length ? '' : 'falta'}">${ls.length ? ls.map(esc).join(' · ') : 'Sin líder'} · ${d.ms.length} ${d.ms.length === 1 ? 'materia' : 'materias'} · ${d.eq.length} en el equipo</span></span></a></li>`; }).join('')}</ul>`, '<p class="chico" style="margin-top:12px"><a href="#academias">Ver el panorama</a></p>') : '';
+  const perN = periodoActual().nombre, pfs = PEF_OK ? pefs().filter(p => p.periodo === perN) : [], sinA = pfs.filter(p => !p.asesor_id).length, sinS = pfs.filter(p => !(p.sinodal1_id && p.sinodal2_id)).length;
+  const bPef = esDireccion() && pfs.length ? bloque(`PEF · ${esc(perN)}`, pfs.length, `<p>${sinA ? `<span class="falta">${sinA} sin asesor</span>` : 'Todos con asesor'} · ${sinS ? `<span class="falta">${sinS} sin sus dos sinodales</span>` : 'todos con sus dos sinodales'}</p>`, '<p class="chico" style="margin-top:12px"><a href="#pef">Ver los proyectos</a></p>') : '';
+  const izq = bMias + bProy + bEtq + bAcad + bAcads + bPef + bDec + bEsc, der = bFirma + bProx + bAgenda + bAcu;
   return `<div class="encabezado"><h1>${YO.nombre ? esc(YO.nombre.split(' ')[0]) : 'Inicio'}</h1></div>
-  <div class="dos inicio"><div>${izq}</div><div>${der}</div></div>`;
+  ${izq && der ? `<div class="dos inicio"><div>${izq}</div><div>${der}</div></div>` : `<div class="inicio">${izq || der}</div>`}`;
 }
 
 /* ---------- resumen ---------- */
@@ -713,6 +719,8 @@ const retrato = (nombre, cls = '') => {
   if (p) return `<img class="retrato ${cls}" src="${esc(fotoUrl(p))}" alt="" loading="lazy">`;
   return f ? `<img class="retrato ${cls}" src="${FOTOS}${f[1]}.jpg" alt="" loading="lazy">` : `<span class="retrato sin ${cls}">${esc(nombre.split(/\s+/).slice(0, 2).map(x => x[0]).join(''))}</span>`;
 };
+/* lista de personas con su retrato: la usan proyectos y premios para decir quién, no solo cómo se llama */
+const personas = xs => `<ul class="pers-l">${xs.map(x => `<li>${retrato(x.nombre, 'mini')}<span>${esc(x.nombre)}</span></li>`).join('')}</ul>`;
 let planMatriz = LDG;
 
 /* ---------- tablero de academias ----------
@@ -1276,7 +1284,7 @@ function vProyectos() {
     ? `<tr class="edita"><td colspan="5"><form class="pef-form" onsubmit="guardarProyecto(event,${p.id})">${campos(p)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="proyEdita=null;pintar()">Cancelar</button><button type="button" class="suave" onclick="bajaProyecto(${p.id})">Eliminar proyecto</button></p></form></td></tr>`
     : `<tr class="${p.estado === 'terminado' ? 'hecho' : ''}">
       <th scope="row">${esc(p.titulo)}${p.descripcion ? `<span class="prem-o">${esc(p.descripcion)}</span>` : ''}</th>
-      <td>${nombres(p).length ? nombres(p).map(x => esc(x.nombre)).join('<br>') : '<span class="falta">Sin asignar</span>'}</td>
+      <td>${nombres(p).length ? personas(nombres(p)) : '<span class="falta">Sin asignar</span>'}</td>
       <td class="num ${vencido(p) ? 'falta' : ''}">${p.entrega ? dia(p.entrega) : '—'}${vencido(p) ? '<span class="prem-o falta">Vencido</span>' : ''}</td>
       <td>${dir ? `<select class="est est-${p.estado}" aria-label="Estado de ${esc(p.titulo)}" onchange="setEstadoProyecto(${p.id},this.value)">${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === p.estado ? 'selected' : ''}>${t}</option>`).join('')}</select>` : `<span class="est est-${p.estado}">${ESTADOS[p.estado]}</span>`}</td>
       <td class="acc">${dir ? `<a href="javascript:void 0" onclick="proyEdita=${p.id};proyNuevo=false;pintar()">Editar</a>` : ''}</td></tr>`);
@@ -1628,14 +1636,13 @@ function vPremios() {
   const origen = p => { const x = p.pef_id ? pefs().find(q => q.id === p.pef_id) : null, m = p.materia ? M[p.materia] : null;
     return x ? `<a href="#pef" onclick="pefPeriodo='${esc(x.periodo)}'">PEF · ${esc(x.periodo)}</a>` : m ? `<a href="javascript:abrir('${m.clave}')">${esc(m.nombre)}</a>` : ''; };
   const fila = p => (premioEdita === p.id && puedePremioEditar(p)
-    ? `<tr class="edita"><td colspan="7"><form class="pef-form" onsubmit="guardarPremio(event,${p.id})">${campos(p)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="premioEdita=null;pintar()">Cancelar</button>${p.imagen ? `<button type="button" class="suave" onclick="quitarImagenPremio(${p.id})">Quitar imagen</button>` : ''}<button type="button" class="suave" onclick="bajaPremio(${p.id})">Eliminar premio</button></p></form></td></tr>`
+    ? `<tr class="edita"><td colspan="6"><form class="pef-form" onsubmit="guardarPremio(event,${p.id})">${campos(p)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="premioEdita=null;pintar()">Cancelar</button>${p.imagen ? `<button type="button" class="suave" onclick="quitarImagenPremio(${p.id})">Quitar imagen</button>` : ''}<button type="button" class="suave" onclick="bajaPremio(${p.id})">Eliminar premio</button></p></form></td></tr>`
     : `<tr>
-      <td class="num">${p.anio}</td>
       <th scope="row">${/^https?:\/\//i.test(p.liga) ? `<a href="${esc(p.liga)}" target="_blank" rel="noopener">${esc(p.premio)}</a>` : esc(p.premio)}</th>
       <td>${esc(p.distincion || '—')}</td>
       <td>${p.imagen ? `<img class="prem-mini" src="${esc(premioImg(p))}" alt="" loading="lazy">` : ''}${p.trabajo ? `<b>${esc(p.trabajo)}</b>` : ''}${origen(p) ? `<span class="prem-o">${origen(p)}</span>` : ''}${!p.trabajo && !origen(p) ? '—' : ''}</td>
       <td>${p.alumnos.length ? p.alumnos.map(esc).join('<br>') : '—'}</td>
-      <td>${profesDePremio(p).length ? profesDePremio(p).map(x => esc(x.nombre)).join('<br>') : '<span class="gris">Sin ligar</span>'}</td>
+      <td>${profesDePremio(p).length ? personas(profesDePremio(p)) : '<span class="gris">Sin ligar</span>'}</td>
       <td class="acc">${puedePremioEditar(p) ? `<a href="javascript:void 0" onclick="premioEdita=${p.id};premioNuevo=false;pintar()">Editar</a>` : ''}</td>
     </tr>`);
   /* panel por profesor: la misma ficha para cada uno, con sus premios; al final, los que nadie tiene ligados */
@@ -1665,8 +1672,8 @@ function vPremios() {
   ${!PREMIOS_OK ? '<p class="nota-p">El apartado de premios todavía no está activado en la base.</p>' : ''}
   ${premioNuevo && puedePremioAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPremio(event,null)"><h2>Nuevo premio</h2>${campos()}<p class="pef-bot"><button>Registrar premio</button><button type="button" class="suave" onclick="premioNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
   ${premioVista === 'profes' ? panel() : ps.length ? `<div class="prem-caja"><table class="prem-t">
-      <thead><tr><th scope="col">Año</th><th scope="col">Premio</th><th scope="col">Distinción</th><th scope="col">Trabajo</th><th scope="col">Alumnos</th><th scope="col">Profesores</th><th scope="col"><span class="oculto">Acciones</span></th></tr></thead>
-      <tbody>${ps.map(fila).join('')}</tbody></table></div>`
+      <thead><tr><th scope="col">Premio</th><th scope="col">Distinción</th><th scope="col">Trabajo</th><th scope="col">Alumnos</th><th scope="col">Profesores</th><th scope="col"><span class="oculto">Acciones</span></th></tr></thead>
+      <tbody>${ps.map((p, i) => (i === 0 || ps[i - 1].anio !== p.anio ? `<tr class="prem-anio"><th colspan="6" scope="colgroup">${p.anio}<span>${ps.filter(x => x.anio === p.anio).length} ${ps.filter(x => x.anio === p.anio).length === 1 ? 'premio' : 'premios'}</span></th></tr>` : '') + fila(p)).join('')}</tbody></table></div>`
     : `<p class="gris">${todos.length ? 'Ningún premio con ese filtro.' : 'Aún no hay premios registrados.' + (puedePremioAlta() ? ' Empieza con «Nuevo premio».' : '')}</p>`}`;
 }
 async function guardarPremio(ev, id) {
