@@ -1083,3 +1083,17 @@ main:has(> .ats), main:has(> .tablero) { max-width: none; }
 @media (max-width: 700px) { .ev-al { padding: 16px 14px 10px; } .ev-barra-pie { display: none; } .ev-barra { margin-bottom: 14px; } .ev-total b { font-size: 2rem; } }
 @media (prefers-reduced-motion: reduce) { .ev-seg i { transition: none; } }
 @media print { .ev-form, .ev-lista button { display: none !important; } .ev-seg, .ev-seg i, .ev-dot, .ev-chip, .ev-estado.toca { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+
+/* PEF Sobresaliente: postulación */
+.sello.sello-p { background: transparent; box-shadow: inset 0 0 0 1px var(--tinta); }
+.sello.sello-n { background: var(--sutil); color: var(--gris); }
+.ev-post-liga { text-decoration: none; color: inherit; }
+.ev-post-liga .sello { margin: 0; }
+.ev-post { display: grid; gap: 8px; justify-items: start; max-width: 76ch; }
+.ev-post .sello { margin: 6px 0 0; }
+.ev-post-c { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ev-post-c li { font-size: .86rem; border: 1px solid var(--linea); padding: 3px 9px; background: var(--campo); }
+.ev-post select { border: 1px solid var(--linea); border-radius: 4px; padding: 6px 9px; background: var(--campo); }
+.ev-post-f { max-width: 720px; }
+.ev-post-f .campo { grid-template-columns: 1fr; }
+.ev-post-m { display: grid; gap: 4px; }

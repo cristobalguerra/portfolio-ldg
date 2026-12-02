@@ -3,7 +3,7 @@
    Sin él, usa data.js y guarda las capturas en este navegador. */
 const CFG = new URLSearchParams(location.search).has('local') ? null : window.SUPABASE || null;
 const LS = 'ldvn-capturas-v1';
-const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [], etiquetas: [], matEtq: [], profEtq: [], alcances: {}, proyectos: [], actividades: [], evNotas: [], evPuntos: [], evEncargos: [], evBitacora: [] };
+const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [], etiquetas: [], matEtq: [], profEtq: [], alcances: {}, proyectos: [], actividades: [], evNotas: [], evPuntos: [], evEncargos: [], evBitacora: [], evPost: [] };
 const LDG = 'LDG 2021', LDVN = 'LDVN 2027';
 const ROLES = { direccion: 'Admin', lider: 'Líder de academia', profesor: 'Profesor', escolares: 'Servicios Escolares', pendiente: 'Sin rol' };
 
@@ -16,6 +16,7 @@ let ETQ_OK = true;   // false mientras la base no tenga las tablas de etiquetas
 let PREMIOS_OK = true;   // false mientras la base no tenga la tabla de premios
 let PEF_OK = true;    // false mientras la base no tenga la tabla de proyectos PEF
 let EVAL_OK = true;   // false mientras la base no tenga las tablas de evaluación del PEF
+let POST_OK = true;   // false mientras la base no tenga la tabla de postulaciones a PEF Sobresaliente
 let TABLERO = true;   // false mientras la base no tenga las tablas del tablero de profesores
 
 const $ = id => document.getElementById(id);
@@ -60,10 +61,10 @@ function traer() {
     t('profesores').order('nombre'), t('academia_profesores'), t('pef_proyectos').order('id'), t('premios').order('anio', { ascending: false }).order('id', { ascending: false }),
     t('etiquetas').order('nombre'), t('materia_etiquetas'), t('profesor_etiquetas'), t('alcances'), t('proyectos').order('id'), t('actividades').order('fecha'),
     t('usuarios').order('correo'), t('invitaciones').order('correo'),
-    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en')]);
+    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones')]);
 }
 async function cargarRemoto() { armar(await traer()); }
-function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF]) {
+function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo]) {
   const err = [ac, ma, eq, en, ca, re].find(x => x.error);
   if (err) throw err.error;
   S = structuredClone(VACIO);
@@ -95,6 +96,7 @@ function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm,
   EVAL_OK = PEF_OK && ![evN, evP, evE, evB, evF].some(x => x.error);
   S.evNotas = EVAL_OK ? evN.data.map(n => ({ ...n, nota: +n.nota })) : []; S.evPuntos = EVAL_OK ? evP.data.map(n => ({ ...n, puntos: +n.puntos })) : []; S.evEncargos = EVAL_OK ? evE.data : [];
   S.evBitacora = EVAL_OK ? evB.data.map(b => ({ ...b, firmas: evF.data.filter(f => f.bitacora_id === b.id) })) : [];
+  POST_OK = EVAL_OK && !evPo.error; S.evPost = POST_OK ? evPo.data : [];
   ETQ_OK = !et.error && !me.error && !pe.error;
   S.etiquetas = ETQ_OK ? et.data.map(e => ({ id: e.id, nombre: e.nombre })) : []; S.matEtq = ETQ_OK ? me.data : []; S.profEtq = ETQ_OK ? pe.data : [];
   ALC_OK = !al.error; S.alcances = {}; if (ALC_OK) for (const r of al.data) S.alcances[r.anio] = r.texto;
@@ -1200,7 +1202,7 @@ function vPef() {
       <div class="pef-t"><p class="at-r">${ETAPAS[p.etapa] || p.etapa}${clavesDe(p).length ? ' · ' + clavesDe(p).map(k => CLAVES[k]).join(' · ') : ''}</p><h2>${esc(p.titulo)}</h2>
         ${p.alumnos.length ? `<p class="pef-al">${p.alumnos.map(esc).join(' · ')}</p>` : '<p class="pef-al gris">Sin alumnos capturados</p>'}
         ${p.resumen ? `<p class="pef-res">${esc(p.resumen)}</p>` : ''}
-        ${premiosDePef(p.id).map(x => `<p class="sello"><a href="#premios">${esc([x.distincion, x.premio, x.anio].filter(Boolean).join(' · '))}</a></p>`).join('')}
+        ${veEval(p) ? selloPost(p.id) : ''}${premiosDePef(p.id).map(x => `<p class="sello"><a href="#premios">${esc([x.distincion, x.premio, x.anio].filter(Boolean).join(' · '))}</a></p>`).join('')}
         <p class="chico pef-ac">${/^https?:\/\//i.test(p.liga) ? `<a href="${esc(p.liga)}" target="_blank" rel="noopener">Ver documento</a>` : ''}${veEval(p) ? `<a href="javascript:void 0" onclick="pefEval=${p.id};scrollTo(0,0);pintar()">Evaluación${avanceEval(p)}</a>` : ''}${puedePefEditar(p) ? `<a href="javascript:void 0" onclick="pefEdita=${p.id};pefNuevo=false;pintar()">Editar</a>` : ''}</p></div>
       <div class="lugares">${LUGARES.map(l => lugar(p, l)).join('')}</div>
     </article>`);
@@ -1266,7 +1268,7 @@ async function bajaPef(id) {
   if (!p || !puedePefEditar(p) || !confirm(`¿Eliminar el proyecto «${p.titulo}»?`)) return;
   if (await guardar(sb && sb.from('pef_proyectos').delete().eq('id', id)) === false) return;
   S.pef = S.pef.filter(x => x.id !== id); pefEdita = null;
-  for (const k of ['evNotas', 'evPuntos', 'evBitacora']) S[k] = S[k].filter(x => x.pef_id !== id);   // en la base se van solos con el proyecto
+  for (const k of ['evNotas', 'evPuntos', 'evBitacora', 'evPost']) S[k] = S[k].filter(x => x.pef_id !== id);   // en la base se van solos con el proyecto
   if (!sb) guardar(); pintar();
 }
 
@@ -1372,12 +1374,13 @@ function vEval(p) {
     return `<li><p class="ev-txt">${esc(b.texto)}</p>${pie(b)}
       <p class="ev-firmas">${b.firmas.length ? 'Firmaron: ' + b.firmas.map(f => `${esc(f.nombre || f.correo || 'Sin nombre')} (${fecha(f.firmado_en)})`).join(' · ') : '<span class="gris">Nadie ha firmado</span>'}${faltan.length ? ` <span class="falta">Falta: ${faltan.map(x => esc(x.nombre)).join(', ')}</span>` : ''}</p>
       <p class="pef-bot">${firme ? '' : `<button type="button" class="mini" onclick="firmarAcuerdo(${b.id})">Firmar</button>`}${borra(b)}</p></li>`; };
-  return `<p class="volver no-imprime"><a href="javascript:void 0" onclick="pefEval=null;pintar()">← PEF · ${esc(p.periodo)}</a></p>
-  <div class="encabezado"><div><p class="at-r">Evaluación · PEF · ${esc(p.periodo)}</p><h1>${esc(p.titulo)}</h1></div></div>
+  return `<p class="volver no-imprime"><a href="javascript:void 0" onclick="pefEval=null;pefPostula=false;pintar()">← PEF · ${esc(p.periodo)}</a></p>
+  <div class="encabezado"><div><p class="at-r">Evaluación · PEF · ${esc(p.periodo)}</p><h1>${esc(p.titulo)}</h1></div>${POST_OK && !postDe(p.id) && puedePostular(p) && !pefPostula ? `<div class="acciones-acad no-imprime"><button type="button" class="suave" onclick="abrirPost()">Postular a PEF Sobresaliente</button></div>` : selloPost(p.id) ? `<a class="ev-post-liga" href="javascript:void 0" onclick="document.getElementById('ev-post')?.scrollIntoView()">${selloPost(p.id)}</a>` : ''}</div>
   ${!p.alumnos.length ? '<p class="nota-p">Este proyecto no tiene alumnos capturados. Agrégalos desde «Editar» en la lista de proyectos para poder calificar.</p>' : `
   ${estadoEval(p)}
   <p class="chico gris ev-nota">Cada alumno suma 100: tres parciales del proyecto (16, 24 y 40 puntos) más CENEVAL + asesorías y Ticket to Fly (10 cada uno). Un parcial cuenta cuando ya lo calificaron el asesor y los dos sinodales.</p>
   ${p.alumnos.map(alumno).join('')}`}
+  ${seccionPost(p)}
   <section class="ev-sec"><h2>Comentarios y recomendaciones <span class="gris">${notas.length || ''}</span></h2>
     ${notas.length ? `<ul class="lista ev-lista">${notas.map(b => `<li><p class="ev-txt">${esc(b.texto)}</p>${pie(b)}${borra(b) ? `<p class="pef-bot">${borra(b)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="gris chico">Todavía no hay comentarios.</p>'}
     ${forma(false)}</section>
@@ -1401,6 +1404,61 @@ function vCalif(periodo) {
   ${ps.some(p => p.alumnos.length) ? `<table class="compacta ev-t ev-periodo"><thead><tr><th>Alumno</th><th>Proyecto</th>${conNotas ? `<th>Avance sobre 100</th>${PARCIALES.map(([k, n]) => `<th class="num">${punto(k)}${n}</th>`).join('')}` : ''}${comps.map(k => `<th class="num">${punto(k)}${COMPS[k]}</th>`).join('')}${conNotas ? '<th class="num">Calificación</th>' : ''}</tr></thead><tbody>${ps.map(p => p.alumnos.map((al, i) => fila(p, al, i)).join('')).join('')}</tbody></table>
   ${conNotas ? '<p class="chico gris ev-nota">Los parciales van sobre 100; la barra y la calificación final, en puntos sobre 100 (parciales 16, 24 y 40; CENEVAL y Ticket to Fly 10 cada uno).</p>' : ''}` : `<p class="gris">No hay alumnos por calificar en ${esc(periodo)}.</p>`}
   ${sinAl ? `<p class="chico falta ev-nota">${sinAl} ${sinAl === 1 ? 'proyecto no tiene' : 'proyectos no tienen'} alumnos capturados.</p>` : ''}`;
+}
+/* ---------- PEF Sobresaliente: postulación ----------
+   La hace el asesor del proyecto (o el administrador en su nombre), con sus motivos y los criterios en que el proyecto destaca.
+   La ven el asesor, los sinodales y el administrador; la resolución es del administrador. Una por proyecto. */
+const CRITERIOS_PS = { concepto: 'Calidad conceptual', rigor: 'Rigor en investigación y desarrollo', pertinencia: 'Pertinencia del tema', desarrollo: 'Desarrollo visual y comunicativo', resolucion: 'Resolución profesional', coherencia: 'Coherencia entre problema y solución', impacto: 'Impacto en usuario o comunidad', equipo: 'Desempeño del equipo' };
+const ESTADOS_PS = { postulado: 'Postulado a PEF Sobresaliente', otorgado: 'PEF Sobresaliente', no_otorgado: 'Postulación no otorgada' };
+let pefPostula = false;
+const postDe = pid => S.evPost.find(x => x.pef_id === pid) || null;
+const puedePostular = p => POST_OK && veEval(p) && (esDireccion() || miLugar(p) === 'asesor');
+const puedeEditarPost = (p, x) => puedePostular(p) && (esDireccion() || x.estado === 'postulado');
+const selloPost = pid => { const x = POST_OK && postDe(pid); return x && x.estado !== 'no_otorgado' ? `<p class="sello ${x.estado === 'otorgado' ? '' : 'sello-p'}">${ESTADOS_PS[x.estado]}</p>` : ''; };
+function seccionPost(p) {
+  if (!POST_OK) return '';
+  const x = postDe(p.id), dir = esDireccion(), cr = x ? (x.criterios || []).filter(k => k in CRITERIOS_PS) : [];
+  const forma = `<form class="ev-form ev-post-f" onsubmit="guardarPost(event,${p.id})">
+      <fieldset class="campo claves-f"><legend>En qué destaca</legend><div class="claves">${Object.entries(CRITERIOS_PS).map(([k, t]) => `<label class="clave-op"><input type="checkbox" name="criterios" value="${k}" ${cr.includes(k) ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
+      <label class="ev-post-m"><span class="at-r">Motivos de la postulación</span><textarea name="motivos" rows="6" required placeholder="Por qué este proyecto merece la distinción: proceso del equipo, evolución de la propuesta, evidencia de validación o impacto.">${esc(x?.motivos || '')}</textarea></label>
+      <p class="pef-bot"><button>${x ? 'Guardar cambios' : 'Enviar postulación'}</button><button type="button" class="suave" onclick="pefPostula=false;pintar()">Cancelar</button></p></form>`;
+  const cuerpo = pefPostula && (x ? puedeEditarPost(p, x) : puedePostular(p)) ? forma
+    : !x ? (puedePostular(p) ? `<p class="chico gris ev-nota">La distinción reconoce proyectos que destacan por su calidad conceptual, rigor de proceso y resolución profesional. La postulación llega a la Dirección del programa con tus motivos.</p><p class="pef-bot"><button type="button" onclick="abrirPost()">Postular a PEF Sobresaliente</button></p>` : '<p class="gris chico">Sin postulación. La hace el asesor del proyecto.</p>')
+    : `<div class="ev-post"><p class="sello ${x.estado === 'postulado' ? 'sello-p' : x.estado === 'no_otorgado' ? 'sello-n' : ''}">${ESTADOS_PS[x.estado]}</p>
+        <p class="clave">${esc(['Postuló ' + (x.nombre || x.postulado_por || 'el asesor'), fecha(x.creado)].join(' · '))}</p>
+        ${cr.length ? `<ul class="ev-post-c">${cr.map(k => `<li>${CRITERIOS_PS[k]}</li>`).join('')}</ul>` : ''}
+        <p class="ev-txt">${esc(x.motivos)}</p>
+        <p class="pef-bot">${dir ? `<select aria-label="Resolución de la postulación" onchange="setEstadoPost(${p.id},this.value)">${Object.entries({ postulado: 'En revisión', otorgado: 'Otorgar la distinción', no_otorgado: 'No otorgar' }).map(([k, t]) => `<option value="${k}" ${x.estado === k ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}${puedeEditarPost(p, x) ? `<button type="button" class="suave mini" onclick="abrirPost()">Editar</button><button type="button" class="suave mini" onclick="bajaPost(${p.id})">Retirar postulación</button>` : ''}</p></div>`;
+  return `<section class="ev-sec" id="ev-post"><h2>PEF Sobresaliente</h2>${cuerpo}</section>`;
+}
+function abrirPost() { pefPostula = true; pintar(); const s = document.getElementById('ev-post'); s?.scrollIntoView({ block: 'start' }); s?.querySelector('textarea')?.focus({ preventScroll: true }); }
+async function guardarPost(ev, pid) {
+  ev.preventDefault();
+  const f = ev.target, p = pefs().find(x => x.id === pid), x = postDe(pid), motivos = f.motivos.value.trim();
+  if (!p || !motivos || !(x ? puedeEditarPost(p, x) : puedePostular(p))) return;
+  const datos = { motivos, criterios: [...f.querySelectorAll('input[name=criterios]:checked')].map(i => i.value) };
+  if (x) {
+    if (await guardar(sb && sb.from('pef_postulaciones').update(datos).eq('pef_id', pid)) === false) return;
+    Object.assign(x, datos);
+  } else {
+    const nueva = await crear('pef_postulaciones', { pef_id: pid, ...datos, nombre: YO.nombre || miProfesor()?.nombre || '' });
+    if (!nueva) return;
+    S.evPost.push({ estado: 'postulado', postulado_por: miCorreo(), creado: new Date().toISOString(), ...nueva });
+  }
+  if (!sb) guardar();
+  pefPostula = false; pintar(); document.getElementById('ev-post')?.scrollIntoView({ block: 'start' });
+}
+async function bajaPost(pid) {
+  const p = pefs().find(x => x.id === pid), x = postDe(pid);
+  if (!p || !x || !puedeEditarPost(p, x) || !confirm('¿Retirar la postulación a PEF Sobresaliente?')) return;
+  if (await guardar(sb && sb.from('pef_postulaciones').delete().eq('pef_id', pid)) === false) return;
+  S.evPost = S.evPost.filter(y => y.pef_id !== pid); if (!sb) guardar(); pintar();
+}
+async function setEstadoPost(pid, estado) {
+  const x = postDe(pid);
+  if (!x || !esDireccion() || !(estado in ESTADOS_PS)) return;
+  x.estado = estado; pintar();
+  await guardar(sb && sb.from('pef_postulaciones').update({ estado }).eq('pef_id', pid));
 }
 async function setNota(pid, i, par, lug, el) {
   const p = pefs().find(x => x.id === pid), al = p?.alumnos[i], t = el.value.trim(), v = t === '' ? null : Math.round(+t * 100) / 100;
