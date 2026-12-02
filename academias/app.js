@@ -1272,10 +1272,13 @@ async function bajaPef(id) {
 
 /* ---------- PEF: evaluación ----------
    Cada proyecto en etapa PEF tiene su hoja: el asesor (50 %) y los dos sinodales (25 % cada uno) califican a cada alumno
-   en los tres parciales, y la plataforma hace las sumas. El proyecto vale 80 puntos (P1 20 % · P2 30 % · Final 50 %);
+   en los tres parciales, y la plataforma hace las sumas. El proyecto vale 80 puntos (P1 16 · P2 24 · Final 40);
    CENEVAL + asesorías y Ticket to Fly valen 10 cada uno y los captura la persona encargada del periodo.
-   A la hoja entran el asesor, los sinodales y el administrador; ahí mismo dejan comentarios, recomendaciones y acuerdos firmados. */
+   A la hoja entran el asesor, los sinodales y el administrador; ahí mismo dejan comentarios, recomendaciones y acuerdos firmados.
+   La hoja se lee como una cuenta: cada alumno tiene sus cinco partes, cada parte dice cuántos puntos aporta, y la columna suma 100.
+   Cada parte lleva su color en la barra, en su renglón y en la tabla del periodo; el amarillo marca lo que le toca llenar a quien mira. */
 const PARCIALES = [['p1', 'Parcial 1', .2, 'Alineación'], ['p2', 'Parcial 2', .3, 'Validación'], ['final', 'Final', .5, 'Disertación']];
+const PARTES = [['p1', 'Parcial 1', 16], ['p2', 'Parcial 2', 24], ['final', 'Final', 40], ['ceneval', 'CENEVAL', 10], ['ticket', 'Ticket to Fly', 10]];
 const PESOS = { asesor: .5, sinodal1: .25, sinodal2: .25 };
 const LUGAR_DE = { asesor_id: 'asesor', sinodal1_id: 'sinodal1', sinodal2_id: 'sinodal2' };
 const COMPS = { ceneval: 'CENEVAL + asesorías', ticket: 'Ticket to Fly' };
@@ -1292,42 +1295,72 @@ const veCalif = periodo => EVAL_OK && pefs().some(p => p.periodo === periodo && 
 const notaDe = (pid, al, par, lug) => S.evNotas.find(n => n.pef_id === pid && n.alumno === al && n.parcial === par && n.lugar === lug)?.nota ?? null;
 const puntosDe = (pid, al, comp) => S.evPuntos.find(n => n.pef_id === pid && n.alumno === al && n.componente === comp)?.puntos ?? null;
 const n1 = v => (v == null ? '—' : (Math.round(v * 10) / 10).toLocaleString('es-MX', { maximumFractionDigits: 1 }));
-/* la calificación de un alumno: un parcial solo cuenta cuando ya lo calificaron los tres evaluadores */
+/* la calificación de un alumno. Un parcial solo cuenta cuando ya lo calificaron los tres evaluadores.
+   pts: los puntos que aporta cada una de las cinco partes; acum: lo que lleva; total: solo cuando están las cinco. */
 function califDe(p, al) {
-  const r = { faltan: 0 };
-  for (const [k] of PARCIALES) {
+  const r = { faltan: 0, pts: {} };
+  for (const [k, , w] of PARCIALES) {
     const vs = Object.keys(PESOS).map(l => notaDe(p.id, al, k, l));
     r.faltan += vs.filter(v => v == null).length;
     r[k] = vs.some(v => v == null) ? null : Object.keys(PESOS).reduce((s, l, i) => s + vs[i] * PESOS[l], 0);
+    r.pts[k] = r[k] == null ? null : r[k] * w * .8;
   }
-  r.proyecto = PARCIALES.some(([k]) => r[k] == null) ? null : PARCIALES.reduce((s, [k, , w]) => s + r[k] * w, 0) * .8;
-  for (const c in COMPS) r[c] = puntosDe(p.id, al, c);
-  r.total = r.proyecto == null || r.ceneval == null || r.ticket == null ? null : r.proyecto + r.ceneval + r.ticket;
+  for (const c in COMPS) r[c] = r.pts[c] = puntosDe(p.id, al, c);
+  const hay = PARTES.filter(([k]) => r.pts[k] != null);
+  r.listas = hay.length; r.acum = hay.reduce((s, [k]) => s + r.pts[k], 0); r.total = r.listas === PARTES.length ? r.acum : null;
   return r;
 }
 const avanceEval = p => { const t = p.alumnos.length * 9, f = p.alumnos.reduce((s, al) => s + califDe(p, al).faltan, 0); return !t ? '' : f ? ` · ${t - f} de ${t} notas` : ' · completa'; };
-const CAB_CALIF = `${PARCIALES.map(([, n]) => `<th class="num">${n}</th>`).join('')}<th class="num">Proyecto · 80</th>${Object.values(COMPS).map(t => `<th class="num">${t} · 10</th>`).join('')}<th class="num">Total</th>`;
-/* el renglón de un alumno con sus sumas; los puntos son un selector para quien los captura */
-function filaCalif(p, al, i, conProyecto) {
-  const r = califDe(p, al), ve = veEval(p), c = (k, cls = '') => `<td class="num ${cls}" ${ve ? `data-ev="${p.id}|${i}|${k}"` : ''}>${ve ? n1(r[k]) : ''}</td>`;
-  const pts = k => !soyEncargo(p.periodo, k) ? c(k)
-    : `<td class="num"><select aria-label="${COMPS[k]} de ${esc(al)}" onchange="setPuntos(${p.id},${i},'${k}',this)"><option value="">Sin capturar</option><option value="10" ${r[k] === 10 ? 'selected' : ''}>Logró · 10</option><option value="0" ${r[k] === 0 ? 'selected' : ''}>No logró · 0</option>${r[k] != null && r[k] !== 10 && r[k] !== 0 ? `<option value="${r[k]}" selected>${n1(r[k])}</option>` : ''}</select></td>`;
-  return `<tr><td>${esc(al)}</td>${conProyecto ? `<td>${ve ? `<a href="javascript:void 0" onclick="pefEval=${p.id};scrollTo(0,0);pintar()">${esc(p.titulo)}</a>` : esc(p.titulo)}</td>` : ''}${PARCIALES.map(([k]) => c(k)).join('')}${c('proyecto')}${Object.keys(COMPS).map(pts).join('')}${c('total', 'ev-r')}</tr>`;
+const punto = k => `<i class="ev-dot c-${k}" aria-hidden="true"></i>`;
+const pend = t => `<span class="ev-pend">${t}</span>`;
+/* la barra de 100: cada parte ocupa lo que vale y se llena con lo que el alumno obtuvo */
+const barra100 = (r, mini = '') => `<div class="ev-barra ${mini}" role="img" aria-label="${PARTES.map(([k, n, max]) => `${n}: ${r.pts[k] == null ? 'falta' : n1(r.pts[k]) + ' de ' + max}`).join('; ')}">${PARTES.map(([k, , max]) => `<span class="ev-seg c-${k}" style="flex:${max}"><i style="width:${r.pts[k] == null ? 0 : 100 * r.pts[k] / max}%"></i></span>`).join('')}</div>`;
+/* todo lo que se calcula de un alumno, por clave: se pinta al abrir y se vuelve a pintar en su lugar tras cada captura */
+function derivados(p, al) {
+  const r = califDe(p, al), d = {};
+  for (const [k] of PARCIALES) d['r-' + k] = r[k] == null ? pend('falta') : n1(r[k]);
+  for (const [k, , max] of PARTES) { d['a-' + k] = r.pts[k] == null ? `<span class="gris">— de ${max}</span>` : `<b>${n1(r.pts[k])}</b> <span class="gris">de ${max}</span>`; d['s-' + k] = r[k] == null ? '<span class="gris">—</span>' : n1(r[k]); }
+  d.barra = barra100(r) + `<div class="ev-barra-pie" aria-hidden="true">${PARTES.map(([k, n, max]) => `<span style="flex:${max}"><b>${n}</b>${r.pts[k] == null ? 'falta' : n1(r.pts[k]) + ' de ' + max}</span>`).join('')}</div>`;
+  d.mini = barra100(r, 'mini');
+  d.total = `<span class="at-r">${r.total == null ? 'Lleva' : 'Calificación final'}</span><b class="${r.total == null ? '' : 'listo'}">${r.listas ? n1(r.acum) : '—'}</b><span class="clave">de 100${r.total == null ? ` · ${r.listas ? 'faltan ' + (PARTES.length - r.listas) : 'sin capturar'}${r.listas ? ' de 5 partes' : ''}` : ''}</span>`;
+  d.suma = r.total == null ? `<span class="gris">${r.listas ? n1(r.acum) + ' · faltan ' + (PARTES.length - r.listas) + ' partes' : '—'}</span>` : `<b>${n1(r.total)}</b> <span class="gris">de 100</span>`;
+  d.fin = r.total == null ? `<span class="gris">${r.listas ? 'lleva ' + n1(r.acum) : '—'}</span>` : `<b>${n1(r.total)}</b>`;
+  return d;
 }
-/* tras una captura se actualizan las sumas en su lugar: repintar todo le quitaría el cursor a quien va de casilla en casilla */
 function refrescaEval(p) {
-  p.alumnos.forEach((al, i) => { const r = califDe(p, al);
-    for (const c of document.querySelectorAll(`[data-ev^="${p.id}|${i}|"]`)) c.textContent = n1(r[c.dataset.ev.split('|')[2]]); });
+  p.alumnos.forEach((al, i) => { const d = derivados(p, al), pre = `${p.id}|${i}|`;
+    for (const c of document.querySelectorAll(`[data-ev^="${pre}"]`)) c.innerHTML = d[c.dataset.ev.slice(pre.length)]; });
+  for (const c of document.querySelectorAll(`[data-est="${p.id}"]`)) c.outerHTML = estadoEval(p);
+}
+/* lo primero que se lee al abrir la hoja: qué le falta a quien mira */
+function estadoEval(p) {
+  const yo = miLugar(p), rot = yo && LUGARES.find(([c]) => LUGAR_DE[c] === yo)[1].toLowerCase(), caja = (cls, t) => `<p class="ev-estado ${cls}" data-est="${p.id}" role="status">${t}</p>`;
+  if (!p.alumnos.length) return caja('', '');
+  if (yo) { const f = p.alumnos.reduce((s, al) => s + PARCIALES.filter(([k]) => notaDe(p.id, al, k, yo) == null).length, 0);
+    return f ? caja('toca', `<b>Te toca:</b> ${f} ${f === 1 ? 'nota' : 'notas'} por capturar como ${rot}. Tus casillas están en amarillo.`) : caja('', `Tus notas como ${rot} están completas.`); }
+  const f = p.alumnos.reduce((s, al) => s + califDe(p, al).faltan, 0), fp = p.alumnos.reduce((s, al) => s + Object.keys(COMPS).filter(c => puntosDe(p.id, al, c) == null).length, 0);
+  return !f && !fp ? caja('', 'Evaluación completa.') : caja('toca', `<b>Falta:</b> ${[f ? `${f} de ${p.alumnos.length * 9} notas de parciales` : '', fp ? `${fp} de ${p.alumnos.length * 2} capturas de CENEVAL y Ticket to Fly` : ''].filter(Boolean).join(' · ')}.`);
+}
+/* los puntos de CENEVAL o Ticket to Fly: dos botones para quien los captura; un letrero para los demás */
+function ctrlPuntos(p, al, i, k) {
+  const v = puntosDe(p.id, al, k);
+  if (soyEncargo(p.periodo, k)) return `<span class="segmento ev-sn" role="group" aria-label="${COMPS[k]} de ${esc(al)}">${[[10, 'Logró · 10', 'si'], [0, 'No logró · 0', 'no']].map(([n, t, c]) => `<button type="button" data-v="${n}" class="${c} ${v === n ? 'on' : ''}" aria-pressed="${v === n}" onclick="setPuntos(${p.id},${i},'${k}',${n},this)">${t}</button>`).join('')}</span>`;
+  return v == null ? pend('sin capturar') : v === 10 ? '<span class="ev-chip si">Logró · 10</span>' : v === 0 ? '<span class="ev-chip no">No logró · 0</span>' : n1(v);
 }
 function vEval(p) {
   const dir = esDireccion(), yo = miLugar(p), puede = l => dir || yo === l;
   const equipo = LUGARES.map(([c]) => profDe(p[c])).filter(Boolean);
-  const quien = LUGARES.map(([c, rot]) => { const x = profDe(p[c]); return `<div><dt>${rot} · ${PESOS[LUGAR_DE[c]] * 100} %</dt><dd>${x ? esc(x.nombre) : '<span class="falta">Sin asignar</span>'}</dd></div>`; }).join('');
-  const captura = ([k, nombre, w, que]) => `<section class="ev-sec"><h2>${nombre} <span class="gris">${que} · ${w * 100} % del proyecto</span></h2>
-    <table class="compacta ev-t"><thead><tr><th>Alumno</th>${LUGARES.map(([, rot]) => `<th class="num">${rot}</th>`).join('')}<th class="num">${nombre}</th></tr></thead><tbody>
-    ${p.alumnos.map((al, i) => `<tr><td>${esc(al)}</td>${Object.keys(PESOS).map((l, j) => { const v = notaDe(p.id, al, k, l);
-      return `<td class="num">${puede(l) ? `<input type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${v ?? ''}" aria-label="${LUGARES[j][1]}: ${nombre} de ${esc(al)}" onchange="setNota(${p.id},${i},'${k}','${l}',this)">` : n1(v)}</td>`; }).join('')}<td class="num ev-r" data-ev="${p.id}|${i}|${k}">${n1(califDe(p, al)[k])}</td></tr>`).join('')}
-    </tbody></table></section>`;
+  const cabeza = `<tr><th>Parte</th>${LUGARES.map(([c, rot]) => { const x = profDe(p[c]), l = LUGAR_DE[c];
+    return `<th class="num"><span class="ev-quien-n ${yo === l ? 'tu' : ''}">${x ? esc(x.nombre.split(' ')[0]) : 'Sin asignar'}${yo === l ? ' · tú' : ''}</span>${rot} · ${PESOS[l] * 100} %</th>`; }).join('')}<th class="num">Resultado</th><th class="num">Aporta</th></tr>`;
+  const alumno = (al, i) => { const d = derivados(p, al), ev = k => `data-ev="${p.id}|${i}|${k}"`;
+    return `<article class="ev-al"><header class="ev-al-cab"><h2>${esc(al)}</h2><div class="ev-total" ${ev('total')}>${d.total}</div></header>
+    <div class="ev-b" ${ev('barra')}>${d.barra}</div>
+    <table class="compacta ev-t ev-cuenta"><thead>${cabeza}</thead><tbody>
+    ${PARCIALES.map(([k, nombre, , que]) => `<tr><td>${punto(k)}<b>${nombre}</b><span class="clave">${que}</span></td>${Object.keys(PESOS).map((l, j) => { const v = notaDe(p.id, al, k, l);
+      return `<td class="num">${puede(l) ? `<input class="ev-in ${v == null ? 'toca' : ''}" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="0–100" value="${v ?? ''}" aria-label="${LUGARES[j][1]}: ${nombre} de ${esc(al)}" onchange="setNota(${p.id},${i},'${k}','${l}',this)">` : v == null ? pend('pendiente') : n1(v)}</td>`; }).join('')}<td class="num" ${ev('r-' + k)}>${d['r-' + k]}</td><td class="num" ${ev('a-' + k)}>${d['a-' + k]}</td></tr>`).join('')}
+    ${Object.entries(COMPS).map(([k, t]) => { const e = encargo(p.periodo, k), x = e && profes().find(q => q.correo && q.correo.toLowerCase() === e.correo);
+      return `<tr><td>${punto(k)}<b>${t}</b><span class="clave">${e ? 'Captura ' + esc(x ? x.nombre : e.correo) : 'Sin encargada'}</span></td><td class="num" colspan="4">${ctrlPuntos(p, al, i, k)}</td><td class="num" ${ev('a-' + k)}>${d['a-' + k]}</td></tr>`; }).join('')}
+    </tbody><tfoot><tr><td colspan="5">Suma</td><td class="num" ${ev('suma')}>${d.suma}</td></tr></tfoot></table></article>`; };
   const bit = S.evBitacora.filter(b => b.pef_id === p.id), notas = bit.filter(b => b.tipo !== 'acuerdo'), acs = bit.filter(b => b.tipo === 'acuerdo');
   const pie = b => `<span class="clave">${esc([b.nombre || b.autor, b.tipo === 'acuerdo' ? '' : TIPOS_BIT[b.tipo], MOMENTOS[b.parcial], fecha(b.creado)].filter(Boolean).join(' · '))}</span>`;
   const borra = b => (dir || (b.autor === miCorreo() && !b.firmas.length) ? `<button type="button" class="suave mini" onclick="bajaBitacora(${b.id})">Eliminar</button>` : '');
@@ -1341,12 +1374,10 @@ function vEval(p) {
       <p class="pef-bot">${firme ? '' : `<button type="button" class="mini" onclick="firmarAcuerdo(${b.id})">Firmar</button>`}${borra(b)}</p></li>`; };
   return `<p class="volver no-imprime"><a href="javascript:void 0" onclick="pefEval=null;pintar()">← PEF · ${esc(p.periodo)}</a></p>
   <div class="encabezado"><div><p class="at-r">Evaluación · PEF · ${esc(p.periodo)}</p><h1>${esc(p.titulo)}</h1></div></div>
-  <dl class="datos ev-quien">${quien}</dl>
   ${!p.alumnos.length ? '<p class="nota-p">Este proyecto no tiene alumnos capturados. Agrégalos desde «Editar» en la lista de proyectos para poder calificar.</p>' : `
-  <section class="ev-sec"><h2>Calificación <span class="gris">sobre 100</span></h2>
-    <table class="compacta ev-t"><thead><tr><th>Alumno</th>${CAB_CALIF}</tr></thead><tbody>${p.alumnos.map((al, i) => filaCalif(p, al, i, false)).join('')}</tbody></table>
-    <p class="chico gris ev-nota">Cada parcial aparece cuando ya lo calificaron el asesor y los dos sinodales. El total aparece cuando además están los puntos de CENEVAL + asesorías y de Ticket to Fly.</p></section>
-  ${PARCIALES.map(captura).join('')}`}
+  ${estadoEval(p)}
+  <p class="chico gris ev-nota">Cada alumno suma 100: tres parciales del proyecto (16, 24 y 40 puntos) más CENEVAL + asesorías y Ticket to Fly (10 cada uno). Un parcial cuenta cuando ya lo calificaron el asesor y los dos sinodales.</p>
+  ${p.alumnos.map(alumno).join('')}`}
   <section class="ev-sec"><h2>Comentarios y recomendaciones <span class="gris">${notas.length || ''}</span></h2>
     ${notas.length ? `<ul class="lista ev-lista">${notas.map(b => `<li><p class="ev-txt">${esc(b.texto)}</p>${pie(b)}${borra(b) ? `<p class="pef-bot">${borra(b)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="gris chico">Todavía no hay comentarios.</p>'}
     ${forma(false)}</section>
@@ -1354,15 +1385,21 @@ function vEval(p) {
     ${acs.length ? `<ul class="lista ev-lista">${acs.map(acuerdo).join('')}</ul>` : '<p class="gris chico">Todavía no hay acuerdos.</p>'}
     ${forma(true)}</section>`;
 }
-/* Calificaciones del periodo: todos los alumnos con sus sumas. El administrador ve todo y nombra a las encargadas;
-   cada encargada ve su columna; asesor y sinodales ven los proyectos que evalúan. */
+/* Calificaciones del periodo: todos los alumnos con su barra y sus sumas. El administrador ve todo y nombra a las encargadas;
+   cada encargada ve solo lo que captura; asesor y sinodales ven los proyectos que evalúan. */
 function vCalif(periodo) {
   const dir = esDireccion(), ps = pefs().filter(p => p.periodo === periodo && enCalif(p)), sinAl = ps.filter(p => !p.alumnos.length).length;
+  const conNotas = ps.some(veEval), comps = Object.keys(COMPS).filter(k => conNotas || soyEncargo(periodo, k));
   const correos = [...new Set([...USUARIOS.filter(u => u.rol !== 'pendiente').map(u => u.correo), ...profes().map(x => x.correo)].filter(Boolean).map(c => c.toLowerCase()))].sort();
   const enc = Object.entries(COMPS).map(([k, t]) => { const e = encargo(periodo, k), x = e && profes().find(q => q.correo && q.correo.toLowerCase() === e.correo);
-    return `<label class="campo"><span>${t}</span>${dir ? `<input type="email" list="ev-correos" placeholder="Correo de quien lo captura" value="${esc(e?.correo || '')}" autocomplete="off" onchange="setEncargo('${k}',this)">` : `<b>${e ? esc(x ? x.nombre : e.correo) : '<span class="gris">Sin encargada</span>'}</b>`}</label>`; }).join('');
+    return `<label class="campo"><span>${punto(k)}${t}</span>${dir ? `<input type="email" list="ev-correos" placeholder="Correo de quien lo captura" value="${esc(e?.correo || '')}" autocomplete="off" onchange="setEncargo('${k}',this)">` : `<b>${e ? esc(x ? x.nombre : e.correo) : '<span class="gris">Sin encargada</span>'}</b>`}</label>`; }).join('');
+  const fila = (p, al, i) => { const ve = veEval(p), d = derivados(p, al), c = (k, cls = '') => `<td class="num ${cls}" ${ve ? `data-ev="${p.id}|${i}|${k}"` : ''}>${ve ? d[k] : ''}</td>`;
+    return `<tr><td><b>${esc(al)}</b></td><td>${ve ? `<a href="javascript:void 0" onclick="pefEval=${p.id};scrollTo(0,0);pintar()">${esc(p.titulo)}</a>` : esc(p.titulo)}</td>${conNotas ? c('mini', 'ev-mini') + PARCIALES.map(([k]) => c('s-' + k)).join('') : ''}${comps.map(k => `<td class="num">${soyEncargo(periodo, k) || ve ? ctrlPuntos(p, al, i, k) : ''}</td>`).join('')}${conNotas ? c('fin') : ''}</tr>`; };
+  const faltanMias = comps.filter(k => soyEncargo(periodo, k) && !dir).map(k => [k, ps.reduce((s, p) => s + p.alumnos.filter(al => puntosDe(p.id, al, k) == null).length, 0)]).filter(x => x[1]);
   return `<section class="ev-enc" aria-label="Quién captura los puntos">${enc}${dir ? `<datalist id="ev-correos">${correos.map(c => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}</section>
-  ${ps.some(p => p.alumnos.length) ? `<table class="compacta ev-t"><thead><tr><th>Alumno</th><th>Proyecto</th>${CAB_CALIF}</tr></thead><tbody>${ps.map(p => p.alumnos.map((al, i) => filaCalif(p, al, i, true)).join('')).join('')}</tbody></table>` : `<p class="gris">No hay alumnos por calificar en ${esc(periodo)}.</p>`}
+  ${faltanMias.length ? `<p class="ev-estado toca"><b>Te toca:</b> ${faltanMias.map(([k, n]) => `${n} ${n === 1 ? 'alumno' : 'alumnos'} sin capturar en ${COMPS[k]}`).join(' · ')}.</p>` : ''}
+  ${ps.some(p => p.alumnos.length) ? `<table class="compacta ev-t ev-periodo"><thead><tr><th>Alumno</th><th>Proyecto</th>${conNotas ? `<th>Avance sobre 100</th>${PARCIALES.map(([k, n]) => `<th class="num">${punto(k)}${n}</th>`).join('')}` : ''}${comps.map(k => `<th class="num">${punto(k)}${COMPS[k]}</th>`).join('')}${conNotas ? '<th class="num">Calificación</th>' : ''}</tr></thead><tbody>${ps.map(p => p.alumnos.map((al, i) => fila(p, al, i)).join('')).join('')}</tbody></table>
+  ${conNotas ? '<p class="chico gris ev-nota">Los parciales van sobre 100; la barra y la calificación final, en puntos sobre 100 (parciales 16, 24 y 40; CENEVAL y Ticket to Fly 10 cada uno).</p>' : ''}` : `<p class="gris">No hay alumnos por calificar en ${esc(periodo)}.</p>`}
   ${sinAl ? `<p class="chico falta ev-nota">${sinAl} ${sinAl === 1 ? 'proyecto no tiene' : 'proyectos no tienen'} alumnos capturados.</p>` : ''}`;
 }
 async function setNota(pid, i, par, lug, el) {
@@ -1372,15 +1409,17 @@ async function setNota(pid, i, par, lug, el) {
   const llave = { pef_id: pid, alumno: al, parcial: par, lugar: lug };
   S.evNotas = S.evNotas.filter(n => !(n.pef_id === pid && n.alumno === al && n.parcial === par && n.lugar === lug));
   if (v != null) S.evNotas.push({ ...llave, nota: v });
-  refrescaEval(p);
+  el.classList.toggle('toca', v == null); refrescaEval(p);
   await guardar(sb && (v == null ? sb.from('pef_notas').delete().match(llave) : sb.from('pef_notas').upsert({ ...llave, nota: v, capturado_por: miCorreo(), actualizado: new Date().toISOString() })));
 }
-async function setPuntos(pid, i, comp, el) {
-  const p = pefs().find(x => x.id === pid), al = p?.alumnos[i], v = el.value === '' ? null : +el.value;
+/* un clic marca; otro clic en el mismo botón lo deja sin capturar */
+async function setPuntos(pid, i, comp, n, el) {
+  const p = pefs().find(x => x.id === pid), al = p?.alumnos[i];
   if (!p || al == null || !soyEncargo(p.periodo, comp)) return;
-  const llave = { pef_id: pid, alumno: al, componente: comp };
-  S.evPuntos = S.evPuntos.filter(n => !(n.pef_id === pid && n.alumno === al && n.componente === comp));
+  const v = puntosDe(pid, al, comp) === n ? null : n, llave = { pef_id: pid, alumno: al, componente: comp };
+  S.evPuntos = S.evPuntos.filter(x => !(x.pef_id === pid && x.alumno === al && x.componente === comp));
   if (v != null) S.evPuntos.push({ ...llave, puntos: v });
+  for (const b of el.parentElement.children) { const on = +b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   refrescaEval(p);
   await guardar(sb && (v == null ? sb.from('pef_puntos').delete().match(llave) : sb.from('pef_puntos').upsert({ ...llave, puntos: v, capturado_por: miCorreo(), actualizado: new Date().toISOString() })));
 }

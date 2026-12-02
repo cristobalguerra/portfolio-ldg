@@ -1025,20 +1025,61 @@ main:has(> .ats), main:has(> .tablero) { max-width: none; }
 .aj-f b { display: table; }
 .pano-res.falta { color: var(--atencion); }
 
-/* ---------- PEF · evaluación ---------- */
-.ev-quien { flex-wrap: wrap; gap: 12px 36px; }
-.ev-sec { margin-top: 40px; }
-.ev-sec > h2 { font-size: 1.15rem; padding-bottom: 7px; border-bottom: 1px solid var(--tinta); margin-bottom: 6px; }
+/* ---------- PEF · evaluación ----------
+   Un color por cada parte de la calificación (los tres parciales, CENEVAL, Ticket to Fly): el mismo en la barra, en su renglón y en la tabla del periodo.
+   El amarillo queda para una sola cosa: lo que le toca llenar a quien mira. */
+:root { --c-p1: #2D5BFF; --c-p2: #7A3FF2; --c-final: #D6249F; --c-ceneval: #0A9B62; --c-ticket: #D9530B; --si: #087A4D; }
+.c-p1 { --c: var(--c-p1); } .c-p2 { --c: var(--c-p2); } .c-final { --c: var(--c-final); } .c-ceneval { --c: var(--c-ceneval); } .c-ticket { --c: var(--c-ticket); }
+.ev-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 8px; flex: none; }
+.ev-estado { background: var(--sutil); padding: 11px 14px; margin: 0 0 10px; font-size: .98rem; }
+.ev-estado:empty { display: none; }
+.ev-estado.toca { background: var(--amarillo); color: #000; }
+.ev-nota { margin-top: 10px; max-width: 76ch; }
+.ev-al { background: var(--campo); border: 1px solid var(--linea); padding: 22px 24px 14px; margin-top: 22px; }
+.ev-al-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 16px; }
+.ev-al-cab h2 { font-size: 1.6rem; line-height: 1.1; overflow-wrap: anywhere; }
+.ev-total { text-align: right; display: grid; justify-items: end; gap: 2px; }
+.ev-total .at-r { margin: 0; }
+.ev-total b { font-size: 2.6rem; font-weight: 800; font-stretch: 88%; line-height: 1; font-variant-numeric: tabular-nums; padding: 2px 6px 0; margin-right: -6px; }
+.ev-total b.listo { background: var(--amarillo); color: #000; }
+.ev-barra { display: flex; gap: 3px; height: 20px; }
+.ev-barra.mini { height: 10px; min-width: 150px; gap: 2px; }
+.ev-seg { min-width: 0; background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.ev-seg i { display: block; height: 100%; background: var(--c); transition: width .25s ease-out; }
+.ev-barra-pie { display: flex; gap: 3px; margin: 6px 0 18px; font-family: var(--mono); font-size: .62rem; text-transform: uppercase; letter-spacing: .02em; line-height: 1.35; }
+.ev-barra-pie span { min-width: 0; overflow-wrap: anywhere; }
+.ev-barra-pie b { display: block; font-weight: 400; color: var(--gris); }
 .ev-t td { vertical-align: middle; font-variant-numeric: tabular-nums; }
-.ev-t td.ev-r { font-weight: 700; }
-.ev-t input[type=number] { width: 86px; text-align: right; border: 1px solid var(--linea); border-radius: 4px; padding: 5px 8px; background: var(--campo); }
-.ev-t select, .ev-enc input, .ev-form textarea, .ev-form select { border: 1px solid var(--linea); border-radius: 4px; padding: 6px 9px; background: var(--campo); }
-.ev-nota { margin-top: 10px; max-width: 72ch; }
+.ev-cuenta td:first-child { white-space: nowrap; width: 26%; }
+.ev-cuenta td:first-child .clave { display: block; margin-left: 18px; }
+.ev-cuenta td:last-child, .ev-cuenta th:last-child { padding-right: 0; }
+.ev-cuenta tfoot td { border-top: 2px solid var(--tinta); border-bottom: 0; font-weight: 700; font-size: 1.1rem; padding-top: 12px; }
+.ev-quien-n { display: block; font-family: var(--sans); font-size: .9rem; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--tinta); margin-bottom: 3px; }
+.ev-quien-n.tu { display: table; margin-left: auto; background: var(--amarillo); color: #000; padding: 1px 6px; }
+.ev-in { width: 96px; text-align: right; border: 1px solid var(--linea); border-radius: 4px; padding: 7px 9px; background: var(--fondo); font-weight: 600; }
+.ev-in.toca { background: var(--amarillo); border-color: #000; color: #000; }
+.ev-in.toca::placeholder { color: rgba(0, 0, 0, .6); font-weight: 400; }
+.ev-in:focus-visible { outline: 2px solid var(--tinta); outline-offset: 1px; }
+.ev-pend { display: inline-block; font-family: var(--mono); font-size: .62rem; text-transform: uppercase; letter-spacing: .02em; color: var(--gris); border: 1px dashed var(--gris); border-radius: 99px; padding: 3px 8px; white-space: nowrap; }
+.ev-chip { display: inline-block; font-family: var(--mono); font-size: .66rem; text-transform: uppercase; letter-spacing: .02em; color: #fff; padding: 4px 9px; white-space: nowrap; }
+.ev-chip.si { background: var(--si); } .ev-chip.no { background: var(--atencion); }
+.ev-sn { display: inline-flex; flex-wrap: nowrap; }
+.ev-sn button { white-space: nowrap; }
+.ev-sn button.si.on, .ev-sn button.si.on:hover { background: var(--si) !important; border-color: var(--si) !important; color: #fff !important; }
+.ev-sn button.no.on, .ev-sn button.no.on:hover { background: var(--atencion) !important; border-color: var(--atencion) !important; color: #fff !important; }
+.ev-periodo th .ev-dot { margin-right: 6px; }
+.ev-periodo td.ev-mini { text-align: left; }
+.ev-sec { margin-top: 44px; }
+.ev-sec > h2 { font-size: 1.15rem; padding-bottom: 7px; border-bottom: 1px solid var(--tinta); margin-bottom: 6px; }
+.ev-enc input, .ev-form textarea, .ev-form select { border: 1px solid var(--linea); border-radius: 4px; padding: 6px 9px; background: var(--campo); }
 .ev-form { display: grid; gap: 8px; max-width: 640px; margin-top: 16px; }
 .ev-form textarea { width: 100%; padding: 8px 9px; }
 .ev-lista li { display: grid; gap: 5px; padding: 12px 0; }
 .ev-txt { max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ev-firmas { font-size: .88rem; }
-.ev-enc { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 36px; max-width: 920px; margin-bottom: 28px; }
-.ev-enc .campo { grid-template-columns: 150px 1fr; }
-@media print { .ev-form, .ev-lista button { display: none !important; } }
+.ev-enc { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 36px; max-width: 980px; margin-bottom: 24px; }
+.ev-enc .campo { grid-template-columns: 190px 1fr; }
+.ev-enc .campo > span { display: flex; align-items: center; }
+@media (max-width: 700px) { .ev-al { padding: 16px 14px 10px; } .ev-barra-pie { display: none; } .ev-barra { margin-bottom: 14px; } .ev-total b { font-size: 2rem; } }
+@media (prefers-reduced-motion: reduce) { .ev-seg i { transition: none; } }
+@media print { .ev-form, .ev-lista button { display: none !important; } .ev-seg, .ev-seg i, .ev-dot, .ev-chip, .ev-estado.toca { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
