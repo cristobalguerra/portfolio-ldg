@@ -1024,3 +1024,21 @@ main:has(> .ats), main:has(> .tablero) { max-width: none; }
 .aj-f b { display: inline-block; background: var(--amarillo); color: #000; padding: 3px 7px 0; margin-bottom: 4px; }
 .aj-f b { display: table; }
 .pano-res.falta { color: var(--atencion); }
+
+/* ---------- PEF · evaluación ---------- */
+.ev-quien { flex-wrap: wrap; gap: 12px 36px; }
+.ev-sec { margin-top: 40px; }
+.ev-sec > h2 { font-size: 1.15rem; padding-bottom: 7px; border-bottom: 1px solid var(--tinta); margin-bottom: 6px; }
+.ev-t td { vertical-align: middle; font-variant-numeric: tabular-nums; }
+.ev-t td.ev-r { font-weight: 700; }
+.ev-t input[type=number] { width: 86px; text-align: right; border: 1px solid var(--linea); border-radius: 4px; padding: 5px 8px; background: var(--campo); }
+.ev-t select, .ev-enc input, .ev-form textarea, .ev-form select { border: 1px solid var(--linea); border-radius: 4px; padding: 6px 9px; background: var(--campo); }
+.ev-nota { margin-top: 10px; max-width: 72ch; }
+.ev-form { display: grid; gap: 8px; max-width: 640px; margin-top: 16px; }
+.ev-form textarea { width: 100%; padding: 8px 9px; }
+.ev-lista li { display: grid; gap: 5px; padding: 12px 0; }
+.ev-txt { max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ev-firmas { font-size: .88rem; }
+.ev-enc { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 36px; max-width: 920px; margin-bottom: 28px; }
+.ev-enc .campo { grid-template-columns: 150px 1fr; }
+@media print { .ev-form, .ev-lista button { display: none !important; } }

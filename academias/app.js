@@ -3,7 +3,7 @@
    Sin él, usa data.js y guarda las capturas en este navegador. */
 const CFG = new URLSearchParams(location.search).has('local') ? null : window.SUPABASE || null;
 const LS = 'ldvn-capturas-v1';
-const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [], etiquetas: [], matEtq: [], profEtq: [], alcances: {}, proyectos: [], actividades: [] };
+const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [], etiquetas: [], matEtq: [], profEtq: [], alcances: {}, proyectos: [], actividades: [], evNotas: [], evPuntos: [], evEncargos: [], evBitacora: [] };
 const LDG = 'LDG 2021', LDVN = 'LDVN 2027';
 const ROLES = { direccion: 'Admin', lider: 'Líder de academia', profesor: 'Profesor', escolares: 'Servicios Escolares', pendiente: 'Sin rol' };
 
@@ -15,6 +15,7 @@ let ALC_OK = true;   // false mientras la base no tenga la tabla de alcances por
 let ETQ_OK = true;   // false mientras la base no tenga las tablas de etiquetas
 let PREMIOS_OK = true;   // false mientras la base no tenga la tabla de premios
 let PEF_OK = true;    // false mientras la base no tenga la tabla de proyectos PEF
+let EVAL_OK = true;   // false mientras la base no tenga las tablas de evaluación del PEF
 let TABLERO = true;   // false mientras la base no tenga las tablas del tablero de profesores
 
 const $ = id => document.getElementById(id);
@@ -58,10 +59,11 @@ function traer() {
     t('imparte'), t('cursos'), t('ejemplos').order('id'), t('juntas').order('fecha'), t('acuerdos').order('id'), t('firmas').order('firmado_en'),
     t('profesores').order('nombre'), t('academia_profesores'), t('pef_proyectos').order('id'), t('premios').order('anio', { ascending: false }).order('id', { ascending: false }),
     t('etiquetas').order('nombre'), t('materia_etiquetas'), t('profesor_etiquetas'), t('alcances'), t('proyectos').order('id'), t('actividades').order('fecha'),
-    t('usuarios').order('correo'), t('invitaciones').order('correo')]);
+    t('usuarios').order('correo'), t('invitaciones').order('correo'),
+    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en')]);
 }
 async function cargarRemoto() { armar(await traer()); }
-function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv]) {
+function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF]) {
   const err = [ac, ma, eq, en, ca, re].find(x => x.error);
   if (err) throw err.error;
   S = structuredClone(VACIO);
@@ -90,6 +92,9 @@ function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm,
   S.miembros = TABLERO ? mi.data.map(x => ({ academia_id: x.academia_id, profesor_id: x.profesor_id })) : [];
   PEF_OK = !pf.error; S.pef = PEF_OK ? pf.data : [];
   PREMIOS_OK = !pm.error; S.premios = PREMIOS_OK ? pm.data : [];
+  EVAL_OK = PEF_OK && ![evN, evP, evE, evB, evF].some(x => x.error);
+  S.evNotas = EVAL_OK ? evN.data.map(n => ({ ...n, nota: +n.nota })) : []; S.evPuntos = EVAL_OK ? evP.data.map(n => ({ ...n, puntos: +n.puntos })) : []; S.evEncargos = EVAL_OK ? evE.data : [];
+  S.evBitacora = EVAL_OK ? evB.data.map(b => ({ ...b, firmas: evF.data.filter(f => f.bitacora_id === b.id) })) : [];
   ETQ_OK = !et.error && !me.error && !pe.error;
   S.etiquetas = ETQ_OK ? et.data.map(e => ({ id: e.id, nombre: e.nombre })) : []; S.matEtq = ETQ_OK ? me.data : []; S.profEtq = ETQ_OK ? pe.data : [];
   ALC_OK = !al.error; S.alcances = {}; if (ALC_OK) for (const r of al.data) S.alcances[r.anio] = r.texto;
@@ -1163,6 +1168,8 @@ const puedePefEditar = p => PEF_OK && (esDireccion() || (!!YO.correo && p.creado
 const profDe = id => profes().find(x => x.id === id) || null;
 
 function vPef() {
+  const abierto = pefEval != null && pefs().find(x => x.id === pefEval);
+  if (abierto && veEval(abierto)) return vEval(abierto);
   const dir = esDireccion() && PEF_OK, actual = periodoActual().nombre;
   const periodos = [...new Set([actual, ...pefs().map(p => p.periodo)])];
   if (!pefPeriodo || !periodos.includes(pefPeriodo)) pefPeriodo = periodos.includes(actual) && pefs().some(p => p.periodo === actual) ? actual : (pefs().length ? pefs()[pefs().length - 1].periodo : actual);
@@ -1194,7 +1201,7 @@ function vPef() {
         ${p.alumnos.length ? `<p class="pef-al">${p.alumnos.map(esc).join(' · ')}</p>` : '<p class="pef-al gris">Sin alumnos capturados</p>'}
         ${p.resumen ? `<p class="pef-res">${esc(p.resumen)}</p>` : ''}
         ${premiosDePef(p.id).map(x => `<p class="sello"><a href="#premios">${esc([x.distincion, x.premio, x.anio].filter(Boolean).join(' · '))}</a></p>`).join('')}
-        <p class="chico pef-ac">${/^https?:\/\//i.test(p.liga) ? `<a href="${esc(p.liga)}" target="_blank" rel="noopener">Ver documento</a>` : ''}${puedePefEditar(p) ? `<a href="javascript:void 0" onclick="pefEdita=${p.id};pefNuevo=false;pintar()">Editar</a>` : ''}</p></div>
+        <p class="chico pef-ac">${/^https?:\/\//i.test(p.liga) ? `<a href="${esc(p.liga)}" target="_blank" rel="noopener">Ver documento</a>` : ''}${veEval(p) ? `<a href="javascript:void 0" onclick="pefEval=${p.id};scrollTo(0,0);pintar()">Evaluación${avanceEval(p)}</a>` : ''}${puedePefEditar(p) ? `<a href="javascript:void 0" onclick="pefEdita=${p.id};pefNuevo=false;pintar()">Editar</a>` : ''}</p></div>
       <div class="lugares">${LUGARES.map(l => lugar(p, l)).join('')}</div>
     </article>`);
   const q = norm(buscaPef);
@@ -1207,9 +1214,12 @@ function vPef() {
       <p class="chico gris pista-p">Arrastra a un profesor al lugar de asesor o sinodal, o usa «+ Asignar» en el proyecto.</p>`
       : '<p class="gris chico">El banco de profesores está vacío. Dalos de alta en Academias → Tablero.</p>'}
   </section>`;
-  return `<div class="encabezado"><h1>PEF</h1><div class="acciones-acad">
+  const conCalif = veCalif(pefPeriodo), pestanas = !conCalif ? '' : `<div class="segmento" role="group" aria-label="Qué ver"><button class="${pefTab === 'proyectos' ? 'on' : ''}" onclick="pefTab='proyectos';pintar()">Proyectos</button><button class="${pefTab === 'calif' ? 'on' : ''}" onclick="pefTab='calif';pintar()">Calificaciones</button></div>`;
+  const selPeriodo = periodos.length > 1 ? `<select aria-label="Periodo" onchange="pefPeriodo=this.value;pintar()">${periodos.map(x => `<option ${x === pefPeriodo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<span class="at-0">${esc(pefPeriodo)}</span>`;
+  if (conCalif && pefTab === 'calif') return `<div class="encabezado"><h1>PEF</h1><div class="acciones-acad">${pestanas}${selPeriodo}</div></div>${vCalif(pefPeriodo)}`;
+  return `<div class="encabezado"><h1>PEF</h1><div class="acciones-acad">${pestanas}
       ${puedePefAlta() && !pefNuevo ? `<button type="button" class="suave" onclick="pefNuevo=true;pefEdita=null;pintar();document.querySelector('.pef-form input')?.focus()">Nuevo proyecto</button>` : ''}
-      ${periodos.length > 1 ? `<select aria-label="Periodo" onchange="pefPeriodo=this.value;pintar()">${periodos.map(x => `<option ${x === pefPeriodo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<span class="at-0">${esc(pefPeriodo)}</span>`}
+      ${selPeriodo}
     </div></div>
   ${ps.length && (conAsesor < ps.length || conSin < ps.length) ? `<p class="pano-res falta">${[conAsesor < ps.length ? `${ps.length - conAsesor} sin asesor` : '', conSin < ps.length ? `${ps.length - conSin} sin sus dos sinodales` : ''].filter(Boolean).join(' · ')}</p>` : ''}
   ${!PEF_OK ? '<p class="nota-p">El apartado de PEF todavía no está activado en la base.</p>' : ''}
@@ -1255,7 +1265,161 @@ async function bajaPef(id) {
   const p = pefs().find(x => x.id === id);
   if (!p || !puedePefEditar(p) || !confirm(`¿Eliminar el proyecto «${p.titulo}»?`)) return;
   if (await guardar(sb && sb.from('pef_proyectos').delete().eq('id', id)) === false) return;
-  S.pef = S.pef.filter(x => x.id !== id); pefEdita = null; if (!sb) guardar(); pintar();
+  S.pef = S.pef.filter(x => x.id !== id); pefEdita = null;
+  for (const k of ['evNotas', 'evPuntos', 'evBitacora']) S[k] = S[k].filter(x => x.pef_id !== id);   // en la base se van solos con el proyecto
+  if (!sb) guardar(); pintar();
+}
+
+/* ---------- PEF: evaluación ----------
+   Cada proyecto en etapa PEF tiene su hoja: el asesor (50 %) y los dos sinodales (25 % cada uno) califican a cada alumno
+   en los tres parciales, y la plataforma hace las sumas. El proyecto vale 80 puntos (P1 20 % · P2 30 % · Final 50 %);
+   CENEVAL + asesorías y Ticket to Fly valen 10 cada uno y los captura la persona encargada del periodo.
+   A la hoja entran el asesor, los sinodales y el administrador; ahí mismo dejan comentarios, recomendaciones y acuerdos firmados. */
+const PARCIALES = [['p1', 'Parcial 1', .2, 'Alineación'], ['p2', 'Parcial 2', .3, 'Validación'], ['final', 'Final', .5, 'Disertación']];
+const PESOS = { asesor: .5, sinodal1: .25, sinodal2: .25 };
+const LUGAR_DE = { asesor_id: 'asesor', sinodal1_id: 'sinodal1', sinodal2_id: 'sinodal2' };
+const COMPS = { ceneval: 'CENEVAL + asesorías', ticket: 'Ticket to Fly' };
+const TIPOS_BIT = { comentario: 'Comentario', recomendacion: 'Recomendación' };
+const MOMENTOS = { general: 'General', p1: 'Parcial 1', p2: 'Parcial 2', final: 'Final' };
+let pefEval = null, pefTab = 'proyectos';
+const miCorreo = () => (YO.correo || '').toLowerCase();
+const miLugar = p => { const yo = miProfesor(), l = yo && LUGARES.find(([c]) => p[c] === yo.id); return l ? LUGAR_DE[l[0]] : null; };
+const veEval = p => EVAL_OK && p.etapa === 'pef' && (esDireccion() || !!miLugar(p));
+const encargo = (periodo, comp) => S.evEncargos.find(e => e.periodo === periodo && e.componente === comp) || null;
+const soyEncargo = (periodo, comp) => EVAL_OK && (esDireccion() || (!!YO.correo && encargo(periodo, comp)?.correo === miCorreo()));
+const enCalif = p => p.etapa === 'pef' && (veEval(p) || Object.keys(COMPS).some(c => soyEncargo(p.periodo, c)));
+const veCalif = periodo => EVAL_OK && pefs().some(p => p.periodo === periodo && enCalif(p));
+const notaDe = (pid, al, par, lug) => S.evNotas.find(n => n.pef_id === pid && n.alumno === al && n.parcial === par && n.lugar === lug)?.nota ?? null;
+const puntosDe = (pid, al, comp) => S.evPuntos.find(n => n.pef_id === pid && n.alumno === al && n.componente === comp)?.puntos ?? null;
+const n1 = v => (v == null ? '—' : (Math.round(v * 10) / 10).toLocaleString('es-MX', { maximumFractionDigits: 1 }));
+/* la calificación de un alumno: un parcial solo cuenta cuando ya lo calificaron los tres evaluadores */
+function califDe(p, al) {
+  const r = { faltan: 0 };
+  for (const [k] of PARCIALES) {
+    const vs = Object.keys(PESOS).map(l => notaDe(p.id, al, k, l));
+    r.faltan += vs.filter(v => v == null).length;
+    r[k] = vs.some(v => v == null) ? null : Object.keys(PESOS).reduce((s, l, i) => s + vs[i] * PESOS[l], 0);
+  }
+  r.proyecto = PARCIALES.some(([k]) => r[k] == null) ? null : PARCIALES.reduce((s, [k, , w]) => s + r[k] * w, 0) * .8;
+  for (const c in COMPS) r[c] = puntosDe(p.id, al, c);
+  r.total = r.proyecto == null || r.ceneval == null || r.ticket == null ? null : r.proyecto + r.ceneval + r.ticket;
+  return r;
+}
+const avanceEval = p => { const t = p.alumnos.length * 9, f = p.alumnos.reduce((s, al) => s + califDe(p, al).faltan, 0); return !t ? '' : f ? ` · ${t - f} de ${t} notas` : ' · completa'; };
+const CAB_CALIF = `${PARCIALES.map(([, n]) => `<th class="num">${n}</th>`).join('')}<th class="num">Proyecto · 80</th>${Object.values(COMPS).map(t => `<th class="num">${t} · 10</th>`).join('')}<th class="num">Total</th>`;
+/* el renglón de un alumno con sus sumas; los puntos son un selector para quien los captura */
+function filaCalif(p, al, i, conProyecto) {
+  const r = califDe(p, al), ve = veEval(p), c = (k, cls = '') => `<td class="num ${cls}" ${ve ? `data-ev="${p.id}|${i}|${k}"` : ''}>${ve ? n1(r[k]) : ''}</td>`;
+  const pts = k => !soyEncargo(p.periodo, k) ? c(k)
+    : `<td class="num"><select aria-label="${COMPS[k]} de ${esc(al)}" onchange="setPuntos(${p.id},${i},'${k}',this)"><option value="">Sin capturar</option><option value="10" ${r[k] === 10 ? 'selected' : ''}>Logró · 10</option><option value="0" ${r[k] === 0 ? 'selected' : ''}>No logró · 0</option>${r[k] != null && r[k] !== 10 && r[k] !== 0 ? `<option value="${r[k]}" selected>${n1(r[k])}</option>` : ''}</select></td>`;
+  return `<tr><td>${esc(al)}</td>${conProyecto ? `<td>${ve ? `<a href="javascript:void 0" onclick="pefEval=${p.id};scrollTo(0,0);pintar()">${esc(p.titulo)}</a>` : esc(p.titulo)}</td>` : ''}${PARCIALES.map(([k]) => c(k)).join('')}${c('proyecto')}${Object.keys(COMPS).map(pts).join('')}${c('total', 'ev-r')}</tr>`;
+}
+/* tras una captura se actualizan las sumas en su lugar: repintar todo le quitaría el cursor a quien va de casilla en casilla */
+function refrescaEval(p) {
+  p.alumnos.forEach((al, i) => { const r = califDe(p, al);
+    for (const c of document.querySelectorAll(`[data-ev^="${p.id}|${i}|"]`)) c.textContent = n1(r[c.dataset.ev.split('|')[2]]); });
+}
+function vEval(p) {
+  const dir = esDireccion(), yo = miLugar(p), puede = l => dir || yo === l;
+  const equipo = LUGARES.map(([c]) => profDe(p[c])).filter(Boolean);
+  const quien = LUGARES.map(([c, rot]) => { const x = profDe(p[c]); return `<div><dt>${rot} · ${PESOS[LUGAR_DE[c]] * 100} %</dt><dd>${x ? esc(x.nombre) : '<span class="falta">Sin asignar</span>'}</dd></div>`; }).join('');
+  const captura = ([k, nombre, w, que]) => `<section class="ev-sec"><h2>${nombre} <span class="gris">${que} · ${w * 100} % del proyecto</span></h2>
+    <table class="compacta ev-t"><thead><tr><th>Alumno</th>${LUGARES.map(([, rot]) => `<th class="num">${rot}</th>`).join('')}<th class="num">${nombre}</th></tr></thead><tbody>
+    ${p.alumnos.map((al, i) => `<tr><td>${esc(al)}</td>${Object.keys(PESOS).map((l, j) => { const v = notaDe(p.id, al, k, l);
+      return `<td class="num">${puede(l) ? `<input type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${v ?? ''}" aria-label="${LUGARES[j][1]}: ${nombre} de ${esc(al)}" onchange="setNota(${p.id},${i},'${k}','${l}',this)">` : n1(v)}</td>`; }).join('')}<td class="num ev-r" data-ev="${p.id}|${i}|${k}">${n1(califDe(p, al)[k])}</td></tr>`).join('')}
+    </tbody></table></section>`;
+  const bit = S.evBitacora.filter(b => b.pef_id === p.id), notas = bit.filter(b => b.tipo !== 'acuerdo'), acs = bit.filter(b => b.tipo === 'acuerdo');
+  const pie = b => `<span class="clave">${esc([b.nombre || b.autor, b.tipo === 'acuerdo' ? '' : TIPOS_BIT[b.tipo], MOMENTOS[b.parcial], fecha(b.creado)].filter(Boolean).join(' · '))}</span>`;
+  const borra = b => (dir || (b.autor === miCorreo() && !b.firmas.length) ? `<button type="button" class="suave mini" onclick="bajaBitacora(${b.id})">Eliminar</button>` : '');
+  const opciones = o => Object.entries(o).map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
+  const forma = acuerdo => `<form class="ev-form" onsubmit="altaBitacora(event,${p.id},${acuerdo})">
+    <textarea name="texto" rows="3" required aria-label="${acuerdo ? 'Nuevo acuerdo' : 'Nuevo comentario o recomendación'}" placeholder="${acuerdo ? 'Qué se acordó con el equipo' : 'Comentario o recomendación para el equipo'}"></textarea>
+    <p class="pef-bot">${acuerdo ? '' : `<select name="tipo" aria-label="Tipo">${opciones(TIPOS_BIT)}</select>`}<select name="parcial" aria-label="Momento">${opciones(MOMENTOS)}</select><button>${acuerdo ? 'Registrar acuerdo' : 'Agregar'}</button></p></form>`;
+  const acuerdo = b => { const firme = b.firmas.some(f => (f.correo || '').toLowerCase() === miCorreo()), faltan = equipo.filter(x => !b.firmas.some(f => x.correo && (f.correo || '').toLowerCase() === x.correo.toLowerCase()));
+    return `<li><p class="ev-txt">${esc(b.texto)}</p>${pie(b)}
+      <p class="ev-firmas">${b.firmas.length ? 'Firmaron: ' + b.firmas.map(f => `${esc(f.nombre || f.correo || 'Sin nombre')} (${fecha(f.firmado_en)})`).join(' · ') : '<span class="gris">Nadie ha firmado</span>'}${faltan.length ? ` <span class="falta">Falta: ${faltan.map(x => esc(x.nombre)).join(', ')}</span>` : ''}</p>
+      <p class="pef-bot">${firme ? '' : `<button type="button" class="mini" onclick="firmarAcuerdo(${b.id})">Firmar</button>`}${borra(b)}</p></li>`; };
+  return `<p class="volver no-imprime"><a href="javascript:void 0" onclick="pefEval=null;pintar()">← PEF · ${esc(p.periodo)}</a></p>
+  <div class="encabezado"><div><p class="at-r">Evaluación · PEF · ${esc(p.periodo)}</p><h1>${esc(p.titulo)}</h1></div></div>
+  <dl class="datos ev-quien">${quien}</dl>
+  ${!p.alumnos.length ? '<p class="nota-p">Este proyecto no tiene alumnos capturados. Agrégalos desde «Editar» en la lista de proyectos para poder calificar.</p>' : `
+  <section class="ev-sec"><h2>Calificación <span class="gris">sobre 100</span></h2>
+    <table class="compacta ev-t"><thead><tr><th>Alumno</th>${CAB_CALIF}</tr></thead><tbody>${p.alumnos.map((al, i) => filaCalif(p, al, i, false)).join('')}</tbody></table>
+    <p class="chico gris ev-nota">Cada parcial aparece cuando ya lo calificaron el asesor y los dos sinodales. El total aparece cuando además están los puntos de CENEVAL + asesorías y de Ticket to Fly.</p></section>
+  ${PARCIALES.map(captura).join('')}`}
+  <section class="ev-sec"><h2>Comentarios y recomendaciones <span class="gris">${notas.length || ''}</span></h2>
+    ${notas.length ? `<ul class="lista ev-lista">${notas.map(b => `<li><p class="ev-txt">${esc(b.texto)}</p>${pie(b)}${borra(b) ? `<p class="pef-bot">${borra(b)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="gris chico">Todavía no hay comentarios.</p>'}
+    ${forma(false)}</section>
+  <section class="ev-sec"><h2>Acuerdos <span class="gris">${acs.length || ''}</span></h2>
+    ${acs.length ? `<ul class="lista ev-lista">${acs.map(acuerdo).join('')}</ul>` : '<p class="gris chico">Todavía no hay acuerdos.</p>'}
+    ${forma(true)}</section>`;
+}
+/* Calificaciones del periodo: todos los alumnos con sus sumas. El administrador ve todo y nombra a las encargadas;
+   cada encargada ve su columna; asesor y sinodales ven los proyectos que evalúan. */
+function vCalif(periodo) {
+  const dir = esDireccion(), ps = pefs().filter(p => p.periodo === periodo && enCalif(p)), sinAl = ps.filter(p => !p.alumnos.length).length;
+  const correos = [...new Set([...USUARIOS.filter(u => u.rol !== 'pendiente').map(u => u.correo), ...profes().map(x => x.correo)].filter(Boolean).map(c => c.toLowerCase()))].sort();
+  const enc = Object.entries(COMPS).map(([k, t]) => { const e = encargo(periodo, k), x = e && profes().find(q => q.correo && q.correo.toLowerCase() === e.correo);
+    return `<label class="campo"><span>${t}</span>${dir ? `<input type="email" list="ev-correos" placeholder="Correo de quien lo captura" value="${esc(e?.correo || '')}" autocomplete="off" onchange="setEncargo('${k}',this)">` : `<b>${e ? esc(x ? x.nombre : e.correo) : '<span class="gris">Sin encargada</span>'}</b>`}</label>`; }).join('');
+  return `<section class="ev-enc" aria-label="Quién captura los puntos">${enc}${dir ? `<datalist id="ev-correos">${correos.map(c => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}</section>
+  ${ps.some(p => p.alumnos.length) ? `<table class="compacta ev-t"><thead><tr><th>Alumno</th><th>Proyecto</th>${CAB_CALIF}</tr></thead><tbody>${ps.map(p => p.alumnos.map((al, i) => filaCalif(p, al, i, true)).join('')).join('')}</tbody></table>` : `<p class="gris">No hay alumnos por calificar en ${esc(periodo)}.</p>`}
+  ${sinAl ? `<p class="chico falta ev-nota">${sinAl} ${sinAl === 1 ? 'proyecto no tiene' : 'proyectos no tienen'} alumnos capturados.</p>` : ''}`;
+}
+async function setNota(pid, i, par, lug, el) {
+  const p = pefs().find(x => x.id === pid), al = p?.alumnos[i], t = el.value.trim(), v = t === '' ? null : Math.round(+t * 100) / 100;
+  if (!p || al == null || !(esDireccion() || miLugar(p) === lug)) return;
+  if (v != null && !(v >= 0 && v <= 100)) { el.value = notaDe(pid, al, par, lug) ?? ''; return aviso('La calificación va de 0 a 100'); }
+  const llave = { pef_id: pid, alumno: al, parcial: par, lugar: lug };
+  S.evNotas = S.evNotas.filter(n => !(n.pef_id === pid && n.alumno === al && n.parcial === par && n.lugar === lug));
+  if (v != null) S.evNotas.push({ ...llave, nota: v });
+  refrescaEval(p);
+  await guardar(sb && (v == null ? sb.from('pef_notas').delete().match(llave) : sb.from('pef_notas').upsert({ ...llave, nota: v, capturado_por: miCorreo(), actualizado: new Date().toISOString() })));
+}
+async function setPuntos(pid, i, comp, el) {
+  const p = pefs().find(x => x.id === pid), al = p?.alumnos[i], v = el.value === '' ? null : +el.value;
+  if (!p || al == null || !soyEncargo(p.periodo, comp)) return;
+  const llave = { pef_id: pid, alumno: al, componente: comp };
+  S.evPuntos = S.evPuntos.filter(n => !(n.pef_id === pid && n.alumno === al && n.componente === comp));
+  if (v != null) S.evPuntos.push({ ...llave, puntos: v });
+  refrescaEval(p);
+  await guardar(sb && (v == null ? sb.from('pef_puntos').delete().match(llave) : sb.from('pef_puntos').upsert({ ...llave, puntos: v, capturado_por: miCorreo(), actualizado: new Date().toISOString() })));
+}
+async function setEncargo(comp, el) {
+  if (!esDireccion()) return;
+  const correo = el.value.trim().toLowerCase(), llave = { periodo: pefPeriodo, componente: comp };
+  if (correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { el.value = encargo(pefPeriodo, comp)?.correo || ''; return aviso('Escribe un correo válido'); }
+  S.evEncargos = S.evEncargos.filter(e => !(e.periodo === pefPeriodo && e.componente === comp));
+  if (correo) S.evEncargos.push({ ...llave, correo });
+  await guardar(sb && (correo ? sb.from('pef_encargos').upsert({ ...llave, correo }) : sb.from('pef_encargos').delete().match(llave)));
+  pintar();
+}
+async function altaBitacora(ev, pid, acuerdo) {
+  ev.preventDefault();
+  const f = ev.target, p = pefs().find(x => x.id === pid), texto = f.texto.value.trim();
+  if (!p || !veEval(p) || !texto) return;
+  const fila = { pef_id: pid, tipo: acuerdo ? 'acuerdo' : f.tipo.value, parcial: f.parcial.value, texto, nombre: YO.nombre || miProfesor()?.nombre || '' };
+  const nueva = await crear('pef_bitacora', fila);
+  if (!nueva) return;
+  S.evBitacora.push({ autor: miCorreo(), creado: new Date().toISOString(), ...nueva, firmas: [] }); if (!sb) guardar();
+  pintar();
+}
+async function bajaBitacora(id) {
+  const b = S.evBitacora.find(x => x.id === id);
+  if (!b || !confirm(b.tipo === 'acuerdo' ? '¿Eliminar este acuerdo?' : '¿Eliminar este comentario?')) return;
+  if (await guardar(sb && sb.from('pef_bitacora').delete().eq('id', id)) === false) return;
+  S.evBitacora = S.evBitacora.filter(x => x.id !== id); if (!sb) guardar(); pintar();
+}
+/* la firma queda con la sesión de quien firma y la hora; no se retira */
+async function firmarAcuerdo(id) {
+  const b = S.evBitacora.find(x => x.id === id);
+  if (!b || b.tipo !== 'acuerdo' || !confirm('¿Firmar este acuerdo? La firma queda registrada con tu cuenta y no se puede retirar.')) return;
+  const f = { bitacora_id: id, nombre: YO.nombre || miProfesor()?.nombre || '' };
+  if (sb) {
+    const { data, error } = await sb.from('pef_firmas').insert(f).select().single();
+    if (error) return aviso('No se guardó: ' + error.message);
+    b.firmas.push(data);
+  } else { b.firmas.push({ ...f, correo: miCorreo(), firmado_en: new Date().toISOString() }); guardar(); }
+  pintar();
 }
 
 /* ---------- proyectos asignados ----------
