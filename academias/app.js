@@ -258,6 +258,7 @@ const sbPrevia = real => new Proxy(real, { get(t, k) {
   if (k === 'rpc') return mudo();
   if (k === 'storage') return { from: b => new Proxy(t.storage.from(b), { get: (q, m) => (['upload', 'remove', 'move', 'copy', 'update'].includes(m) ? mudo() : paso(q, m)) }) };
   return paso(t, k); } });
+let ADM_PREVIA = [];
 function personasPrevia() {
   const lid = [];
   for (const a of D.academias) for (const l of lideresDe(a)) {
@@ -265,17 +266,22 @@ function personasPrevia() {
     lid.push({ v: `l:${a.id}:${lid.length}`, t: `${l} · ${a.nombre}`, yo: { rol: 'lider', academia: a.id, nombre: p ? p.nombre : l, profId: p ? p.id : null, correo: (p && p.correo) || '' } });
   }
   const pro = [...profes()].sort((x, y) => x.nombre.localeCompare(y.nombre, 'es')).map(p => ({ v: `p:${p.id}`, t: p.nombre, yo: { rol: 'profesor', academia: null, nombre: p.nombre, profId: p.id, correo: p.correo || '' } }));
-  return { lid, pro };
+  /* los otros administradores: la lista solo se conoce con la sesión real, así que se guarda al entrar a una vista previa */
+  if (!YO_REAL) { const yo = (YO.correo || '').toLowerCase();
+    ADM_PREVIA = [...new Set([...INVITACIONES, ...USUARIOS].filter(u => u.rol === 'direccion' && u.correo).map(u => u.correo.toLowerCase()))].filter(c => c !== yo).sort(); }
+  const adm = ADM_PREVIA.map(c => { const p = profes().find(x => (x.correo || '').toLowerCase() === c), nombre = p ? p.nombre : c.split('@')[0].split(/[._]/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    return { v: `d:${c}`, t: nombre, yo: { rol: 'direccion', academia: null, nombre, profId: p ? p.id : null, correo: c } }; });
+  return { lid, pro, adm };
 }
 function selectorPrevia() {
   if (!duenoReal() || !D) return '';
   const g = personasPrevia(), ops = l => l.map(o => `<option value="${o.v}" ${YO.previa === o.v ? 'selected' : ''}>${esc(o.t)}</option>`).join('');
-  return `<select class="ver-como" aria-label="Ver la plataforma como otra persona" onchange="verComo(this.value)"><option value="">${YO_REAL ? 'Volver a mi vista' : 'Ver como…'}</option><optgroup label="Líderes de academia">${ops(g.lid)}</optgroup><optgroup label="Profesores">${ops(g.pro)}</optgroup></select>`;
+  return `<select class="ver-como" aria-label="Ver la plataforma como otra persona" onchange="verComo(this.value)"><option value="">${YO_REAL ? 'Volver a mi vista' : 'Ver como…'}</option>${g.adm.length ? `<optgroup label="Administradores">${ops(g.adm)}</optgroup>` : ''}<optgroup label="Líderes de academia">${ops(g.lid)}</optgroup><optgroup label="Profesores">${ops(g.pro)}</optgroup></select>`;
 }
 async function verComo(v) {
   if (!duenoReal()) return;
   if (!v) return salirPrevia();
-  const g = personasPrevia(), o = [...g.lid, ...g.pro].find(x => x.v === v);
+  const g = personasPrevia(), o = [...g.adm, ...g.lid, ...g.pro].find(x => x.v === v);
   if (!o) return;
   if (!YO_REAL) { YO_REAL = YO; SB_REAL = sb; if (sb) sb = sbPrevia(sb); }
   YO = { ...o.yo, dueno: false, previa: o.v, etiqueta: o.t };
