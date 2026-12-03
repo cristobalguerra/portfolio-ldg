@@ -1467,3 +1467,10 @@ table, .ev-total b, time, .bj-r1 time { font-variant-numeric: tabular-nums; }
 .ev-periodo td:nth-child(2) { min-width: 210px; padding-left: 16px; }
 .ev-periodo th:nth-child(2) { padding-left: 16px; }
 @media print { .ev-periodo th:first-child, .ev-periodo td:first-child { position: static; box-shadow: none; } }
+
+/* «Sin academia» puede traer decenas de profesores: no estira la fila, se recorre por dentro */
+.at.sin { max-height: 560px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-top: 0; }
+.at.sin > h2 { position: sticky; top: 0; z-index: 1; margin: 0 -22px 14px; padding: 22px 22px 12px; background: var(--sutil); border-bottom: 1px solid var(--linea); }
+.at.sin:hover { transform: none; }
+@media (max-width: 700px) { .at.sin { max-height: 70vh; } .at.sin > h2 { margin-inline: -16px; padding: 18px 16px 10px; } }
+@media print { .at.sin { max-height: none; overflow: visible; } .at.sin > h2 { position: static; } }
