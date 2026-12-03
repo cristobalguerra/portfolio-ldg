@@ -1383,7 +1383,7 @@ const ETAPAS = { prepef: 'Pre-PEF', pef: 'PEF' };
 /* Palabras clave: las mismas categorías del Showcase (mismos identificadores), más «research». Así un proyecto pasa al Showcase con su categoría. */
 const CLAVES = { branding: 'Branding', editorial: 'Editorial', packaging: 'Packaging', motion: 'Motion', uiux: 'UI·UX', identidad: 'Identidad', research: 'Research' };
 const clavesDe = p => (p.claves || []).filter(k => k in CLAVES);
-let pefPeriodo = null, pefNuevo = false, pefEdita = null, buscaPef = '', pefClave = '';
+let pefPeriodo = null, pefNuevo = false, pefEdita = null, buscaPef = '', pefClave = '', pefFalta = '';
 const pefs = () => S.pef || [];
 const puedePefAlta = () => PEF_OK && ['direccion', 'lider', 'profesor'].includes(YO.rol);
 const puedePefEditar = p => PEF_OK && (esDireccion() || (!!YO.correo && p.creado_por === YO.correo && YO.rol !== 'escolares'));
@@ -1397,7 +1397,9 @@ function vPef() {
   if (!pefPeriodo || !periodos.includes(pefPeriodo)) pefPeriodo = periodos.includes(actual) && pefs().some(p => p.periodo === actual) ? actual : (pefs().length ? pefs()[pefs().length - 1].periodo : actual);
   const delPeriodo = pefs().filter(p => p.periodo === pefPeriodo);
   if (pefClave && !delPeriodo.some(p => clavesDe(p).includes(pefClave))) pefClave = '';
-  const ps = delPeriodo, vistos = pefClave ? ps.filter(p => clavesDe(p).includes(pefClave)) : ps;
+  const ps = delPeriodo, FALTA = { asesor: p => !p.asesor_id, sinodal: p => !(p.sinodal1_id && p.sinodal2_id) };
+  if (pefFalta && !ps.some(FALTA[pefFalta])) pefFalta = '';
+  const vistos = ps.filter(p => (!pefClave || clavesDe(p).includes(pefClave)) && (!pefFalta || FALTA[pefFalta](p)));
   const carga = id => ({ a: ps.filter(p => p.asesor_id === id).length, s: ps.filter(p => p.sinodal1_id === id || p.sinodal2_id === id).length });
   const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
   const conAsesor = ps.filter(p => p.asesor_id).length, conSin = ps.filter(p => p.sinodal1_id && p.sinodal2_id).length;
@@ -1412,8 +1414,8 @@ function vPef() {
   const lugar = (p, [campo, rot]) => { const x = profDe(p[campo]), libres = [...profes()].sort(porNombre).filter(q => !LUGARES.some(([c]) => p[c] === q.id));
     return `<div class="lugar ${x ? 'lleno' : ''}" ${dir ? `data-slot="${campo}" data-pef="${p.id}"` : ''}>
       <span class="at-r">${rot}</span>
-      ${x ? `<span class="lugar-p">${retrato(x.nombre, 'mini')}<b>${esc(x.nombre)}</b>${dir ? `<button type="button" class="x" aria-label="Quitar a ${esc(x.nombre)} como ${rot.toLowerCase()} de ${esc(p.titulo)}" onclick="asignarPef(${p.id},'${campo}',null)">×</button>` : ''}</span>`
-        : dir && profes().length ? `<select class="mas-lider" aria-label="Asignar ${rot.toLowerCase()} a ${esc(p.titulo)}" onchange="if(this.value)asignarPef(${p.id},'${campo}',+this.value)"><option value="">+ Asignar</option>${libres.map(q => `<option value="${q.id}">${esc(q.nombre)}</option>`).join('')}</select>`
+      ${x ? `<span class="lugar-p">${retrato(x.nombre, 'mini')}<b title="${esc(x.nombre)}">${esc(x.nombre)}</b>${dir ? `<button type="button" class="x" aria-label="Quitar a ${esc(x.nombre)} como ${rot.toLowerCase()} de ${esc(p.titulo)}" onclick="asignarPef(${p.id},'${campo}',null)">×</button>` : ''}</span>`
+        : dir && profes().length ? `<select class="mas-lider" aria-label="Asignar ${rot.toLowerCase()} a ${esc(p.titulo)}" onchange="if(this.value)asignarPef(${p.id},'${campo}',+this.value)"><option value="">Asignar ${rot.toLowerCase()}…</option>${libres.map(q => `<option value="${q.id}">${esc(q.nombre)}</option>`).join('')}</select>`
         : '<span class="at-0 falta">Sin asignar</span>'}
     </div>`; };
   const tarjeta = p => (pefEdita === p.id && puedePefEditar(p)
@@ -1423,7 +1425,7 @@ function vPef() {
         ${p.alumnos.length ? `<p class="pef-al">${p.alumnos.map(esc).join(' · ')}</p>` : '<p class="pef-al gris">Sin alumnos capturados</p>'}
         ${p.resumen ? `<p class="pef-res">${esc(p.resumen)}</p>` : ''}
         ${veEval(p) ? selloPost(p.id) : ''}${premiosDePef(p.id).map(x => `<p class="sello"><a href="#premios">${esc([x.distincion, x.premio, x.anio].filter(Boolean).join(' · '))}</a></p>`).join('')}
-        <p class="chico pef-ac">${/^https?:\/\//i.test(p.liga) ? `<a href="${esc(p.liga)}" target="_blank" rel="noopener">Ver documento</a>` : ''}${veEval(p) ? `<a href="javascript:void 0" onclick="pefEval=${p.id};scrollTo(0,0);pintar()">Evaluación${avanceEval(p)}</a>` : ''}${puedePefEditar(p) ? `<a href="javascript:void 0" onclick="pefEdita=${p.id};pefNuevo=false;pintar()">Editar</a>` : ''}</p></div>
+        <p class="chico pef-ac">${/^https?:\/\//i.test(p.liga) ? `<a class="pef-b" href="${esc(p.liga)}" target="_blank" rel="noopener">Ver documento</a>` : ''}${veEval(p) ? `<a class="pef-b pri" href="javascript:void 0" onclick="pefEval=${p.id};scrollTo(0,0);pintar()">Evaluación<span>${avanceEval(p).replace(' · ', '')}</span>${ico('flecha')}</a>` : ''}${puedePefEditar(p) ? `<a class="pef-b" href="javascript:void 0" onclick="pefEdita=${p.id};pefNuevo=false;pintar()">Editar</a>` : ''}</p></div>
       <div class="lugares">${LUGARES.map(l => lugar(p, l)).join('')}</div>
     </article>`);
   const q = norm(buscaPef);
@@ -1433,7 +1435,7 @@ function vPef() {
     ${profes().length ? `<ul class="lista-p">${[...profes()].sort(porNombre).map(x => { const c = carga(x.id), n = norm(x.nombre + ' ' + x.correo);
       return `<li class="tarjeta-p" data-prof="${x.id}" data-de="" data-mueve data-n="${esc(n)}" ${q && !n.includes(q) ? 'hidden' : ''}><span class="asa" aria-hidden="true"></span>${retrato(x.nombre, 'mini')}
         <span class="elige"><b>${esc(x.nombre)}</b><span class="clave ${c.a + c.s ? '' : 'gris'}">${c.a + c.s ? `${c.a} ${c.a === 1 ? 'asesoría' : 'asesorías'} · ${c.s} como sinodal` : 'Sin proyectos'}</span></span></li>`; }).join('')}</ul>
-      <p class="chico gris pista-p">Arrastra a un profesor al lugar de asesor o sinodal, o usa «+ Asignar» en el proyecto.</p>`
+      <p class="chico gris pista-p">Arrastra a un profesor al lugar de asesor o sinodal, o elígelo en el lugar vacío del proyecto.</p>`
       : '<p class="gris chico">El banco de profesores está vacío. Dalos de alta en Academias → Tablero.</p>'}
   </section>`;
   const conCalif = veCalif(pefPeriodo), pestanas = !conCalif ? '' : `<div class="segmento" role="group" aria-label="Qué ver"><button class="${pefTab === 'proyectos' ? 'on' : ''}" onclick="pefTab='proyectos';pintar()">Proyectos</button><button class="${pefTab === 'calif' ? 'on' : ''}" onclick="pefTab='calif';pintar()">Calificaciones</button></div>`;
@@ -1443,12 +1445,11 @@ function vPef() {
       ${puedePefAlta() && !pefNuevo ? `<button type="button" class="suave" onclick="pefNuevo=true;pefEdita=null;pintar();document.querySelector('.pef-form input')?.focus()">Nuevo proyecto</button>` : ''}
       ${selPeriodo}
     </div></div>
-  ${ps.length && (conAsesor < ps.length || conSin < ps.length) ? `<p class="pano-res falta">${[conAsesor < ps.length ? `${ps.length - conAsesor} sin asesor` : '', conSin < ps.length ? `${ps.length - conSin} sin sus dos sinodales` : ''].filter(Boolean).join(' · ')}</p>` : ''}
   ${!PEF_OK ? '<p class="nota-p">El apartado de PEF todavía no está activado en la base.</p>' : ''}
   ${pefNuevo && puedePefAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPef(event,null)"><h2>Nuevo proyecto</h2>${campos()}<p class="pef-bot"><button>Registrar proyecto</button><button type="button" class="suave" onclick="pefNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
   <div class="tablero ${dir ? '' : 'solo'}">${banco}
-    <div class="pefs-c">${ps.some(p => clavesDe(p).length) ? `<div class="reglas claves-filtro" role="group" aria-label="Filtrar por palabra clave"><button class="${pefClave === '' ? 'on' : ''}" onclick="pefClave='';pintar()">Todos<b>${ps.length}</b></button>${Object.entries(CLAVES).filter(([k]) => ps.some(p => clavesDe(p).includes(k))).map(([k, t]) => `<button class="${pefClave === k ? 'on' : ''}" onclick="pefClave='${k}';pintar()">${t}<b>${ps.filter(p => clavesDe(p).includes(k)).length}</b></button>`).join('')}</div>` : ''}
-    <div class="pefs">${vistos.length ? vistos.map(tarjeta).join('') : `<p class="gris">No hay proyectos registrados en ${esc(pefPeriodo)}.${puedePefAlta() ? ' Empieza con «Nuevo proyecto».' : ''}</p>`}</div></div>
+    <div class="pefs-c">${ps.length ? `<div class="pn-fil pef-fil" role="group" aria-label="Filtrar proyectos"><button class="cola-tab" aria-pressed="${!pefClave && !pefFalta}" onclick="pefClave='';pefFalta='';pintar()">Todos<span>${ps.length}</span></button>${Object.entries(CLAVES).filter(([k]) => ps.some(p => clavesDe(p).includes(k))).map(([k, t]) => `<button class="cola-tab" aria-pressed="${pefClave === k}" onclick="pefClave=pefClave==='${k}'?'':'${k}';pintar()">${t}<span>${ps.filter(p => clavesDe(p).includes(k)).length}</span></button>`).join('')}${[['asesor', 'Sin asesor'], ['sinodal', 'Sin sus dos sinodales']].filter(([k]) => ps.some(FALTA[k])).map(([k, t]) => `<button class="cola-tab falta" aria-pressed="${pefFalta === k}" onclick="pefFalta=pefFalta==='${k}'?'':'${k}';pintar()">${t}<span>${ps.filter(FALTA[k]).length}</span></button>`).join('')}</div>` : ''}
+    <div class="pefs">${vistos.length ? vistos.map(tarjeta).join('') : `<p class="jt-vacio">${ps.length ? 'Ningún proyecto con ese filtro.' : ''}${ps.length ? '' : `No hay proyectos registrados en ${esc(pefPeriodo)}.`}${puedePefAlta() ? ' Empieza con «Nuevo proyecto».' : ''}</p>`}</div></div>
   </div>`;
 }
 async function guardarPef(ev, id) {

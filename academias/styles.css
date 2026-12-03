@@ -1651,3 +1651,45 @@ table, .ev-total b, time, .bj-r1 time { font-variant-numeric: tabular-nums; }
 .saludo-cam:focus-within { outline: 2px solid var(--tinta); outline-offset: 3px; }
 @media (max-width: 700px) { .saludo-cam { width: 30px; height: 30px; } .saludo-cam .ico { width: 15px; height: 15px; } }
 @media print { .saludo-cam { display: none; } }
+
+/* ---------- PEF: uso más claro ---------- */
+.pef-fil { margin-bottom: 14px; }
+.cola-tab.falta { color: var(--atencion); }
+.cola-tab.falta span { background: color-mix(in srgb, var(--atencion) 14%, var(--fondo)); color: var(--atencion); }
+.cola-tab.falta[aria-pressed="true"] { background: var(--atencion) !important; color: #fff !important; }
+.cola-tab.falta[aria-pressed="true"] span { background: #fff; color: var(--atencion); }
+.pefs { border-top: 0; }
+.tablero { gap: 24px; }
+.pef { grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); }
+/* los tres lugares miden lo mismo: rótulo arriba, persona abajo en un renglón */
+.pef .lugares .lugar, .pef .lugares .lugar:first-child { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px; min-height: 0; border-radius: var(--r-m) !important; }
+.pef .lugar .at-r { justify-self: start; }
+.pef .lugar-p, .pef .lugares .lugar:first-child .lugar-p { gap: 10px; }
+.pef .lugar-p .retrato.mini, .pef .lugares .lugar:first-child .lugar-p .retrato.mini { width: 34px; height: 34px; font-size: .66rem !important; flex: none; }
+.pef .lugar-p b, .pef .lugares .lugar:first-child .lugar-p b { font-size: .92rem; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.pef .lugar-p .x { width: 30px; height: 30px; border-radius: 50% !important; font-size: 1.15rem; opacity: .55; transition: opacity .14s, background .14s; }
+.pef .lugar:hover .x, .pef .lugar-p .x:focus-visible { opacity: 1; }
+.pef .lugar:not(.lleno) { border-color: color-mix(in srgb, var(--atencion) 45%, var(--linea)); background: color-mix(in srgb, var(--atencion) 4%, transparent); }
+.pef .lugar .mas-lider { justify-self: stretch; width: 100%; font-family: var(--sans); font-size: .86rem; text-transform: none; letter-spacing: 0; padding: 8px 10px; background: var(--fondo); color: var(--tinta); border-radius: var(--r-s) !important; }
+.pef .lugar.sobre, .pef .lugar[data-sobre] { border-style: solid; }
+/* acciones de la tarjeta: botones, no ligas sueltas */
+.pef .pef-ac { gap: 8px; align-items: center; margin-top: 16px; }
+.pef-b { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 1px solid var(--linea); border-radius: var(--r-s) !important; background: var(--fondo); color: var(--tinta); font-size: .84rem; font-weight: 500; text-decoration: none !important; white-space: nowrap; transition: border-color .14s, background .14s, color .14s; }
+.pef-b:hover { border-color: var(--tinta); }
+.pef-b.pri { background: var(--tinta); color: var(--fondo); border-color: var(--tinta); padding-right: 8px; }
+.pef-b.pri span { font-weight: 400; opacity: .7; font-variant-numeric: tabular-nums; }
+.pef-b.pri span:empty { display: none; }
+.pef-b.pri .ico { width: 15px; height: 15px; transition: transform .16s; }
+.pef-b.pri:hover { background: var(--amarillo); color: #000; border-color: var(--amarillo); }
+.pef-b.pri:hover .ico { transform: translateX(3px); }
+/* banco de profesores: se nota que la lista sigue */
+.plantel { padding: 16px 12px 14px 16px; }
+.lista-p { padding-right: 6px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--tinta) 30%, transparent) transparent; mask-image: linear-gradient(#000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); padding-bottom: 20px; }
+.tarjeta-p { border-radius: var(--r-s) !important; padding-inline: 6px; transition: background .14s; }
+.tarjeta-p:hover { background: var(--fondo); }
+.pista-p { margin-top: 8px; padding-right: 4px; }
+@media (max-width: 1100px) { .pef { grid-template-columns: minmax(0, 1fr); } .pef .lugares { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .pef .lugares { grid-template-columns: minmax(0, 1fr); } .pef { padding: 18px 16px; } }
+/* a dos columnas de tarjetas, los lugares bajan a un renglón de tres: así el nombre nunca se queda sin ancho */
+@media (min-width: 1500px) { .tablero .pefs { column-gap: 14px; align-items: start; } .tablero .pefs .pef { grid-template-columns: minmax(0, 1fr); margin-bottom: 0; height: 100%; align-content: start; } .tablero .pefs .pef .lugares { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tablero .pefs { row-gap: 14px; } }
+.pef .lugar { min-width: 0; } .pef .lugar-p { min-width: 0; } .pef .lugar-p b { min-width: 0; flex: 1; }
