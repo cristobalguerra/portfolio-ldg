@@ -223,7 +223,7 @@ function alertas() {
 }
 
 /* ---------- navegación ---------- */
-const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', agenda: 'Agenda', proyectos: 'Proyectos', juntas: 'Juntas', pef: 'PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios' };
+const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', agenda: 'Agenda', proyectos: 'Proyectos', juntas: 'Juntas', pef: 'Evaluación PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios' };
 const SUB = { resumen: 'Resumen', dictamen: 'Continuidad y dictamen', equivalencias: 'Equivalencias', alumno: 'Alumno por semestre', alertas: 'Alertas', exportes: 'Exportar' };
 const SOLO_GESTION = ['resumen'];
 const SEC_T = { academias: 'Academia', malla: 'Programa', pef: 'Titulación', resumen: 'Plan nuevo', usuarios: 'Administración' };
@@ -244,7 +244,7 @@ const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias
 let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = VER_LDVN ? LDVN : LDG;
 const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'resumen') && (k !== 'usuarios' || (sb && esDueno())) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
 const acadHash = () => { const m = /^academia-(\d+)$/.exec(location.hash.slice(1)); return m && A[+m[1]] ? +m[1] : null; };
-const vista = () => { const h = location.hash.slice(1); if (acadHash() != null) return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
+const vista = () => { const h = location.hash.slice(1).split('/')[0]; if (acadHash() != null) return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
 
 /* ---------- vista previa: el dueño mira la plataforma como otra persona ---------- */
 /* Solo cambia lo que la pantalla enseña. Mientras dura, ninguna escritura sale hacia la base. */
@@ -296,8 +296,23 @@ async function salirPrevia() {
 }
 const franjaPrevia = () => (YO_REAL ? `<div class="previa" role="status"><span><b>Vista previa</b> · Así ve la plataforma ${esc(YO.nombre)} (${ROLES[YO.rol]}${YO.rol === 'lider' && A[YO.academia] ? ' · ' + esc(A[YO.academia].nombre) : ''}). Nada de lo que hagas aquí se guarda.</span><button class="mini" onclick="salirPrevia()">Volver a mi vista</button></div>` : '');
 
+/* La dirección dice qué junta, acta o evaluación está abierta (#juntas/12, #juntas/12/acta, #pef/9): así «Atrás» regresa a la lista,
+   recargar conserva el lugar y la liga se puede compartir. Si la dirección cambió, manda ella; si cambió lo abierto, se anota en la dirección. */
+function leerRuta() {
+  if (location.hash === leerRuta.h) return;
+  leerRuta.h = location.hash;
+  const [v, id, sub] = location.hash.slice(1).split('/'), n = /^\d+$/.test(id || '') ? +id : null;
+  if (v === 'juntas') { selActa = sub === 'acta' ? n : null; selJunta = sub === 'acta' ? null : n; }
+  if (v === 'pef') { pefEval = n; if (n != null) pefTab = 'proyectos'; }
+}
+function fijarRuta() {
+  const v = vista(), d = v === 'juntas' ? (selActa != null ? `juntas/${selActa}/acta` : selJunta != null ? `juntas/${selJunta}` : 'juntas') : v === 'pef' ? (pefEval != null ? `pef/${pefEval}` : 'pef') : null;
+  if (d == null || location.hash === '#' + d || location.hash.slice(1).split('/')[0] !== v) return;
+  history.pushState(null, '', '#' + d); leerRuta.h = pintar.ultima = location.hash;
+}
 function pintar() {
   if (!D) return;
+  leerRuta();
   document.body.classList.remove('en-puerta');
   const v = vista(), n = alertas().filter(a => a.grupo === 'decidir').length;
   const vis = visibles(), grupos = SECCIONES.map(g => g.filter(k => vis.includes(k))).filter(g => g.length), mio = grupos.find(g => g.includes(v)) || [];
@@ -315,7 +330,7 @@ function pintar() {
   $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
   if (location.hash !== pintar.ultima) { const vv = $('vista'); pintar.ultima = location.hash; vv.classList.remove('entra'); void vv.offsetWidth; vv.classList.add('entra'); clearTimeout(pintar.t); pintar.t = setTimeout(() => vv.classList.remove('entra'), 1100); contar(vv); }
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
-  pintarFicha();
+  pintarFicha(); fijarRuta();
 }
 /* números que suben desde cero al entrar a una vista: <b data-cuenta="12">12</b> */
 function contar(raiz) {
@@ -388,7 +403,7 @@ function irBloque(id) {
   b.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   b.classList.remove('aqui'); void b.offsetWidth; b.classList.add('aqui');
 }
-function irJunta(id) { selJunta = id; scrollTo(0, 0); if (vista() === 'juntas') pintar(); else location.hash = 'juntas'; }
+function irJunta(id) { selJunta = id; selActa = null; scrollTo(0, 0); if (location.hash === '#juntas/' + id) pintar(); else location.hash = 'juntas/' + id; }
 function vInicio() {
   const lider = YO.rol === 'lider' && A[YO.academia] ? A[YO.academia] : null;
   const ahora = new Date().toISOString();
@@ -446,7 +461,7 @@ function vInicio() {
     .filter(x => x.p.periodo === perN || x.f || x.ac).sort((x, y) => (y.f > 0) - (x.f > 0) || x.p.id - y.p.id) : [];
   const misPts = EVAL_OK && !esDireccion() ? Object.keys(COMPS).filter(k => soyEncargo(perN, k)).map(k => [k, pefs().filter(p => p.periodo === perN && p.etapa === 'pef').reduce((s, p) => s + p.alumnos.filter(al => puntosDe(p.id, al, k) == null).length, 0)]) : [];
   const porEval = misEval.filter(x => x.f || x.ac).length + misPts.filter(x => x[1]).length;
-  const bEval = misEval.length || misPts.length ? bloque('Tus PEF', misEval.length + misPts.length, `<ul class="lista">${misPts.map(([k, n]) => `<li><a href="#pef" onclick="pefEval=null;pefTab='calif';pefPeriodo='${esc(perN)}'"><b>${COMPS[k]}</b></a><span class="clave">Lo capturas tú · ${esc(perN)}</span>${n ? `<span class="faltan">Faltan ${n} ${n === 1 ? 'alumno' : 'alumnos'}</span>` : '<span class="clave">Completo</span>'}</li>`).join('')}${misEval.map(x => `<li><a href="#pef" onclick="pefEval=${x.p.id};pefTab='proyectos';scrollTo(0,0)"><b>${esc(x.p.titulo)}</b></a><span class="clave">${x.rot} · ${x.p.alumnos.length} ${x.p.alumnos.length === 1 ? 'alumno' : 'alumnos'}</span>
+  const bEval = misEval.length || misPts.length ? bloque('Tus PEF', misEval.length + misPts.length, `<ul class="lista">${misPts.map(([k, n]) => `<li><a href="#pef" onclick="pefEval=null;pefTab='calif';pefPeriodo='${esc(perN)}'"><b>${COMPS[k]}</b></a><span class="clave">Lo capturas tú · ${esc(perN)}</span>${n ? `<span class="faltan">Faltan ${n} ${n === 1 ? 'alumno' : 'alumnos'}</span>` : '<span class="clave">Completo</span>'}</li>`).join('')}${misEval.map(x => `<li><a href="#pef/${x.p.id}" onclick="scrollTo(0,0)"><b>${esc(x.p.titulo)}</b></a><span class="clave">${x.rot} · ${x.p.alumnos.length} ${x.p.alumnos.length === 1 ? 'alumno' : 'alumnos'}</span>
       ${x.f || x.ac ? `<span class="faltan">${[x.f ? `Te faltan ${x.f} de ${x.t} notas` : '', x.ac ? `${x.ac} ${x.ac === 1 ? 'acuerdo' : 'acuerdos'} por firmar` : ''].filter(Boolean).join(' · ')}</span>` : `<span class="clave">${x.t ? 'Tus notas están completas' : 'Sin alumnos capturados'}</span>`}</li>`).join('')}</ul>`, '', 'b-eval') : '';
   const pl = (n, uno, varios) => (n === 1 ? uno : varios);
   /* bandeja: lo que a esta persona le toca y lo que viene, en una sola lista; al elegir una fila se lee a la derecha y de ahí se va a resolverla */
@@ -461,7 +476,7 @@ function vInicio() {
     ...misEval.map(x => ({ id: 'ev-' + x.p.id, tipo: 'pef', pend: !!(x.f || x.ac), titulo: esc(x.p.titulo), de: `${x.rot} · ${esc(x.p.periodo || perN)}`, lado: esc(x.p.periodo || perN),
       previa: x.f || x.ac ? [x.f ? `Faltan ${x.f} de ${x.t} notas` : '', x.ac ? `${x.ac} ${pl(x.ac, 'acuerdo', 'acuerdos')} por firmar` : ''].filter(Boolean).join(' · ') : x.t ? 'Tus notas están completas' : 'Sin alumnos capturados',
       cuerpo: `${avance(x.t - x.f, x.t, 'notas tuyas capturadas')}${datos([['Tu lugar', x.rot], ['Alumnos', x.p.alumnos.map(al => esc(al)).join('<br>')], ['Acuerdos', x.ac ? `${x.ac} por firmar` : '']])}`,
-      ir: `href="#pef" onclick="pefEval=${x.p.id};pefTab='proyectos';scrollTo(0,0)"`, boton: x.f ? 'Evaluar' : 'Abrir el proyecto' })),
+      ir: `href="#pef/${x.p.id}" onclick="scrollTo(0,0)"`, boton: x.f ? 'Evaluar' : 'Abrir el proyecto' })),
     ...firma.map(j => ({ id: 'fi-' + j.id, tipo: 'juntas', pend: true, titulo: esc(j.titulo), de: 'Minuta por firmar', previa: `Junta del ${fecha(j.fecha, false)}${j.acuerdos.length ? ` · ${j.acuerdos.length} ${pl(j.acuerdos.length, 'acuerdo', 'acuerdos')}` : ''}`, lado: corto(j.fecha),
       cuerpo: `<p>La minuta ya está cerrada. Léela y fírmala para que quede en acta.</p>${j.acuerdos.length ? `<ul class="bj-pts">${j.acuerdos.slice(0, 5).map(a => `<li>${esc(a.texto)}</li>`).join('')}</ul>` : ''}`, ir: `href="javascript:irJunta(${j.id})"`, boton: 'Leer y firmar' })),
     ...abiertos.map(a => { const tarde = a.fecha_limite && a.fecha_limite < hoyD;
@@ -539,13 +554,15 @@ function vInicio() {
           <div class="pn-datos">${dato(`<span data-cuenta="${n}">${n}</span>`, 'Este año')}${dato(antes, 'En ' + (an - 1))}</div><a class="pn-liga" href="#premios">Ver los premios${ico('flecha')}</a></div>`; })() : ''}
       </aside></div></section>`;
   }
-  const izq = bMias + bProy + bEtq + bAcad + (bPano ? '' : bAcads + bPef) + bDec + bEsc, der = items.length ? '' : bProx + bAgenda;   // juntas y agenda ya van en la bandeja; solo se muestran aparte si la bandeja está vacía
+  const porLlenar = deAcad.filter(m => faltantes(m).length).length;
+  const bAcadC = lider && items.length && porLlenar ? bloque(`Academia ${esc(lider.nombre)}`, deAcad.length, `<p class="gris">${deAcad.length - porLlenar} de ${deAcad.length} fichas completas. Las ${porLlenar === 1 ? 'que falta está' : 'que faltan están'} arriba, en tu Bandeja.</p>`, `<p class="chico" style="margin-top:12px"><a href="#academia-${lider.id}">Entrar a la academia</a></p>`, 'b-acad') : bAcad;
+  const izq = bMias + bProy + bEtq + bAcadC + (bPano ? '' : bAcads + bPef) + bDec + bEsc, der = items.length ? '' : bProx + bAgenda;   // juntas y agenda ya van en la bandeja; solo se muestran aparte si la bandeja está vacía
   /* cabecera: quién entra, con su retrato */
   const yoP = miProfesor(), nom = yoP?.nombre || YO.nombre || '';
   const hoyL = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
   return `<header class="saludo">${nom ? `<div class="saludo-foto">${retrato(nom)}${yoP && !YO_REAL ? `<label class="saludo-cam" title="${yoP.foto ? 'Cambiar mi foto' : 'Subir mi foto'}"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h3l1.5-2.5h7L17 8.5h3v10H4z"/><circle cx="12" cy="13" r="3.2"/></svg><span class="oculto">${yoP.foto ? 'Cambiar mi foto' : 'Subir mi foto'}</span><input type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="setFoto(${yoP.id},this)"></label>` : ''}</div>` : ''}<div class="saludo-t"><p class="saludo-f">${hoyL}</p><h1>${nom ? 'Hola, ' + esc(nom.split(' ')[0]) : 'Inicio'}</h1>${sb || YO_REAL ? `<p class="saludo-r">${ROLES[YO.rol]}${lider ? ' · ' + esc(lider.nombre) : ''}</p>` : ''}</div></header>
-  ${bPano}
   ${bCola}
+  ${bPano}
   ${izq && der ? `<div class="dos inicio"><div>${izq}</div><div>${der}</div></div>` : `<div class="inicio">${izq || der}</div>`}`;
 }
 
@@ -1272,6 +1289,8 @@ async function ponerProfesor(pid, aid, de = null) {
   if (mueve) await guardar(sb.from('academia_profesores').delete().eq('academia_id', de).eq('profesor_id', pid));
 }
 async function quitarProfesor(pid, aid) {
+  const pq = profes().find(x => x.id === pid);
+  if (pq && A[aid] && !confirm(`¿Quitar a ${pq.nombre} de ${A[aid].nombre}? Sigue en el banco de profesores y en sus otras academias.`)) return;
   if (!puedeAcademia(aid)) return aviso('Solo puedes quitar profesores de tu academia');
   S.miembros = S.miembros.filter(x => !(x.academia_id === aid && x.profesor_id === pid));
   pintar();
@@ -1440,8 +1459,8 @@ function vPef() {
   </section>`;
   const conCalif = veCalif(pefPeriodo), pestanas = !conCalif ? '' : `<div class="segmento" role="group" aria-label="Qué ver"><button class="${pefTab === 'proyectos' ? 'on' : ''}" onclick="pefTab='proyectos';pintar()">Proyectos</button><button class="${pefTab === 'calif' ? 'on' : ''}" onclick="pefTab='calif';pintar()">Calificaciones</button></div>`;
   const selPeriodo = periodos.length > 1 ? `<select aria-label="Periodo" onchange="pefPeriodo=this.value;pintar()">${periodos.map(x => `<option ${x === pefPeriodo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<span class="at-0">${esc(pefPeriodo)}</span>`;
-  if (conCalif && pefTab === 'calif') return `<div class="encabezado"><h1>PEF</h1><div class="acciones-acad">${pestanas}${selPeriodo}</div></div>${vCalif(pefPeriodo)}`;
-  return `<div class="encabezado"><h1>PEF</h1><div class="acciones-acad">${pestanas}
+  if (conCalif && pefTab === 'calif') return `<div class="encabezado"><h1>Evaluación PEF</h1><div class="acciones-acad">${pestanas}${selPeriodo}</div></div>${vCalif(pefPeriodo)}`;
+  return `<div class="encabezado"><h1>Evaluación PEF</h1><div class="acciones-acad">${pestanas}
       ${puedePefAlta() && !pefNuevo ? `<button type="button" class="suave" onclick="pefNuevo=true;pefEdita=null;pintar();document.querySelector('.pef-form input')?.focus()">Nuevo proyecto</button>` : ''}
       ${selPeriodo}
     </div></div>
@@ -1575,14 +1594,15 @@ function vEval(p) {
   const equipo = LUGARES.map(([c]) => profDe(p[c])).filter(Boolean);
   const cabeza = `<tr><th>Parte</th>${LUGARES.map(([c, rot]) => { const x = profDe(p[c]), l = LUGAR_DE[c];
     return `<th class="num"><span class="ev-quien-n ${yo === l ? 'tu' : ''}">${x ? esc(x.nombre.split(' ')[0]) : 'Sin asignar'}${yo === l ? ' · tú' : ''}</span>${rot} · ${PESOS[l] * 100} %</th>`; }).join('')}<th class="num">Resultado</th><th class="num">Aporta</th></tr>`;
+  const quien = LUGARES.map(([c, rot]) => { const x = profDe(p[c]); return `${rot}${yo === LUGAR_DE[c] ? ' · tú' : x ? ' · ' + x.nombre.split(' ')[0] : ''}`; });
   const alumno = (al, i) => { const d = derivados(p, al), ev = k => `data-ev="${p.id}|${i}|${k}"`;
     return `<article class="ev-al"><header class="ev-al-cab"><h2>${esc(al)}</h2><div class="ev-total" ${ev('total')}>${d.total}</div></header>
     <div class="ev-b" ${ev('barra')}>${d.barra}</div>
     <table class="compacta ev-t ev-cuenta"><thead>${cabeza}</thead><tbody>
     ${PARCIALES.map(([k, nombre, , que]) => `<tr><td>${punto(k)}<b>${nombre}</b><span class="clave">${que}</span></td>${Object.keys(PESOS).map((l, j) => { const v = notaDe(p.id, al, k, l);
-      return `<td class="num">${puede(l) ? `<input class="ev-in ${v == null ? 'toca' : ''}" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="0–100" value="${v ?? ''}" aria-label="${LUGARES[j][1]}: ${nombre} de ${esc(al)}" onchange="setNota(${p.id},${i},'${k}','${l}',this)">` : v == null ? pend('pendiente') : n1(v)}</td>`; }).join('')}<td class="num" ${ev('r-' + k)}>${d['r-' + k]}</td><td class="num" ${ev('a-' + k)}>${d['a-' + k]}</td></tr>`).join('')}
+      return `<td class="num" data-l="${esc(quien[j])}">${puede(l) ? `<input class="ev-in ${v == null ? 'toca' : ''}" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="0–100" value="${v ?? ''}" aria-label="${LUGARES[j][1]}: ${nombre} de ${esc(al)}" onchange="setNota(${p.id},${i},'${k}','${l}',this)">` : v == null ? pend('pendiente') : n1(v)}</td>`; }).join('')}<td class="num ev-c-r" data-l="Resultado" ${ev('r-' + k)}>${d['r-' + k]}</td><td class="num ev-c-a" data-l="Aporta" ${ev('a-' + k)}>${d['a-' + k]}</td></tr>`).join('')}
     ${Object.entries(COMPS).map(([k, t]) => { const e = encargo(p.periodo, k), x = e && profes().find(q => q.correo && q.correo.toLowerCase() === e.correo);
-      return `<tr><td>${punto(k)}<b>${t}</b><span class="clave">${e ? 'Captura ' + esc(x ? x.nombre : e.correo) : 'Sin encargada'}</span></td><td class="num" colspan="4">${ctrlPuntos(p, al, i, k)}</td><td class="num" ${ev('a-' + k)}>${d['a-' + k]}</td></tr>`; }).join('')}
+      return `<tr><td>${punto(k)}<b>${t}</b><span class="clave">${e ? 'Captura ' + esc(x ? x.nombre : e.correo) : 'Sin encargada'}</span></td><td class="num" colspan="4">${ctrlPuntos(p, al, i, k)}</td><td class="num ev-c-a" data-l="Aporta" ${ev('a-' + k)}>${d['a-' + k]}</td></tr>`; }).join('')}
     </tbody><tfoot><tr><td colspan="5">Suma</td><td class="num" ${ev('suma')}>${d.suma}</td></tr></tfoot></table></article>`; };
   const bit = S.evBitacora.filter(b => b.pef_id === p.id), notas = bit.filter(b => b.tipo !== 'acuerdo'), acs = bit.filter(b => b.tipo === 'acuerdo');
   const pie = b => `<span class="clave">${esc([b.nombre || b.autor, b.tipo === 'acuerdo' ? '' : TIPOS_BIT[b.tipo], MOMENTOS[b.parcial], fecha(b.creado)].filter(Boolean).join(' · '))}</span>`;
@@ -1618,11 +1638,11 @@ function vCalif(periodo) {
   const enc = Object.entries(COMPS).map(([k, t]) => { const e = encargo(periodo, k), x = e && profes().find(q => q.correo && q.correo.toLowerCase() === e.correo);
     return `<label class="campo"><span>${punto(k)}${t}</span>${dir ? `<input type="email" list="ev-correos" placeholder="Correo de quien lo captura" value="${esc(e?.correo || '')}" autocomplete="off" onchange="setEncargo('${k}',this)">` : `<b>${e ? esc(x ? x.nombre : e.correo) : '<span class="gris">Sin encargada</span>'}</b>`}</label>`; }).join('');
   const fila = (p, al, i) => { const ve = veEval(p), d = derivados(p, al), c = (k, cls = '') => `<td class="num ${cls}" ${ve ? `data-ev="${p.id}|${i}|${k}"` : ''}>${ve ? d[k] : ''}</td>`;
-    return `<tr><td><b>${esc(al)}</b></td><td>${ve ? `<a href="javascript:void 0" onclick="pefEval=${p.id};scrollTo(0,0);pintar()">${esc(p.titulo)}</a>` : esc(p.titulo)}</td>${conNotas ? c('mini', 'ev-mini') + PARCIALES.map(([k]) => c('s-' + k)).join('') : ''}${comps.map(k => `<td class="num">${soyEncargo(periodo, k) || ve ? ctrlPuntos(p, al, i, k) : ''}</td>`).join('')}${conNotas ? c('fin') : ''}</tr>`; };
+    return `<tr><td><b>${esc(al)}</b><span class="ev-proy">${ve ? `<a href="javascript:void 0" onclick="pefEval=${p.id};scrollTo(0,0);pintar()">${esc(p.titulo)}</a>` : esc(p.titulo)}</span></td>${conNotas ? c('mini', 'ev-mini') + PARCIALES.map(([k]) => c('s-' + k)).join('') : ''}${comps.map(k => `<td class="num">${soyEncargo(periodo, k) || ve ? ctrlPuntos(p, al, i, k) : ''}</td>`).join('')}${conNotas ? c('fin') : ''}</tr>`; };
   const faltanMias = comps.filter(k => soyEncargo(periodo, k) && !dir).map(k => [k, ps.reduce((s, p) => s + p.alumnos.filter(al => puntosDe(p.id, al, k) == null).length, 0)]).filter(x => x[1]);
   return `<section class="ev-enc" aria-label="Quién captura los puntos">${enc}${dir ? `<datalist id="ev-correos">${correos.map(c => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}</section>
   ${faltanMias.length ? `<p class="ev-estado toca"><b>Te toca:</b> ${faltanMias.map(([k, n]) => `${n} ${n === 1 ? 'alumno' : 'alumnos'} sin capturar en ${COMPS[k]}`).join(' · ')}.</p>` : ''}
-  ${ps.some(p => p.alumnos.length) ? `<table class="compacta ev-t ev-periodo"><thead><tr><th>Alumno</th><th>Proyecto</th>${conNotas ? `<th>Avance sobre 100</th>${PARCIALES.map(([k, n]) => `<th class="num">${punto(k)}${n}</th>`).join('')}` : ''}${comps.map(k => `<th class="num">${punto(k)}${COMPS[k]}</th>`).join('')}${conNotas ? '<th class="num">Calificación</th>' : ''}</tr></thead><tbody>${ps.map(p => p.alumnos.map((al, i) => fila(p, al, i)).join('')).join('')}</tbody></table>
+  ${ps.some(p => p.alumnos.length) ? `<table class="compacta ev-t ev-periodo"><thead><tr><th>Alumno y proyecto</th>${conNotas ? `<th>Avance sobre 100</th>${PARCIALES.map(([k, n]) => `<th class="num">${punto(k)}${n}</th>`).join('')}` : ''}${comps.map(k => `<th class="num">${punto(k)}${COMPS[k]}</th>`).join('')}${conNotas ? '<th class="num">Calificación</th>' : ''}</tr></thead><tbody>${ps.map(p => p.alumnos.map((al, i) => fila(p, al, i)).join('')).join('')}</tbody></table>
   ${conNotas ? '<p class="chico gris ev-nota">Los parciales van sobre 100; la barra y la calificación final, en puntos sobre 100 (parciales 16, 24 y 40; CENEVAL y Ticket to Fly 10 cada uno).</p>' : ''}` : `<p class="gris">No hay alumnos por calificar en ${esc(periodo)}.</p>`}
   ${sinAl ? `<p class="chico falta ev-nota">${sinAl} ${sinAl === 1 ? 'proyecto no tiene' : 'proyectos no tienen'} alumnos capturados.</p>` : ''}`;
 }
@@ -2234,7 +2254,15 @@ function setJunta(campo, v) {
   Object.assign(j, cambio);
   guardar(sb && sb.from('juntas').update(cambio).eq('id', j.id)); pintar();
 }
+function cerrarMinuta() {
+  const j = juntaSel(); if (!j) return;
+  const vacia = !(j.minuta || '').trim() && !j.archivo_url;
+  if (!confirm((vacia ? 'La minuta está vacía. ' : '') + '¿Cerrar la minuta para firma? Ya no se podrá editar y los convocados la verán para firmarla.')) return;
+  setJunta('cerrada', true);
+}
 function cancelarJunta() {
+  const jc = juntaSel();
+  if (!jc || !confirm(`¿Cancelar la junta «${jc.titulo}»? Se borra con su minuta y sus acuerdos, y no se puede deshacer.`)) return;
   const id = selJunta; S.juntas = S.juntas.filter(j => j.id !== id); selJunta = null;
   guardar(sb && sb.from('juntas').delete().eq('id', id)); pintar();
 }
@@ -2310,7 +2338,7 @@ function calendario(id) {
 
 let convocando = false, juntasTab = 'agenda', selActa = null, histAcad = null, histPeriodo = '';
 const cabJuntas = (extra = '') => `<div class="encabezado"><h1>Juntas</h1><div class="controles no-imprime">
-  <div class="segmento">${[['agenda', 'Agenda'], ['historial', 'Historial y reporte']].map(([k, r]) => `<button class="${juntasTab === k ? 'on' : ''}" onclick="juntasTab='${k}';pintar()">${r}</button>`).join('')}</div>${extra}</div></div>`;
+  <div class="segmento">${[['agenda', 'Calendario'], ['historial', 'Historial y reporte']].map(([k, r]) => `<button class="${juntasTab === k ? 'on' : ''}" onclick="juntasTab='${k}';pintar()">${r}</button>`).join('')}</div>${extra}</div></div>`;
 function vJuntas() {
   const acta = S.juntas.find(x => x.id === selActa);
   if (acta) return vActa(acta);
@@ -2434,7 +2462,7 @@ function vJunta(j) {
     <textarea class="minuta" ${no(abre)} placeholder="${abre ? 'Lo que se trató' : 'Sin minuta'}" onchange="setJunta('minuta',this.value)">${esc(j.minuta)}</textarea>
     <div class="campo"><span>Archivo o acta</span>${abre ? `<input type="text" placeholder="Liga a Drive" value="${esc(j.archivo_url)}" onchange="setJunta('archivo_url',this.value.trim())">` : /^https?:\/\//i.test(j.archivo_url) ? `<a href="${esc(j.archivo_url)}" target="_blank" rel="noopener">Abrir</a>` : '<span class="gris">—</span>'}</div>
     <div class="controles" style="margin-top:18px">
-      ${abre ? `<button onclick="setJunta('cerrada',true)">Cerrar minuta para firma</button>` : ''}
+      ${abre ? `<button onclick="cerrarMinuta()">Cerrar minuta para firma</button>` : ''}
       <button class="suave" onclick="selActa=${j.id};scrollTo(0,0);pintar()">${j.cerrada ? 'Ver acta' : 'Ver borrador del acta'}</button>
       ${j.cerrada && puedeReabrir(j) ? `<button class="suave" onclick="setJunta('cerrada',false)">Reabrir</button>` : ''}
       ${!j.cerrada && puedeReabrir(j) ? `<button class="suave" onclick="cancelarJunta()">Cancelar junta</button>` : ''}

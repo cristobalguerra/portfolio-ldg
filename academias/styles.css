@@ -1693,3 +1693,35 @@ table, .ev-total b, time, .bj-r1 time { font-variant-numeric: tabular-nums; }
 /* a dos columnas de tarjetas, los lugares bajan a un renglón de tres: así el nombre nunca se queda sin ancho */
 @media (min-width: 1500px) { .tablero .pefs { column-gap: 14px; align-items: start; } .tablero .pefs .pef { grid-template-columns: minmax(0, 1fr); margin-bottom: 0; height: 100%; align-content: start; } .tablero .pefs .pef .lugares { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tablero .pefs { row-gap: 14px; } }
 .pef .lugar { min-width: 0; } .pef .lugar-p { min-width: 0; } .pef .lugar-p b { min-width: 0; flex: 1; }
+
+/* ---------- PEF: calificar sin deslizar de lado ---------- */
+/* Calificaciones del periodo: una sombra a la derecha avisa que la tabla sigue; desaparece al llegar al final */
+.desliza:has(> .ev-periodo) { background:
+  linear-gradient(to left, var(--fondo) 35%, transparent) right / 48px 100% no-repeat local,
+  radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .22), transparent) right / 16px 100% no-repeat scroll; }
+/* el proyecto va bajo el nombre del alumno: una columna menos y la tabla cabe en una laptop */
+.ev-periodo th, .ev-periodo td { padding-right: 10px; }
+.ev-periodo th { white-space: normal; line-height: 1.3; }
+.ev-periodo td:first-child { min-width: 196px; max-width: 280px; }
+.ev-proy { display: block; margin-top: 3px; font-size: .82rem; line-height: 1.35; color: var(--gris); font-weight: 400; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ev-periodo td:nth-child(2) { min-width: 0; font-size: inherit; }
+.ev-periodo .ev-barra.mini { min-width: 80px; }
+.ev-periodo .ev-sn button { padding: 6px 8px; }
+@media (max-width: 700px) { .ev-periodo td:first-child { min-width: 170px; max-width: 200px; } .ev-periodo td:nth-child(2) { min-width: 0; } }
+@media print { .desliza:has(> .ev-periodo) { background: none; } }
+/* Evaluación de un proyecto en celular: cada parcial es un bloque con sus tres notas a lo ancho de la pantalla */
+@media (max-width: 700px) {
+  .desliza:has(> .ev-cuenta) { overflow: visible; }
+  .ev-cuenta, .ev-cuenta tbody, .ev-cuenta tfoot { display: block; width: 100%; }
+  .ev-cuenta thead { display: none; }
+  .ev-cuenta tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 16px 0; border-bottom: 1px solid var(--linea); }
+  .ev-cuenta td, .ev-cuenta td:first-child { display: block; width: auto; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .ev-cuenta td:first-child, .ev-cuenta td[colspan] { grid-column: 1 / -1; }
+  .ev-cuenta td[data-l]::before { content: attr(data-l); display: block; font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; color: var(--gris); margin-bottom: 5px; line-height: 1.25; }
+  .ev-cuenta .ev-in { width: 100%; min-height: 44px; text-align: center; font-size: 1rem; }
+  .ev-cuenta td.ev-c-r { grid-column: 1 / 3; }
+  .ev-cuenta td.ev-c-a { text-align: right; }
+  .ev-cuenta td[colspan] + td.ev-c-a { grid-column: 1 / -1; }
+  .ev-cuenta tfoot tr { display: flex; justify-content: space-between; border-bottom: 0; border-top: 2px solid var(--tinta); padding: 12px 0 0; }
+  .ev-cuenta tfoot td { border: 0; padding: 0; }
+}
