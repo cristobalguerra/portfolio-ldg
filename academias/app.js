@@ -1750,7 +1750,11 @@ function vProyectos() {
   const dir = esDireccion() && PROY_OK, todos = [...proyectos()].sort((a, b) => (a.estado === 'terminado') - (b.estado === 'terminado') || (a.entrega || '9999').localeCompare(b.entrega || '9999') || b.id - a.id);
   const conProf = profes().filter(x => todos.some(p => p.profesores.includes(x.id))).sort(porNombre);
   if (proyProf && !conProf.some(x => x.id === +proyProf)) proyProf = '';
-  const ps = todos.filter(p => (!proyProf || p.profesores.includes(+proyProf)) && (!proyEstado || p.estado === proyEstado));
+  const deProf = todos.filter(p => !proyProf || p.profesores.includes(+proyProf));
+  const FIL = [['', 'Todos', () => true], ['en_curso', 'En curso', p => p.estado === 'en_curso'], ['por_iniciar', 'Por iniciar', p => p.estado === 'por_iniciar'], ['vencido', 'Vencidos', vencido], ['terminado', 'Terminados', p => p.estado === 'terminado']];
+  if (!FIL.some(f => f[0] === proyEstado)) proyEstado = '';
+  const ps = deProf.filter(FIL.find(f => f[0] === proyEstado)[2]);
+  const falta = p => { if (!p.entrega) return ''; const d = Math.round((new Date(p.entrega + 'T12:00') - new Date(hoyISO() + 'T12:00')) / 864e5); return p.estado === 'terminado' ? '' : d === 0 ? 'Se entrega hoy' : d === 1 ? 'Se entrega mañana' : d > 0 ? `Faltan ${d} días` : d === -1 ? 'Venció ayer' : `Venció hace ${-d} días`; };
   const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
   const nombres = p => p.profesores.map(id => profes().find(x => x.id === id)).filter(Boolean);
   const campos = (p = {}) => `<label class="campo"><span>Proyecto</span><input type="text" name="titulo" required maxlength="160" value="${esc(p.titulo || '')}" placeholder="Qué hay que hacer" autocomplete="off"></label>
@@ -1759,24 +1763,22 @@ function vProyectos() {
     <label class="campo"><span>Estado</span><select name="estado">${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === (p.estado || 'por_iniciar') ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
     ${profes().length ? `<fieldset class="campo prem-profs"><legend>Profesores asignados</legend>${[...profes()].sort(porNombre).map(x => `<label><input type="checkbox" name="prof" value="${x.id}" ${(p.profesores || []).includes(x.id) ? 'checked' : ''}> ${esc(x.nombre)}</label>`).join('')}</fieldset>` : '<p class="gris chico">Da de alta profesores en Academias para poder asignarles proyectos.</p>'}`;
   const fila = p => (proyEdita === p.id && dir
-    ? `<tr class="edita"><td colspan="5"><form class="pef-form" onsubmit="guardarProyecto(event,${p.id})">${campos(p)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="proyEdita=null;pintar()">Cancelar</button><button type="button" class="suave" onclick="bajaProyecto(${p.id})">Eliminar proyecto</button></p></form></td></tr>`
-    : `<tr class="${p.estado === 'terminado' ? 'hecho' : ''}">
-      <th scope="row">${esc(p.titulo)}${p.descripcion ? `<span class="prem-o">${esc(p.descripcion)}</span>` : ''}</th>
-      <td>${nombres(p).length ? personas(nombres(p)) : '<span class="falta">Sin asignar</span>'}</td>
-      <td class="num ${vencido(p) ? 'falta' : ''}">${p.entrega ? dia(p.entrega) : '—'}${vencido(p) ? '<span class="prem-o falta">Vencido</span>' : ''}</td>
-      <td>${dir ? `<select class="est est-${p.estado}" aria-label="Estado de ${esc(p.titulo)}" onchange="setEstadoProyecto(${p.id},this.value)">${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === p.estado ? 'selected' : ''}>${t}</option>`).join('')}</select>` : `<span class="est est-${p.estado}">${ESTADOS[p.estado]}</span>`}</td>
-      <td class="acc">${dir ? `<a href="javascript:void 0" onclick="proyEdita=${p.id};proyNuevo=false;pintar()">Editar</a>` : ''}</td></tr>`);
+    ? `<li class="edita"><form class="pef-form" onsubmit="guardarProyecto(event,${p.id})">${campos(p)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="proyEdita=null;pintar()">Cancelar</button><button type="button" class="suave" onclick="bajaProyecto(${p.id})">Eliminar proyecto</button></p></form></li>`
+    : `<li><article class="py-c ${p.estado === 'terminado' ? 'hecho' : ''} ${vencido(p) ? 'tarde' : ''}">
+      <div class="py-c0">${dir ? `<select class="est est-${p.estado}" aria-label="Estado de ${esc(p.titulo)}" onchange="setEstadoProyecto(${p.id},this.value)">${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === p.estado ? 'selected' : ''}>${t}</option>`).join('')}</select>` : `<span class="est est-${p.estado}">${ESTADOS[p.estado]}</span>`}
+        ${dir ? `<a class="py-ed" href="javascript:void 0" onclick="proyEdita=${p.id};proyNuevo=false;pintar()">Editar</a>` : ''}</div>
+      <h2>${esc(p.titulo)}</h2>${p.descripcion ? `<p class="py-d">${esc(p.descripcion)}</p>` : ''}
+      <div class="py-p">${nombres(p).length ? personas(nombres(p)) : '<span class="falta">Sin asignar</span>'}</div>
+      <div class="py-pie"><span><small>Entrega</small><b>${p.entrega ? dia(p.entrega) : 'Sin fecha'}</b></span>${falta(p) ? `<i class="${vencido(p) ? 'tarde' : ''}">${falta(p)}</i>` : ''}</div></article></li>`);
   return `<div class="encabezado"><h1>Proyectos</h1><div class="acciones-acad">
       ${dir && !proyNuevo ? `<button type="button" class="suave" onclick="proyNuevo=true;proyEdita=null;pintar();document.querySelector('.pef-form input')?.focus()">Nuevo proyecto</button>` : ''}
       ${conProf.length ? `<select aria-label="Profesor" onchange="proyProf=this.value;pintar()"><option value="">Todos los profesores</option>${conProf.map(x => `<option value="${x.id}" ${String(x.id) === String(proyProf) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
-      ${todos.length ? `<select aria-label="Estado" onchange="proyEstado=this.value;pintar()"><option value="">Todos los estados</option>${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === proyEstado ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
     </div></div>
   ${!PROY_OK ? '<p class="nota-p">El apartado de proyectos todavía no está activado en la base.</p>' : ''}
   ${proyNuevo && dir ? `<form class="pef-form nuevo" onsubmit="guardarProyecto(event,null)"><h2>Nuevo proyecto</h2>${campos()}<p class="pef-bot"><button>Asignar proyecto</button><button type="button" class="suave" onclick="proyNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
-  ${ps.length ? `<div class="prem-caja"><table class="prem-t proy-t">
-      <thead><tr><th scope="col">Proyecto</th><th scope="col">Profesores</th><th scope="col">Entrega</th><th scope="col">Estado</th><th scope="col"><span class="oculto">Acciones</span></th></tr></thead>
-      <tbody>${ps.map(fila).join('')}</tbody></table></div>`
-    : `<p class="gris">${todos.length ? 'Ningún proyecto con ese filtro.' : 'Aún no hay proyectos asignados.' + (dir ? ' Empieza con «Nuevo proyecto».' : '')}</p>`}`;
+  ${todos.length ? `<div class="pn-fil" role="group" aria-label="Filtrar por estado">${FIL.map(([k, t, f]) => [k, t, deProf.filter(f).length]).filter(x => !x[0] || x[2] || x[0] === proyEstado).map(([k, t, n]) => `<button class="cola-tab" aria-pressed="${proyEstado === k}" onclick="proyEstado='${k}';pintar()">${t}<span>${n}</span></button>`).join('')}</div>` : ''}
+  ${ps.length ? `<ul class="py-ul">${ps.map(fila).join('')}</ul>`
+    : `<p class="jt-vacio">${todos.length ? 'Ningún proyecto con ese filtro.' : 'Aún no hay proyectos asignados.' + (dir ? ' Empieza con «Nuevo proyecto».' : '')}</p>`}`;
 }
 async function guardarProyecto(ev, id) {
   ev.preventDefault();
@@ -2319,24 +2321,37 @@ function vJuntas() {
   const firma = YO.rol !== 'escolares' ? S.juntas.filter(x => x.cerrada && !x.firmas.some(f => f.correo === YO.correo)) : [];
   const abiertos = S.juntas.filter(x => x.cerrada).flatMap(x => x.acuerdos.filter(a => !a.hecho).map(a => ({ ...a, x })));
   const liga = x => `<a href="javascript:void 0" onclick="selJunta=${x.id};pintar()">${esc(x.titulo)}</a>`;
-  /* las que vienen se leen como agenda: el día manda, luego el asunto, la hora, el lugar y a qué academia toca */
-  const agenda = xs => `<ul class="agenda-j">${xs.map(x => { const f = new Date(x.fecha);
-    return `<li><a href="javascript:void 0" onclick="selJunta=${x.id};pintar()"><span class="aj-f"><b>${f.getDate()}</b>${f.toLocaleString('es-MX', { month: 'short' }).replace('.', '')}</span><span class="aj-t"><b>${esc(x.titulo)}</b><span class="clave">${f.toLocaleString('es-MX', { weekday: 'long' })} · ${f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}${x.lugar ? ' · ' + esc(x.lugar) : ''}</span></span><span class="aj-a">${x.academia_id == null ? 'Todas las academias' : esc(A[x.academia_id]?.nombre || '')}</span></a></li>`; }).join('')}</ul>`;
-  const tabla = xs => `<table><thead><tr><th>Fecha</th><th>Junta</th><th>Academia</th><th>Estado</th><th class="num">Acuerdos</th></tr></thead><tbody>
-    ${xs.map(x => `<tr class="fila" onclick="selJunta=${x.id};pintar()"><td class="num" style="text-align:left">${fecha(x.fecha)}</td><td><b>${esc(x.titulo)}</b>${x.lugar ? `<span class="clave">${esc(x.lugar)}</span>` : ''}</td><td>${acad(x)}</td><td>${estadoJunta(x)}</td><td class="num">${x.acuerdos.length}</td></tr>`).join('')}
-    </tbody></table>`;
+  const hoyD = hoyISO(), abre = x => `href="javascript:void 0" onclick="selJunta=${x.id};pintar()"`;
+  const rel = f => { const d = Math.round((new Date(f).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : d > 0 ? `En ${d} días` : d === -1 ? 'Ayer' : `Hace ${-d} días`; };
+  const dF = (x, cls = '') => { const f = new Date(x.fecha); return `<span class="jt-f ${cls}"><b>${f.getDate()}</b>${f.toLocaleString('es-MX', { month: 'short' }).replace('.', '')}</span>`; };
+  const cuando = x => { const f = new Date(x.fecha); return `${f.toLocaleString('es-MX', { weekday: 'long' })} · ${f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}${x.lugar ? ' · ' + esc(x.lugar) : ''}`; };
+  const acadN = x => (x.academia_id == null ? 'Todas las academias' : esc(A[x.academia_id]?.nombre || ''));
+  const sinCerrar = pasadas.filter(x => !x.cerrada).length, vencidos = abiertos.filter(a => a.fecha_limite && a.fecha_limite < hoyD).length;
+  const dato = (n, t, tono = '') => `<div class="pn-dato ${tono}"><b data-cuenta="${n}">${n}</b><span>${t}</span></div>`;
+  /* cada junta es un renglón que se abre: el día manda, luego el asunto, cuándo y dónde, y a qué academia toca */
+  const renglon = (x, pasada) => `<li><a class="jt-it ${pasada ? 'pasada' : ''}" ${abre(x)}>${dF(x)}<span class="jt-t"><b>${esc(x.titulo)}</b><span>${pasada ? fecha(x.fecha) + (x.lugar ? ' · ' + esc(x.lugar) : '') : cuando(x)}</span></span>
+    <span class="pn-chips"><i>${acadN(x)}</i>${pasada ? `<i class="${x.cerrada ? '' : 'toca'}">${estadoJunta(x)}</i>${x.acuerdos.length ? `<i>${x.acuerdos.length} ${x.acuerdos.length === 1 ? 'acuerdo' : 'acuerdos'}</i>` : ''}` : `<i class="toca">${rel(x.fecha)}</i>`}</span>${ico('flecha')}</a></li>`;
+  const prox = proximas[0];
+  const lado = (firma.length ? `<div class="pn-w"><div class="pn-w-c"><div><h3>Por firmar</h3><p>Minutas cerradas que esperan tu firma</p></div><span class="pn-pct">${firma.length}</span></div>
+      <ul class="jt-mini">${firma.map(x => `<li><a ${abre(x)}><b>${esc(x.titulo)}</b><span>Junta del ${fecha(x.fecha, false)}</span></a></li>`).join('')}</ul></div>` : '')
+    + (abiertos.length ? `<div class="pn-w"><div class="pn-w-c"><div><h3>Acuerdos abiertos</h3><p>${vencidos ? `${vencidos} ${vencidos === 1 ? 'vencido' : 'vencidos'}` : 'Ninguno vencido'}</p></div><span class="pn-pct">${abiertos.length}</span></div>
+      <ul class="jt-mini">${abiertos.map(a => { const tarde = a.fecha_limite && a.fecha_limite < hoyD; return `<li><a ${abre(a.x)}><b>${esc(a.texto)}</b><span class="${tarde ? 'falta' : ''}">${[a.responsable ? esc(a.responsable) : '', a.fecha_limite ? (tarde ? 'Venció el ' : 'Para el ') + fecha(a.fecha_limite + 'T12:00', false) : 'Sin fecha', esc(a.x.titulo)].filter(Boolean).join(' · ')}</span></a></li>`; }).join('')}</ul></div>` : '');
   return `${cabJuntas(puedeConvocar() && !convocando ? `<button onclick="convocando=true;pintar()">Convocar junta</button>` : '')}
-  ${puedeConvocar() && convocando ? `<form class="bloque convoca" onsubmit="convocando=false;convocar(event)"><h2>Convocar junta</h2>
+  ${puedeConvocar() && convocando ? `<form class="bloque convoca jt-form" onsubmit="convocando=false;convocar(event)"><h2>Convocar junta</h2>
     <label class="campo"><span>Asunto</span><input type="text" name="titulo" required></label>
     <label class="campo"><span>Fecha y hora</span><input type="datetime-local" name="fecha" required></label>
     <label class="campo"><span>Lugar o liga</span><input type="text" name="lugar"></label>
     <label class="campo"><span>Academia</span><select name="academia">${soloMia ? `<option value="${YO.academia}">${YO.academia} ${esc(A[YO.academia]?.nombre || '')}</option>` : opcionesAcad('', 'General: todas las academias')}</select></label>
     <div class="controles" style="margin-top:18px"><button>Convocar</button><button type="button" class="suave" onclick="convocando=false;pintar()">Cancelar</button></div></form>` : ''}
-  ${firma.length || abiertos.length ? `<div class="dos">
-    ${firma.length ? `<section class="bloque"><h2>Por firmar <span class="gris">${firma.length}</span></h2><ul class="lista">${firma.map(x => `<li>${liga(x)}<span class="clave">${fecha(x.fecha, false)}</span></li>`).join('')}</ul></section>` : ''}
-    ${abiertos.length ? `<section class="bloque"><h2>Acuerdos abiertos <span class="gris">${abiertos.length}</span></h2><ul class="lista">${abiertos.map(a => `<li>${esc(a.texto)}<span class="clave">${a.responsable ? esc(a.responsable) + ' · ' : ''}${a.fecha_limite ? 'para el ' + fecha(a.fecha_limite + 'T12:00', false) + ' · ' : ''}${liga(a.x)}</span></li>`).join('')}</ul></section>` : ''}</div>` : ''}
-  <section class="bloque"><h2>Próximas <span class="gris">${proximas.length}</span></h2>${proximas.length ? agenda(proximas) : '<p class="gris">Ninguna convocada</p>'}</section>
-  ${pasadas.length ? `<section class="bloque"><h2>Anteriores <span class="gris">${pasadas.length}</span></h2>${tabla(pasadas)}</section>` : ''}`;
+  <section class="jts">
+    <div class="pn-datos jt-datos">${dato(proximas.length, 'Convocadas')}${dato(firma.length, 'Por firmar', firma.length ? 'toca' : '')}${dato(abiertos.length, vencidos ? `Acuerdos abiertos · ${vencidos} ${vencidos === 1 ? 'vencido' : 'vencidos'}` : 'Acuerdos abiertos', vencidos ? 'tarde' : '')}${dato(sinCerrar, 'Minutas sin cerrar', sinCerrar ? 'toca' : '')}</div>
+    ${prox ? `<a class="jt-hero" ${abre(prox)}>${dF(prox, 'grande')}<span class="jt-hero-t"><small>Próxima junta · ${rel(prox.fecha)}</small><b>${esc(prox.titulo)}</b><span>${cuando(prox)}</span></span><span class="jt-hero-a"><i>${acadN(prox)}</i><span class="jt-abrir">Abrir${ico('flecha')}</span></span></a>`
+      : `<p class="jt-vacio">No hay juntas convocadas.${puedeConvocar() ? ' Usa «Convocar junta» para agendar la siguiente.' : ''}</p>`}
+    <div class="jt-g ${lado ? '' : 'sola'}"><div class="jt-izq">
+      ${proximas.length > 1 ? `<div><h2 class="jt-h">Después <span>${proximas.length - 1}</span></h2><ul class="jt-ul">${proximas.slice(1).map(x => renglon(x, false)).join('')}</ul></div>` : ''}
+      ${pasadas.length ? `<div><h2 class="jt-h">Anteriores <span>${pasadas.length}</span></h2><ul class="jt-ul">${pasadas.map(x => renglon(x, true)).join('')}</ul></div>` : ''}
+    </div>${lado ? `<aside class="pn-der">${lado}</aside>` : ''}</div>
+  </section>`;
 }
 /* ---------- acta: el documento de la junta ---------- */
 /* No es un archivo aparte: se arma cada vez con lo que quedó registrado (minuta, acuerdos, firmas).
