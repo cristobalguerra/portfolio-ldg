@@ -1641,3 +1641,13 @@ table, .ev-total b, time, .bj-r1 time { font-variant-numeric: tabular-nums; }
 @media (max-width: 700px) { .py-ul { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .jt-hero, .jt-it, .py-c, .jt-abrir .ico { transition: none; } }
 @media print { .jt-hero { background: none; color: inherit; border: 1px solid; } }
+
+/* ---------- mi foto: cada quien cambia la suya desde el saludo ---------- */
+.saludo-foto { position: relative; overflow: visible; }
+.saludo-foto .retrato { overflow: hidden; }
+.saludo-cam { position: absolute; right: -4px; bottom: -4px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50% !important; background: var(--tinta); color: var(--fondo); box-shadow: 0 0 0 3px var(--fondo); cursor: pointer; transition: transform .16s cubic-bezier(.2, .7, .2, 1), background .16s, color .16s; }
+.saludo-cam .ico { width: 17px; height: 17px; }
+.saludo-cam:hover { background: var(--amarillo); color: #000; transform: scale(1.08); }
+.saludo-cam:focus-within { outline: 2px solid var(--tinta); outline-offset: 3px; }
+@media (max-width: 700px) { .saludo-cam { width: 30px; height: 30px; } .saludo-cam .ico { width: 15px; height: 15px; } }
+@media print { .saludo-cam { display: none; } }

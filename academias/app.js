@@ -541,9 +541,9 @@ function vInicio() {
   }
   const izq = bMias + bProy + bEtq + bAcad + (bPano ? '' : bAcads + bPef) + bDec + bEsc, der = items.length ? '' : bProx + bAgenda;   // juntas y agenda ya van en la bandeja; solo se muestran aparte si la bandeja está vacía
   /* cabecera: quién entra, con su retrato */
-  const nom = YO.nombre || miProfesor()?.nombre || '';
+  const yoP = miProfesor(), nom = yoP?.nombre || YO.nombre || '';
   const hoyL = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
-  return `<header class="saludo">${nom ? `<div class="saludo-foto">${retrato(nom)}</div>` : ''}<div class="saludo-t"><p class="saludo-f">${hoyL}</p><h1>${nom ? 'Hola, ' + esc(nom.split(' ')[0]) : 'Inicio'}</h1>${sb || YO_REAL ? `<p class="saludo-r">${ROLES[YO.rol]}${lider ? ' · ' + esc(lider.nombre) : ''}</p>` : ''}</div></header>
+  return `<header class="saludo">${nom ? `<div class="saludo-foto">${retrato(nom)}${yoP && !YO_REAL ? `<label class="saludo-cam" title="${yoP.foto ? 'Cambiar mi foto' : 'Subir mi foto'}"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h3l1.5-2.5h7L17 8.5h3v10H4z"/><circle cx="12" cy="13" r="3.2"/></svg><span class="oculto">${yoP.foto ? 'Cambiar mi foto' : 'Subir mi foto'}</span><input type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="setFoto(${yoP.id},this)"></label>` : ''}</div>` : ''}<div class="saludo-t"><p class="saludo-f">${hoyL}</p><h1>${nom ? 'Hola, ' + esc(nom.split(' ')[0]) : 'Inicio'}</h1>${sb || YO_REAL ? `<p class="saludo-r">${ROLES[YO.rol]}${lider ? ' · ' + esc(lider.nombre) : ''}</p>` : ''}</div></header>
   ${bPano}
   ${bCola}
   ${izq && der ? `<div class="dos inicio"><div>${izq}</div><div>${der}</div></div>` : `<div class="inicio">${izq || der}</div>`}`;
@@ -1233,9 +1233,11 @@ async function achicar(file) {
   cv.getContext('2d').drawImage(bmp, (bmp.width - lado) / 2, (bmp.height - lado) * 0.2, lado, lado, 0, 0, t, t);   // un poco hacia arriba: ahí suele estar la cara
   return new Promise((ok, no) => cv.toBlob(b => (b ? ok(b) : no(new Error('sin imagen'))), 'image/jpeg', 0.86));
 }
+/* cada quien puede cambiar su propia foto; la de los demás, solo Dirección */
+const fotoMia = pid => !YO_REAL && miProfesor()?.id === pid;
 async function setFoto(pid, input) {
   const file = input.files[0], p = profes().find(x => x.id === pid); input.value = '';
-  if (!file || !p || !esDireccion()) return;
+  if (!file || !p || !(esDireccion() || fotoMia(pid))) return;
   let blob;
   try { blob = await achicar(file); } catch (e) { return aviso('No se pudo leer esa imagen. Usa un JPG o PNG.'); }
   if (!sb) {
@@ -1251,7 +1253,7 @@ async function setFoto(pid, input) {
 }
 async function quitarFoto(pid) {
   const p = profes().find(x => x.id === pid);
-  if (!p || !p.foto || !esDireccion()) return;
+  if (!p || !p.foto || !(esDireccion() || fotoMia(pid))) return;
   const vieja = p.foto;
   if (await guardar(sb && sb.from('profesores').update({ foto: null }).eq('id', pid)) === false) return;
   p.foto = ''; if (!sb) guardar(); pintar();
