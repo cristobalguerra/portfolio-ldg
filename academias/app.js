@@ -905,7 +905,7 @@ function vAcademia(a) {
   const liga = x => `<a href="javascript:irJunta(${x.id})">${esc(x.titulo)}</a>`;
   return `<p class="volver"><a href="#academias">← Academias</a></p>
   <div class="encabezado"><h1>${esc(a.nombre)}</h1></div>
-  ${a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
+  ${TRANSICION && a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
   <div class="acad-lid">${d.ls.length ? d.ls.map(l => `<div class="lid grande">${retrato(l)}<span class="lid-t"><span class="at-r">Líder de academia</span><b>${esc(l)}</b></span></div>`).join('') : '<span class="at-0 falta">Sin líder asignado</span>'}</div>
   <div class="dos acad-pag">
     <div>
