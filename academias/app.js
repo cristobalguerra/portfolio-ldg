@@ -307,9 +307,19 @@ function pintar() {
   const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>`
     : '';   // las vistas de cada sección ya están a la vista en el menú lateral
   $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
-  if (location.hash !== pintar.ultima) { const vv = $('vista'); pintar.ultima = location.hash; vv.classList.remove('entra'); void vv.offsetWidth; vv.classList.add('entra'); clearTimeout(pintar.t); pintar.t = setTimeout(() => vv.classList.remove('entra'), 1100); }
+  if (location.hash !== pintar.ultima) { const vv = $('vista'); pintar.ultima = location.hash; vv.classList.remove('entra'); void vv.offsetWidth; vv.classList.add('entra'); clearTimeout(pintar.t); pintar.t = setTimeout(() => vv.classList.remove('entra'), 1100); contar(vv); }
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
   pintarFicha();
+}
+/* números que suben desde cero al entrar a una vista: <b data-cuenta="12">12</b> */
+function contar(raiz) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const el of raiz.querySelectorAll('[data-cuenta]')) {
+    const fin = +el.dataset.cuenta; if (!(fin > 0)) continue;
+    const t0 = performance.now(), dur = Math.min(1400, 500 + fin * 40);
+    const paso = t => { if (!el.isConnected) return; const k = Math.min(1, (t - t0) / dur); el.textContent = Math.round(fin * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(paso); };
+    el.textContent = '0'; requestAnimationFrame(paso);
+  }
 }
 window.addEventListener('hashchange', () => { menu(false); pintar(); });
 /* menú lateral: en pantallas angostas es un cajón que se abre con el botón de la barra */
@@ -518,6 +528,9 @@ function vInicio() {
         <div class="pn-w"><div class="pn-w-c"><div><h3>Juntas y acuerdos</h3><p>${proximas.length ? `Próxima: ${esc(proximas[0].titulo)} · ${corto(proximas[0].fecha)}` : 'Ninguna junta convocada'}</p></div></div>
           <div class="pn-datos tres">${dato(proximas.length, 'Convocadas')}${dato(sinCerrarT, 'Minutas sin cerrar', sinCerrarT ? 'toca' : '')}${dato(abiertos.length, vencidos ? `Acuerdos abiertos · ${vencidos} ${pl(vencidos, 'vencido', 'vencidos')}` : 'Acuerdos abiertos', vencidos ? 'tarde' : '')}</div>
           <a class="pn-liga" href="#juntas">Ver las juntas${ico('flecha')}</a></div>
+        ${PREMIOS_OK ? (() => { const an = new Date().getFullYear(), n = premios().filter(p => p.anio === an).length, antes = premios().filter(p => p.anio === an - 1).length;
+          return `<div class="pn-w"><div class="pn-w-c"><div><h3>Premios · ${an}</h3><p>${premios().length} en total</p></div></div>
+          <div class="pn-datos">${dato(`<span data-cuenta="${n}">${n}</span>`, 'Este año')}${dato(antes, 'En ' + (an - 1))}</div><a class="pn-liga" href="#premios">Ver los premios${ico('flecha')}</a></div>`; })() : ''}
       </aside></div></section>`;
   }
   const izq = bMias + bProy + bEtq + bAcad + (bPano ? '' : bAcads + bPef) + bDec + bEsc, der = items.length ? '' : bProx + bAgenda;   // juntas y agenda ya van en la bandeja; solo se muestran aparte si la bandeja está vacía
@@ -2129,6 +2142,9 @@ function vPremios() {
       ${anios.length > 1 ? `<select aria-label="Año" onchange="premioAnio=this.value;pintar()"><option value="">Todos los años</option>${anios.map(a => `<option ${String(a) === String(premioAnio) ? 'selected' : ''}>${a}</option>`).join('')}</select>` : ''}
     </div></div>
   ${!PREMIOS_OK ? '<p class="nota-p">El apartado de premios todavía no está activado en la base.</p>' : ''}
+  ${todos.length ? (() => { const an = +premioAnio || hoy, n = todos.filter(p => p.anio === an).length, antes = todos.filter(p => p.anio === an - 1).length, dif = n - antes;
+    return `<section class="prem-cta" aria-label="Premios en ${an}"><div class="prem-cta-n"><b data-cuenta="${n}">${n}</b><span>${n === 1 ? 'premio' : 'premios'} en ${an}</span></div>
+      <dl><div><dt>${an - 1}</dt><dd>${antes}${antes || n ? `<span class="${dif > 0 ? 'sube' : dif < 0 ? 'baja' : ''}">${dif > 0 ? '+' + dif : dif < 0 ? '−' + -dif : 'igual'} este año</span>` : ''}</dd></div><div><dt>En total</dt><dd>${todos.length}<span>${anios.length} ${anios.length === 1 ? 'año' : 'años'} con registro</span></dd></div></dl></section>`; })() : ''}
   ${premioNuevo && puedePremioAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPremio(event,null)"><h2>Nuevo premio</h2>${campos()}<p class="pef-bot"><button>Registrar premio</button><button type="button" class="suave" onclick="premioNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
   ${premioVista === 'profes' ? panel() : ps.length ? `<div class="prem-caja"><table class="prem-t">
       <thead><tr><th scope="col">Premio</th><th scope="col">Distinción</th><th scope="col">Trabajo</th><th scope="col">Alumnos</th><th scope="col">Profesores</th><th scope="col"><span class="oculto">Acciones</span></th></tr></thead>
