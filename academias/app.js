@@ -342,9 +342,25 @@ function faltantes(m) {
   }
   return f;
 }
-/* de una cuenta de la cabecera a su bloque, que se enciende un momento para decir «es aquí» */
-let colaTab = '';
-function colaVer(k) { colaTab = k; pintar(); irBloque('cola'); }
+/* bandeja del inicio: una lista a la izquierda y, a la derecha, lo que se eligió; como un correo */
+let bjTipo = '', bjPend = false, bjSel = '', BJ = {};
+function bjVer(id, celular = true) {
+  const caja = document.getElementById('bj'), d = document.getElementById('bj-d'); if (!caja || !BJ[id]) return;
+  bjSel = id; caja.querySelectorAll('.bj-it').forEach(x => x.setAttribute('aria-current', x.dataset.id === id));
+  d.innerHTML = BJ[id]; d.scrollTop = 0; d.classList.remove('cambia'); void d.offsetWidth; d.classList.add('cambia');
+  if (celular) caja.classList.add('ver');
+}
+function bjVolver() { document.getElementById('bj')?.classList.remove('ver'); document.querySelector('.bj-it[aria-current="true"]')?.focus(); }
+function bjBuscar(q) {
+  const n = norm(q).trim(), lis = [...document.querySelectorAll('#bj .bj-ul > li')]; let hay = 0;
+  lis.forEach(li => { const v = !n || li.dataset.t.includes(n); li.hidden = !v; hay += v; });
+  const nada = document.getElementById('bj-nada'); if (nada) nada.hidden = hay > 0;
+}
+function bjTecla(e) {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const xs = [...document.querySelectorAll('#bj .bj-ul > li:not([hidden]) .bj-it')], i = xs.indexOf(document.activeElement), x = xs[Math.max(0, Math.min(xs.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+  if (!x) return; e.preventDefault(); x.focus(); bjVer(x.dataset.id, false);
+}
 function irBloque(id) {
   const b = document.getElementById(id); if (!b) return;
   b.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -411,34 +427,54 @@ function vInicio() {
   const bEval = misEval.length || misPts.length ? bloque('Tus PEF', misEval.length + misPts.length, `<ul class="lista">${misPts.map(([k, n]) => `<li><a href="#pef" onclick="pefEval=null;pefTab='calif';pefPeriodo='${esc(perN)}'"><b>${COMPS[k]}</b></a><span class="clave">Lo capturas tú · ${esc(perN)}</span>${n ? `<span class="faltan">Faltan ${n} ${n === 1 ? 'alumno' : 'alumnos'}</span>` : '<span class="clave">Completo</span>'}</li>`).join('')}${misEval.map(x => `<li><a href="#pef" onclick="pefEval=${x.p.id};pefTab='proyectos';scrollTo(0,0)"><b>${esc(x.p.titulo)}</b></a><span class="clave">${x.rot} · ${x.p.alumnos.length} ${x.p.alumnos.length === 1 ? 'alumno' : 'alumnos'}</span>
       ${x.f || x.ac ? `<span class="faltan">${[x.f ? `Te faltan ${x.f} de ${x.t} notas` : '', x.ac ? `${x.ac} ${x.ac === 1 ? 'acuerdo' : 'acuerdos'} por firmar` : ''].filter(Boolean).join(' · ')}</span>` : `<span class="clave">${x.t ? 'Tus notas están completas' : 'Sin alumnos capturados'}</span>`}</li>`).join('')}</ul>`, '', 'b-eval') : '';
   const pl = (n, uno, varios) => (n === 1 ? uno : varios);
-  /* cola de pendientes: todo lo que a esta persona le toca, en una sola lista; cada fila lleva a donde se resuelve */
-  const hoyD = hoyISO(), filaC = (tipo, href, titulo, meta, chip, tono = '') => ({ tipo, html: `<li><a class="cola-r" ${href}><span class="cola-i">${ico(tipo === 'malla' ? 'malla' : tipo)}</span><span class="cola-x"><b>${titulo}</b><span class="clave">${meta}</span></span><span class="cola-c ${tono}">${chip}</span><span class="cola-go">${ico('flecha')}</span></a></li>` });
-  const cola = [
-    ...misPts.filter(x => x[1]).map(([k, n]) => filaC('pef', `href="#pef" onclick="pefEval=null;pefTab='calif';pefPeriodo='${esc(perN)}'"`, COMPS[k], `Lo capturas tú · ${esc(perN)}`, `Faltan ${n} ${pl(n, 'alumno', 'alumnos')}`)),
-    ...misEval.filter(x => x.f || x.ac).map(x => filaC('pef', `href="#pef" onclick="pefEval=${x.p.id};pefTab='proyectos';scrollTo(0,0)"`, esc(x.p.titulo), `${x.rot} · ${x.p.alumnos.length} ${pl(x.p.alumnos.length, 'alumno', 'alumnos')}`, [x.f ? `Faltan ${x.f} de ${x.t} notas` : '', x.ac ? `${x.ac} ${pl(x.ac, 'acuerdo', 'acuerdos')} por firmar` : ''].filter(Boolean).join(' · '))),
-    ...firma.map(j => filaC('juntas', `href="javascript:irJunta(${j.id})"`, esc(j.titulo), `Minuta · ${fecha(j.fecha, false)}`, 'Por firmar')),
+  /* bandeja: lo que a esta persona le toca y lo que viene, en una sola lista; al elegir una fila se lee a la derecha y de ahí se va a resolverla */
+  const hoyD = hoyISO(), corto = d => { const f = new Date(d); return `${f.getDate()} ${f.toLocaleString('es-MX', { month: 'short' }).replace('.', '')}`; };
+  const avance = (n, t, rot) => t ? `<div class="bj-av2"><div class="bj-barra"><i style="width:${Math.round(n / t * 100)}%"></i></div><p><b>${n}</b> de ${t} ${rot}</p></div>` : '';
+  const datos = xs => `<dl class="bj-dl">${xs.filter(x => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  const TIPO_B = { pef: 'PEF', juntas: 'Juntas', malla: 'Materias', agenda: 'Agenda' };
+  const items = [
+    ...misPts.map(([k, n]) => { const t = pefs().filter(p => p.periodo === perN && p.etapa === 'pef').reduce((s, p) => s + p.alumnos.length, 0);
+      return { id: 'pt-' + k, tipo: 'pef', pend: n > 0, titulo: COMPS[k], de: `Lo capturas tú · ${esc(perN)}`, previa: n ? `Faltan ${n} ${pl(n, 'alumno', 'alumnos')}` : 'Completo', lado: esc(perN),
+        cuerpo: `<p>Los puntos de ${COMPS[k]} se capturan por alumno, una sola vez en el periodo.</p>${avance(t - n, t, 'alumnos con puntos')}`, ir: `href="#pef" onclick="pefEval=null;pefTab='calif';pefPeriodo='${esc(perN)}'"`, boton: 'Capturar puntos' }; }),
+    ...misEval.map(x => ({ id: 'ev-' + x.p.id, tipo: 'pef', pend: !!(x.f || x.ac), titulo: esc(x.p.titulo), de: `${x.rot} · ${esc(x.p.periodo || perN)}`, lado: esc(x.p.periodo || perN),
+      previa: x.f || x.ac ? [x.f ? `Faltan ${x.f} de ${x.t} notas` : '', x.ac ? `${x.ac} ${pl(x.ac, 'acuerdo', 'acuerdos')} por firmar` : ''].filter(Boolean).join(' · ') : x.t ? 'Tus notas están completas' : 'Sin alumnos capturados',
+      cuerpo: `${avance(x.t - x.f, x.t, 'notas tuyas capturadas')}${datos([['Tu lugar', x.rot], ['Alumnos', x.p.alumnos.map(al => esc(al)).join('<br>')], ['Acuerdos', x.ac ? `${x.ac} por firmar` : '']])}`,
+      ir: `href="#pef" onclick="pefEval=${x.p.id};pefTab='proyectos';scrollTo(0,0)"`, boton: x.f ? 'Evaluar' : 'Abrir el proyecto' })),
+    ...firma.map(j => ({ id: 'fi-' + j.id, tipo: 'juntas', pend: true, titulo: esc(j.titulo), de: 'Minuta por firmar', previa: `Junta del ${fecha(j.fecha, false)}${j.acuerdos.length ? ` · ${j.acuerdos.length} ${pl(j.acuerdos.length, 'acuerdo', 'acuerdos')}` : ''}`, lado: corto(j.fecha),
+      cuerpo: `<p>La minuta ya está cerrada. Léela y fírmala para que quede en acta.</p>${j.acuerdos.length ? `<ul class="bj-pts">${j.acuerdos.slice(0, 5).map(a => `<li>${esc(a.texto)}</li>`).join('')}</ul>` : ''}`, ir: `href="javascript:irJunta(${j.id})"`, boton: 'Leer y firmar' })),
     ...abiertos.map(a => { const tarde = a.fecha_limite && a.fecha_limite < hoyD;
-      return filaC('juntas', `href="javascript:irJunta(${a.j.id})"`, esc(a.texto), `Acuerdo · ${a.responsable ? esc(a.responsable) + ' · ' : ''}${esc(a.j.titulo)}`, a.fecha_limite ? (tarde ? 'Venció el ' : 'Para el ') + fecha(a.fecha_limite + 'T12:00', false) : 'Abierto', tarde ? 'tarde' : 'calma'); }),
-    ...[...mias, ...deAcad].filter(m => faltantes(m).length).map(m => filaC('malla', `href="javascript:abrir('${m.clave}')"`, esc(m.nombre), `${m.clave}${m.semestre != null ? ' · semestre ' + m.semestre : ''}${imparto(m.clave) ? ' · la impartes' : ''}`, `Falta: ${faltantes(m).map(esc).join(', ')}`, 'calma'))];
-  const TAB_C = { pef: 'PEF', juntas: 'Juntas', malla: 'Materias' }, hay = k => cola.filter(x => x.tipo === k).length;
-  if (colaTab && !hay(colaTab)) colaTab = '';
-  const bCola = cola.length ? `<section class="bloque cola" id="cola"><div class="cola-cab"><h2>Pendientes <span class="gris">${cola.length}</span></h2>
-    <div class="cola-tabs" role="group" aria-label="Filtrar pendientes">${[['', 'Todo', cola.length], ...Object.entries(TAB_C).map(([k, t]) => [k, t, hay(k)]).filter(x => x[2])].map(([k, t, n]) => `<button class="cola-tab" aria-pressed="${colaTab === k}" onclick="colaTab='${k}';pintar()">${t}<span>${n}</span></button>`).join('')}</div></div>
-    <ul class="cola-l">${cola.filter(x => !colaTab || x.tipo === colaTab).map(x => x.html).join('')}</ul></section>` : '';
-  const izq = bEval + bMias + bProy + bEtq + bAcad + bAcads + bPef + bDec + bEsc, der = bProx + bAgenda;
-  /* cabecera: quién entra, con su retrato, y lo que le toca contado en grande; cada cuenta lleva a su bloque */
+      return { id: 'ac-' + a.j.id + '-' + (a.id ?? a.texto.length), tipo: 'juntas', pend: true, tarde, titulo: esc(a.texto), de: `Acuerdo · ${esc(a.j.titulo)}`, lado: a.fecha_limite ? corto(a.fecha_limite + 'T12:00') : '',
+        previa: [a.responsable ? esc(a.responsable) : '', a.fecha_limite ? (tarde ? 'Venció el ' : 'Para el ') + fecha(a.fecha_limite + 'T12:00', false) : 'Sin fecha'].filter(Boolean).join(' · '),
+        cuerpo: datos([['Responsable', a.responsable ? esc(a.responsable) : ''], ['Fecha', a.fecha_limite ? (tarde ? 'Venció el ' : '') + fecha(a.fecha_limite + 'T12:00', false) : 'Sin fecha'], ['Junta', esc(a.j.titulo)]]), ir: `href="javascript:irJunta(${a.j.id})"`, boton: 'Ver la junta' }; }),
+    ...[...mias, ...deAcad].filter(m => faltantes(m).length).map(m => ({ id: 'ma-' + m.clave, tipo: 'malla', pend: true, titulo: esc(m.nombre), de: `${m.clave}${m.semestre != null ? ' · semestre ' + m.semestre : ''}${imparto(m.clave) ? ' · la impartes' : ''}`, lado: m.clave,
+      previa: `Falta: ${faltantes(m).map(esc).join(', ')}`, cuerpo: `<p>A la ficha le falta esto para quedar completa:</p><ul class="bj-pts">${faltantes(m).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, ir: `href="javascript:abrir('${m.clave}')"`, boton: 'Abrir la ficha' })),
+    ...proximas.map(j => { const f = new Date(j.fecha), cuando = `${f.toLocaleString('es-MX', { weekday: 'long' })} · ${f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`;
+      return { id: 'ju-' + j.id, tipo: 'juntas', pend: false, titulo: esc(j.titulo), de: `Junta · ${j.academia_id == null ? 'Todas las academias' : esc(A[j.academia_id]?.nombre || '')}`, lado: corto(j.fecha), previa: `${cuando}${j.lugar ? ' · ' + esc(j.lugar) : ''}`,
+        cuerpo: datos([['Cuándo', `${fecha(j.fecha, false)} · ${cuando}`], ['Dónde', j.lugar ? esc(j.lugar) : ''], ['Para', j.academia_id == null ? 'Todas las academias' : esc(A[j.academia_id]?.nombre || '')]]), ir: `href="javascript:irJunta(${j.id})"`, boton: 'Ver la junta' }; }),
+    ...(AGENDA_OK ? vienen : []).map((a, i) => ({ id: 'ag-' + (a.id ?? i), tipo: 'agenda', pend: false, titulo: esc(a.titulo), de: TIPOS_ACT[a.tipo], lado: corto((a.fecha || '').length > 10 ? a.fecha : a.fecha + 'T12:00'), previa: `${rango(a)}${a.lugar ? ' · ' + esc(a.lugar) : ''}`,
+      cuerpo: datos([['Cuándo', rango(a)], ['Dónde', a.lugar ? esc(a.lugar) : ''], ['Tipo', TIPOS_ACT[a.tipo]]]), ir: 'href="#agenda"', boton: 'Ver la agenda' }))];
+  const nPend = items.filter(x => x.pend).length, hay = k => items.filter(x => x.tipo === k).length;
+  if (bjTipo && !hay(bjTipo)) bjTipo = '';
+  if (bjPend && !nPend) bjPend = false;
+  const vis = items.filter(x => (!bjTipo || x.tipo === bjTipo) && (!bjPend || x.pend));
+  BJ = {};
+  items.forEach(x => { BJ[x.id] = `<div class="bj-bar"><a class="bj-volver" href="javascript:bjVolver()">${ico('flecha')}Bandeja</a><span class="bj-chip t-${x.tipo}"><i></i>${TIPO_B[x.tipo]}</span>${x.pend ? `<span class="bj-chip ${x.tarde ? 'tarde' : 'toca'}">${x.tarde ? 'Vencido' : 'Te toca'}</span>` : ''}<a class="bj-ir" ${x.ir}>${x.boton}${ico('flecha')}</a></div>
+    <header class="bj-h"><span class="bj-av t-${x.tipo}">${ico(x.tipo)}</span><div><h3>${x.titulo}</h3><p>${x.de}</p></div>${x.lado ? `<time>${x.lado}</time>` : ''}</header>
+    <div class="bj-c"><p class="bj-lead">${x.previa}</p>${x.cuerpo}</div>`; });
+  if (!vis.some(x => x.id === bjSel)) bjSel = vis[0]?.id || '';
+  const seg = (on, rot, n, js) => `<button class="cola-tab" aria-pressed="${on}" onclick="${js};pintar()">${rot}${n != null ? `<span>${n}</span>` : ''}</button>`;
+  const bCola = items.length ? `<div class="bj-w"><section class="bj" id="bj"><div class="bj-l">
+    <div class="bj-cab"><h2>Bandeja</h2><div class="bj-seg" role="group" aria-label="Qué mostrar">${seg(!bjPend, 'Todo', null, 'bjPend=false')}${nPend ? seg(bjPend, 'Te toca', nPend, 'bjPend=true') : ''}</div></div>
+    <label class="bj-bus"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Buscar en la bandeja" aria-label="Buscar en la bandeja" oninput="bjBuscar(this.value)"></label>
+    ${Object.keys(TIPO_B).filter(hay).length > 1 ? `<div class="bj-etq" role="group" aria-label="Filtrar por tema">${Object.entries(TIPO_B).filter(([k]) => hay(k)).map(([k, t]) => `<button class="bj-e t-${k}" aria-pressed="${bjTipo === k}" onclick="bjTipo=bjTipo==='${k}'?'':'${k}';pintar()"><i></i>${t}<span>${hay(k)}</span></button>`).join('')}</div>` : ''}
+    <ul class="bj-ul" onkeydown="bjTecla(event)">${vis.map(x => `<li data-t="${esc(norm(`${x.titulo} ${x.de} ${x.previa}`.replace(/<[^>]+>/g, ' ')))}"><a class="bj-it ${x.pend ? 'pend' : ''}" data-id="${x.id}" aria-current="${x.id === bjSel}" href="javascript:bjVer('${x.id}')"><span class="bj-av t-${x.tipo}">${ico(x.tipo)}</span><span class="bj-tx"><span class="bj-r1"><b>${x.titulo}</b>${x.lado ? `<time>${x.lado}</time>` : ''}</span><span class="bj-r2">${x.de}</span><span class="bj-r3 ${x.tarde ? 'tarde' : ''}">${x.previa}</span></span>${x.pend ? '<i class="bj-nv" title="Te toca"></i>' : ''}</a></li>`).join('')}</ul>
+    <p class="bj-nada" id="bj-nada" hidden>Nada con ese texto</p></div>
+    <div class="bj-d" id="bj-d">${BJ[bjSel] || ''}</div></section></div>` : '';
+  const izq = bMias + bProy + bEtq + bAcad + bAcads + bPef + bDec + bEsc, der = bProx + bAgenda;
+  /* cabecera: quién entra, con su retrato */
   const nom = YO.nombre || miProfesor()?.nombre || '';
-  const matF = mias.filter(m => faltantes(m).length).length, acadF = deAcad.filter(m => faltantes(m).length).length;
-  const toca = [[porEval, 'PEF por evaluar', 'pef'], [firma.length, pl(firma.length, 'Minuta por firmar', 'Minutas por firmar'), 'juntas'],
-    [matF, pl(matF, 'Materia tuya por completar', 'Materias tuyas por completar'), 'malla'], [acadF, pl(acadF, 'Materia de tu academia por completar', 'Materias de tu academia por completar'), 'malla'],
-    [abiertos.length, pl(abiertos.length, 'Acuerdo abierto', 'Acuerdos abiertos'), 'juntas']].filter(x => x[0]);
-  const pj = proximas[0], fj = pj && new Date(pj.fecha);
-  const tocas = `<div class="tocas">${toca.map(([n, t, id]) => `<a class="toca" href="javascript:colaVer('${id}')"><b>${n}</b><span>${t}</span></a>`).join('')}${
-    toca.length ? '' : '<p class="toca al-dia"><b>✓</b><span>Estás al día. No tienes pendientes.</span></p>'}${
-    pj ? `<a class="toca sig" href="javascript:irBloque('b-prox')"><b>${fj.getDate()} ${fj.toLocaleString('es-MX', { month: 'short' }).replace('.', '')}</b><span>Próxima junta · ${esc(pj.titulo)}</span></a>` : ''}</div>`;
   const hoyL = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
   return `<header class="saludo">${nom ? `<div class="saludo-foto">${retrato(nom)}</div>` : ''}<div class="saludo-t"><p class="saludo-f">${hoyL}</p><h1>${nom ? 'Hola, ' + esc(nom.split(' ')[0]) : 'Inicio'}</h1>${sb || YO_REAL ? `<p class="saludo-r">${ROLES[YO.rol]}${lider ? ' · ' + esc(lider.nombre) : ''}</p>` : ''}</div></header>
-  ${tocas}
   ${bCola}
   ${izq && der ? `<div class="dos inicio"><div>${izq}</div><div>${der}</div></div>` : `<div class="inicio">${izq || der}</div>`}`;
 }
