@@ -254,17 +254,17 @@ function personasPrevia() {
     lid.push({ v: `l:${a.id}:${lid.length}`, t: `${l} · ${a.nombre}`, yo: { rol: 'lider', academia: a.id, nombre: p ? p.nombre : l, profId: p ? p.id : null, correo: (p && p.correo) || '' } });
   }
   const pro = [...profes()].sort((x, y) => x.nombre.localeCompare(y.nombre, 'es')).map(p => ({ v: `p:${p.id}`, t: p.nombre, yo: { rol: 'profesor', academia: null, nombre: p.nombre, profId: p.id, correo: p.correo || '' } }));
-  return { lid, pro, otros: [{ v: 'e', t: 'Servicios Escolares', yo: { rol: 'escolares', academia: null, nombre: 'Servicios Escolares', profId: null, correo: '' } }] };
+  return { lid, pro };
 }
 function selectorPrevia() {
   if (!duenoReal() || !D) return '';
   const g = personasPrevia(), ops = l => l.map(o => `<option value="${o.v}" ${YO.previa === o.v ? 'selected' : ''}>${esc(o.t)}</option>`).join('');
-  return `<select class="ver-como" aria-label="Ver la plataforma como otra persona" onchange="verComo(this.value)"><option value="">${YO_REAL ? 'Volver a mi vista' : 'Ver como…'}</option><optgroup label="Líderes de academia">${ops(g.lid)}</optgroup><optgroup label="Profesores">${ops(g.pro)}</optgroup><optgroup label="Otros">${ops(g.otros)}</optgroup></select>`;
+  return `<select class="ver-como" aria-label="Ver la plataforma como otra persona" onchange="verComo(this.value)"><option value="">${YO_REAL ? 'Volver a mi vista' : 'Ver como…'}</option><optgroup label="Líderes de academia">${ops(g.lid)}</optgroup><optgroup label="Profesores">${ops(g.pro)}</optgroup></select>`;
 }
 async function verComo(v) {
   if (!duenoReal()) return;
   if (!v) return salirPrevia();
-  const g = personasPrevia(), o = [...g.lid, ...g.pro, ...g.otros].find(x => x.v === v);
+  const g = personasPrevia(), o = [...g.lid, ...g.pro].find(x => x.v === v);
   if (!o) return;
   if (!YO_REAL) { YO_REAL = YO; SB_REAL = sb; if (sb) sb = sbPrevia(sb); }
   YO = { ...o.yo, dueno: false, previa: o.v, etiqueta: o.t };
