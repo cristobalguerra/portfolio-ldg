@@ -1105,3 +1105,58 @@ main:has(> .ats), main:has(> .tablero) { max-width: none; }
 .previa { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin: 0 0 20px; padding: 10px 14px; background: var(--amarillo); color: #111; font-size: .9rem; position: sticky; top: 0; z-index: 5; }
 .previa button { background: #111; color: #fff; border-color: #111; }
 @media (max-width: 720px) { .ver-como { max-width: 120px; } }
+
+/* ---------- inicio: saludo con retrato y lo que toca, contado ---------- */
+.saludo { display: flex; align-items: center; gap: 22px; margin: 36px 0 22px; }
+.saludo-foto { flex: none; width: 104px; height: 104px; border-radius: 50%; overflow: hidden; background: var(--sutil); box-shadow: 0 0 0 2px var(--fondo), 0 0 0 4px var(--tinta); }
+.saludo-foto .retrato { border-radius: 0; width: 100%; height: 100%; }
+.saludo-foto .retrato.sin { font-size: 1.9rem; font-weight: 800; color: var(--tinta); background: var(--amarillo); }
+.saludo-t { min-width: 0; }
+.saludo-f, .saludo-r { font-family: var(--mono); font-stretch: 87.5%; font-size: .72rem; text-transform: uppercase; letter-spacing: .02em; color: var(--gris); }
+.saludo-f { margin-bottom: 8px; }
+.saludo-r { margin-top: 10px; color: var(--tinta); }
+.tocas { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0 0 44px; }
+.toca { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 118px; margin: 0; padding: 14px 16px; background: var(--amarillo); color: var(--tinta); border: 1px solid var(--tinta); border-radius: 4px; text-decoration: none; transition: transform .18s cubic-bezier(.2, .7, .2, 1), box-shadow .18s cubic-bezier(.2, .7, .2, 1); }
+.toca b { font-size: 3rem; font-weight: 900; font-stretch: 62%; line-height: .85; letter-spacing: -.01em; }
+.toca span { font-family: var(--mono); font-stretch: 87.5%; font-size: .7rem; text-transform: uppercase; letter-spacing: .02em; line-height: 1.35; }
+a.toca:hover, a.toca:focus-visible { transform: translate(-3px, -3px); box-shadow: 5px 5px 0 var(--tinta); }
+a.toca:active { transform: none; box-shadow: none; }
+.toca.sig { background: var(--campo); }
+.toca.sig b { font-size: 2rem; text-transform: uppercase; }
+.toca.sig span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.toca.al-dia { background: var(--tinta); color: var(--fondo); }
+.toca.al-dia b { color: var(--amarillo); }
+.bloque { scroll-margin-top: 72px; }
+.inicio .lista li, .inicio .agenda-j li { transition: background-color .15s, padding .18s cubic-bezier(.2, .7, .2, 1); }
+.inicio .lista li:has(a):hover, .inicio .agenda-j li:hover { background: var(--campo); padding-inline: 10px; }
+.bloque.aqui > h2 { animation: aqui 1.4s ease-out; }
+@keyframes aqui { 0%, 35% { box-shadow: inset 0 -1.6em 0 var(--amarillo); } 100% { box-shadow: inset 0 0 0 transparent; } }
+
+/* ---------- cada pantalla entra por partes, una sola vez al llegar ---------- */
+@keyframes sube { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+#vista.entra > *, #vista.entra .tocas > *, #vista.entra .inicio .bloque { animation: sube .42s cubic-bezier(.2, .7, .2, 1) both; }
+#vista.entra > :nth-child(2) { animation-delay: .05s; }
+#vista.entra > :nth-child(3) { animation-delay: .1s; }
+#vista.entra > :nth-child(n+4) { animation-delay: .15s; }
+#vista.entra .tocas > :nth-child(1) { animation-delay: .1s; }
+#vista.entra .tocas > :nth-child(2) { animation-delay: .16s; }
+#vista.entra .tocas > :nth-child(3) { animation-delay: .22s; }
+#vista.entra .tocas > :nth-child(n+4) { animation-delay: .28s; }
+#vista.entra .inicio .bloque:nth-child(1) { animation-delay: .24s; }
+#vista.entra .inicio .bloque:nth-child(2) { animation-delay: .31s; }
+#vista.entra .inicio .bloque:nth-child(3) { animation-delay: .38s; }
+#vista.entra .inicio .bloque:nth-child(n+4) { animation-delay: .45s; }
+#vista.entra > .previa { animation: none; }
+@media (max-width: 640px) {
+  .saludo { gap: 14px; margin-top: 26px; }
+  .saludo-foto { width: 72px; height: 72px; }
+  .tocas { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 32px; }
+  .toca { min-height: 100px; padding: 12px; }
+  .toca b { font-size: 2.4rem; }
+  .toca.sig { grid-column: 1 / -1; min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #vista.entra > *, #vista.entra .tocas > *, #vista.entra .inicio .bloque, .bloque.aqui > h2 { animation: none; }
+  .toca, .inicio .lista li, .inicio .agenda-j li { transition: none; }
+  a.toca:hover, a.toca:focus-visible { transform: none; }
+}

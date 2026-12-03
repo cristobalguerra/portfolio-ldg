@@ -268,7 +268,7 @@ async function verComo(v) {
   if (!o) return;
   if (!YO_REAL) { YO_REAL = YO; SB_REAL = sb; if (sb) sb = sbPrevia(sb); }
   YO = { ...o.yo, dueno: false, previa: o.v, etiqueta: o.t };
-  sel = null; pefEval = null; scrollTo(0, 0);
+  sel = null; pefEval = null; pintar.ultima = null; scrollTo(0, 0);
   if (location.hash !== '#inicio') location.hash = 'inicio'; else pintar();
 }
 async function salirPrevia() {
@@ -290,6 +290,7 @@ function pintar() {
   const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>`
     : mio.length > 1 ? `<div class="sub" role="navigation" aria-label="${VISTAS[mio[0]]}">${mio.map(k => `<a href="#${k}" class="${k === v ? 'activa' : ''}" ${k === v ? 'aria-current="page"' : ''}>${VISTAS[k]}</a>`).join('')}</div>` : '';
   $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
+  if (location.hash !== pintar.ultima) { const vv = $('vista'); pintar.ultima = location.hash; vv.classList.remove('entra'); void vv.offsetWidth; vv.classList.add('entra'); clearTimeout(pintar.t); pintar.t = setTimeout(() => vv.classList.remove('entra'), 1100); }
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
   pintarFicha();
 }
@@ -320,13 +321,19 @@ function faltantes(m) {
   }
   return f;
 }
+/* de una cuenta de la cabecera a su bloque, que se enciende un momento para decir «es aquí» */
+function irBloque(id) {
+  const b = document.getElementById(id); if (!b) return;
+  b.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  b.classList.remove('aqui'); void b.offsetWidth; b.classList.add('aqui');
+}
 function irJunta(id) { selJunta = id; scrollTo(0, 0); if (vista() === 'juntas') pintar(); else location.hash = 'juntas'; }
 function vInicio() {
   const lider = YO.rol === 'lider' && A[YO.academia] ? A[YO.academia] : null;
   const ahora = new Date().toISOString();
   const cabe = j => !lider || j.academia_id == null || j.academia_id === YO.academia;   // un líder ve las generales y las de su academia
   const liga = j => `<a href="javascript:irJunta(${j.id})">${esc(j.titulo)}</a>`;
-  const bloque = (titulo, n, cuerpo, extra = '') => `<section class="bloque"><h2>${titulo}${n != null ? ` <span class="gris">${n}</span>` : ''}</h2>${cuerpo}${extra}</section>`;
+  const bloque = (titulo, n, cuerpo, extra = '', id = '') => `<section class="bloque" ${id ? `id="${id}"` : ''}><h2>${titulo}${n != null ? ` <span class="gris">${n}</span>` : ''}</h2>${cuerpo}${extra}</section>`;
   const filaMat = m => { const f = faltantes(m);
     return `<li><a href="javascript:abrir('${m.clave}')"><b>${esc(m.nombre)}</b></a><span class="clave">${m.clave}${VER_LDVN ? ' · ' + m.plan : ''}${m.semestre != null ? ' · semestre ' + m.semestre : ''}</span>
       ${f.length ? `<span class="faltan">Falta: ${f.map(esc).join(', ')}</span>` : ''}</li>`; };
@@ -336,8 +343,8 @@ function vInicio() {
   const deAcad = lider ? matsVis().filter(m => m.academia === lider.id && !imparto(m.clave)) : [];
   const lista = ms => `<ul class="lista mats">${ms.map(filaMat).join('')}</ul>`;
   const vacio = YO.rol === 'profesor' ? '<p class="gris">Ninguna materia te tiene como profesor. Tu líder de academia te asigna desde la ficha de la materia.</p>' : '';
-  const bMias = mias.length || vacio ? bloque('Tus materias', mias.length || null, mias.length ? lista(mias) : vacio) : '';
-  const bAcad = lider ? bloque(`Academia ${esc(lider.nombre)}`, deAcad.length, deAcad.length ? lista(deAcad) : '<p class="gris">Sin materias asignadas</p>', `<p class="chico" style="margin-top:12px"><a href="#academia-${lider.id}">Entrar a la academia</a></p>`) : '';
+  const bMias = mias.length || vacio ? bloque('Tus materias', mias.length || null, mias.length ? lista(mias) : vacio, '', 'b-mat') : '';
+  const bAcad = lider ? bloque(`Academia ${esc(lider.nombre)}`, deAcad.length, deAcad.length ? lista(deAcad) : '<p class="gris">Sin materias asignadas</p>', `<p class="chico" style="margin-top:12px"><a href="#academia-${lider.id}">Entrar a la academia</a></p>`, 'b-acad') : '';
 
   /* juntas: lo próximo, lo que falta firmar y los acuerdos sin cumplir */
   const js = S.juntas.filter(cabe);
@@ -347,9 +354,9 @@ function vInicio() {
   const bProx = bloque('Próximas juntas', proximas.length || null, proximas.length
     ? `<ul class="agenda-j">${proximas.map(j => { const f = new Date(j.fecha);
       return `<li><a href="javascript:irJunta(${j.id})"><span class="aj-f"><b>${f.getDate()}</b>${f.toLocaleString('es-MX', { month: 'short' }).replace('.', '')}</span><span class="aj-t"><b>${esc(j.titulo)}</b><span class="clave">${f.toLocaleString('es-MX', { weekday: 'long' })} · ${f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}${j.lugar ? ' · ' + esc(j.lugar) : ''}</span></span><span class="aj-a">${j.academia_id == null ? 'Todas las academias' : esc(A[j.academia_id]?.nombre || '')}</span></a></li>`; }).join('')}</ul>`
-    : '<p class="gris">Ninguna convocada</p>', puedeConvocar() ? '<p class="chico" style="margin-top:12px"><a href="#juntas" onclick="convocando=true">Convocar una junta</a></p>' : '');
-  const bFirma = firma.length ? bloque('Minutas por firmar', firma.length, `<ul class="lista">${firma.map(j => `<li>${liga(j)}<span class="clave">${fecha(j.fecha, false)}</span></li>`).join('')}</ul>`) : '';
-  const bAcu = abiertos.length ? bloque('Acuerdos abiertos', abiertos.length, `<ul class="lista">${abiertos.map(a => `<li>${esc(a.texto)}<span class="clave">${a.responsable ? esc(a.responsable) + ' · ' : ''}${a.fecha_limite ? 'para el ' + fecha(a.fecha_limite + 'T12:00', false) + ' · ' : ''}${liga(a.j)}</span></li>`).join('')}</ul>`) : '';
+    : '<p class="gris">Ninguna convocada</p>', puedeConvocar() ? '<p class="chico" style="margin-top:12px"><a href="#juntas" onclick="convocando=true">Convocar una junta</a></p>' : '', 'b-prox');
+  const bFirma = firma.length ? bloque('Minutas por firmar', firma.length, `<ul class="lista">${firma.map(j => `<li>${liga(j)}<span class="clave">${fecha(j.fecha, false)}</span></li>`).join('')}</ul>`, '', 'b-firma') : '';
+  const bAcu = abiertos.length ? bloque('Acuerdos abiertos', abiertos.length, `<ul class="lista">${abiertos.map(a => `<li>${esc(a.texto)}<span class="clave">${a.responsable ? esc(a.responsable) + ' · ' : ''}${a.fecha_limite ? 'para el ' + fecha(a.fecha_limite + 'T12:00', false) + ' · ' : ''}${liga(a.j)}</span></li>`).join('')}</ul>`, '', 'b-acu') : '';
 
   /* decisiones: Dirección ve todas; un líder, las de su academia */
   const dec = esDireccion() || lider ? alertas().filter(a => a.grupo === 'decidir' && (!lider || a.academia === lider.id)) : [];
@@ -379,9 +386,21 @@ function vInicio() {
   const misPts = EVAL_OK && !esDireccion() ? Object.keys(COMPS).filter(k => soyEncargo(perN, k)).map(k => [k, pefs().filter(p => p.periodo === perN && p.etapa === 'pef').reduce((s, p) => s + p.alumnos.filter(al => puntosDe(p.id, al, k) == null).length, 0)]) : [];
   const porEval = misEval.filter(x => x.f || x.ac).length + misPts.filter(x => x[1]).length;
   const bEval = misEval.length || misPts.length ? bloque('PEF por evaluar', porEval || null, `<ul class="lista">${misPts.map(([k, n]) => `<li><a href="#pef" onclick="pefEval=null;pefTab='calif';pefPeriodo='${esc(perN)}'"><b>${COMPS[k]}</b></a><span class="clave">Lo capturas tú · ${esc(perN)}</span>${n ? `<span class="faltan">Faltan ${n} ${n === 1 ? 'alumno' : 'alumnos'}</span>` : '<span class="clave">Completo</span>'}</li>`).join('')}${misEval.map(x => `<li><a href="#pef" onclick="pefEval=${x.p.id};pefTab='proyectos';scrollTo(0,0)"><b>${esc(x.p.titulo)}</b></a><span class="clave">${x.rot} · ${x.p.alumnos.length} ${x.p.alumnos.length === 1 ? 'alumno' : 'alumnos'}</span>
-      ${x.f || x.ac ? `<span class="faltan">${[x.f ? `Te faltan ${x.f} de ${x.t} notas` : '', x.ac ? `${x.ac} ${x.ac === 1 ? 'acuerdo' : 'acuerdos'} por firmar` : ''].filter(Boolean).join(' · ')}</span>` : `<span class="clave">${x.t ? 'Tus notas están completas' : 'Sin alumnos capturados'}</span>`}</li>`).join('')}</ul>`) : '';
+      ${x.f || x.ac ? `<span class="faltan">${[x.f ? `Te faltan ${x.f} de ${x.t} notas` : '', x.ac ? `${x.ac} ${x.ac === 1 ? 'acuerdo' : 'acuerdos'} por firmar` : ''].filter(Boolean).join(' · ')}</span>` : `<span class="clave">${x.t ? 'Tus notas están completas' : 'Sin alumnos capturados'}</span>`}</li>`).join('')}</ul>`, '', 'b-eval') : '';
   const izq = bEval + bMias + bProy + bEtq + bAcad + bAcads + bPef + bDec + bEsc, der = bFirma + bProx + bAgenda + bAcu;
-  return `<div class="encabezado"><h1>${YO.nombre ? esc(YO.nombre.split(' ')[0]) : 'Inicio'}</h1></div>
+  /* cabecera: quién entra, con su retrato, y lo que le toca contado en grande; cada cuenta lleva a su bloque */
+  const nom = YO.nombre || miProfesor()?.nombre || '', pl = (n, uno, varios) => (n === 1 ? uno : varios);
+  const matF = mias.filter(m => faltantes(m).length).length, acadF = deAcad.filter(m => faltantes(m).length).length;
+  const toca = [[porEval, 'PEF por evaluar', 'b-eval'], [firma.length, pl(firma.length, 'Minuta por firmar', 'Minutas por firmar'), 'b-firma'],
+    [matF, pl(matF, 'Materia tuya por completar', 'Materias tuyas por completar'), 'b-mat'], [acadF, pl(acadF, 'Materia de tu academia por completar', 'Materias de tu academia por completar'), 'b-acad'],
+    [abiertos.length, pl(abiertos.length, 'Acuerdo abierto', 'Acuerdos abiertos'), 'b-acu']].filter(x => x[0]);
+  const pj = proximas[0], fj = pj && new Date(pj.fecha);
+  const tocas = `<div class="tocas">${toca.map(([n, t, id]) => `<a class="toca" href="javascript:irBloque('${id}')"><b>${n}</b><span>${t}</span></a>`).join('')}${
+    toca.length ? '' : '<p class="toca al-dia"><b>✓</b><span>Estás al día. No tienes pendientes.</span></p>'}${
+    pj ? `<a class="toca sig" href="javascript:irBloque('b-prox')"><b>${fj.getDate()} ${fj.toLocaleString('es-MX', { month: 'short' }).replace('.', '')}</b><span>Próxima junta · ${esc(pj.titulo)}</span></a>` : ''}</div>`;
+  const hoyL = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `<header class="saludo">${nom ? `<div class="saludo-foto">${retrato(nom)}</div>` : ''}<div class="saludo-t"><p class="saludo-f">${hoyL}</p><h1>${nom ? 'Hola, ' + esc(nom.split(' ')[0]) : 'Inicio'}</h1>${sb || YO_REAL ? `<p class="saludo-r">${ROLES[YO.rol]}${lider ? ' · ' + esc(lider.nombre) : ''}</p>` : ''}</div></header>
+  ${tocas}
   ${izq && der ? `<div class="dos inicio"><div>${izq}</div><div>${der}</div></div>` : `<div class="inicio">${izq || der}</div>`}`;
 }
 
