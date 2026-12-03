@@ -344,6 +344,12 @@ function faltantes(m) {
 }
 /* bandeja del inicio: una lista a la izquierda y, a la derecha, lo que se eligió; como un correo */
 let bjTipo = '', bjPend = false, bjSel = '', BJ = {};
+let panoSel = null, panoF = '';
+function panoBuscar(q) {
+  const n = norm(q).trim(), lis = [...document.querySelectorAll('#pn .pn-ul > li')]; let hay = 0;
+  lis.forEach(li => { const v = !n || li.dataset.t.includes(n); li.hidden = !v; hay += v; });
+  const nada = document.getElementById('pn-nada'); if (nada) nada.hidden = hay > 0;
+}
 function bjVer(id, celular = true) {
   const caja = document.getElementById('bj'), d = document.getElementById('bj-d'); if (!caja || !BJ[id]) return;
   bjSel = id; caja.querySelectorAll('.bj-it').forEach(x => x.setAttribute('aria-current', x.dataset.id === id));
@@ -470,11 +476,56 @@ function vInicio() {
     <ul class="bj-ul" onkeydown="bjTecla(event)">${vis.map(x => `<li data-t="${esc(norm(`${x.titulo} ${x.de} ${x.previa}`.replace(/<[^>]+>/g, ' ')))}"><a class="bj-it ${x.pend ? 'pend' : ''}" data-id="${x.id}" aria-current="${x.id === bjSel}" href="javascript:bjVer('${x.id}')"><span class="bj-av t-${x.tipo}">${ico(x.tipo)}</span><span class="bj-tx"><span class="bj-r1"><b>${x.titulo}</b>${x.lado ? `<time>${x.lado}</time>` : ''}</span><span class="bj-r2">${x.de}</span><span class="bj-r3 ${x.tarde ? 'tarde' : ''}">${x.previa}</span></span>${x.pend ? '<i class="bj-nv" title="Te toca"></i>' : ''}</a></li>`).join('')}</ul>
     <p class="bj-nada" id="bj-nada" hidden>Nada con ese texto</p></div>
     <div class="bj-d" id="bj-d">${BJ[bjSel] || ''}</div></section></div>` : '';
-  const izq = bMias + bProy + bEtq + bAcad + bAcads + bPef + bDec + bEsc, der = items.length ? '' : bProx + bAgenda;   // juntas y agenda ya van en la bandeja; solo se muestran aparte si la bandeja está vacía
+  /* panorama de administración: cada academia en una tarjeta y, al lado, cómo van PEF, fichas y juntas */
+  let bPano = '';
+  if (esDireccion()) {
+    const pct = (n, t) => (t ? Math.round(n / t * 100) : 0);
+    const acs = D.academias.map(a => { const d = datosAcad(a), ls = lideresDe(a), inc = d.ms.filter(m => faltantes(m).length), jA = S.juntas.filter(j => j.academia_id === a.id);
+      return { a, d, ls, inc, prox: jA.filter(j => !j.cerrada && j.fecha >= ahora).sort((x, y) => x.fecha.localeCompare(y.fecha))[0], sinCerrar: jA.filter(j => !j.cerrada && j.fecha < ahora).length, acu: abiertos.filter(x => x.j.academia_id === a.id) }; });
+    const FILTROS = [['', 'Todas', () => true], ['pend', 'Con fichas por completar', x => x.inc.length], ['sinlider', 'Sin líder', x => !x.ls.length], ['acu', 'Con acuerdos abiertos', x => x.acu.length]];
+    if (!FILTROS.some(f => f[0] === panoF)) panoF = '';
+    const pasa = FILTROS.find(f => f[0] === panoF)[2], vistas = acs.filter(pasa), sel = acs.find(x => x.a.id === panoSel);
+    const mats = acs.flatMap(x => x.d.ms), matInc = acs.reduce((s, x) => s + x.inc.length, 0), matOk = mats.length - matInc;
+    const conEq = pfs.filter(p => p.asesor_id && p.sinodal1_id && p.sinodal2_id).length;
+    const lugs = LUGARES.map(([c]) => LUGAR_DE[c]), notasT = EVAL_OK ? pfs.reduce((s, p) => s + p.alumnos.length * PARCIALES.length * lugs.length, 0) : 0;
+    const notasH = EVAL_OK ? pfs.reduce((s, p) => s + p.alumnos.reduce((n, al) => n + PARCIALES.reduce((k, [par]) => k + lugs.filter(l => notaDe(p.id, al, par, l) != null).length, 0), 0), 0) : 0;
+    const vencidos = abiertos.filter(x => x.fecha_limite && x.fecha_limite < hoyD).length, sinCerrarT = js.filter(j => !j.cerrada && j.fecha < ahora).length;
+    const dato = (n, t, tono = '') => `<div class="pn-dato ${tono}"><b>${n}</b><span>${t}</span></div>`;
+    const foco = sel ? `<div class="pn-foco"><div class="pn-foco-q">${sel.ls.length ? retrato(sel.ls[0], 'mini') : '<span class="retrato sin mini"></span>'}<div><h3>${esc(sel.a.nombre)}</h3><p>${sel.ls.length ? sel.ls.map(esc).join(' · ') : 'Sin líder'} · ${sel.d.ms.length} ${pl(sel.d.ms.length, 'materia', 'materias')} · ${sel.d.eq.length} en el equipo</p></div></div>
+        <div class="pn-foco-a"><a class="bj-ir" href="#academia-${sel.a.id}">Entrar${ico('flecha')}</a>${duenoReal() && sel.ls.length && !YO_REAL ? `<a class="pn-b" href="javascript:verComo('l:${sel.a.id}:0')">Ver como su líder</a>` : ''}<a class="pn-x" href="javascript:void(panoSel=null,pintar())" aria-label="Cerrar">×</a></div>
+        <dl class="bj-dl">${[['Fichas', sel.inc.length ? `${sel.inc.length} por completar: ${sel.inc.slice(0, 4).map(m => `<a href="javascript:abrir('${m.clave}')">${esc(m.nombre)}</a>`).join(', ')}${sel.inc.length > 4 ? ` y ${sel.inc.length - 4} más` : ''}` : sel.d.ms.length ? 'Todas completas' : 'Sin materias'],
+          ['Próxima junta', sel.prox ? `<a href="javascript:irJunta(${sel.prox.id})">${esc(sel.prox.titulo)}</a> · ${fecha(sel.prox.fecha, false)}` : 'Ninguna convocada'],
+          ['Acuerdos', sel.acu.length ? `${sel.acu.length} ${pl(sel.acu.length, 'abierto', 'abiertos')}: ${sel.acu.slice(0, 2).map(x => esc(x.texto)).join(' · ')}` : 'Ninguno abierto'],
+          ['Minutas', sel.sinCerrar ? `${sel.sinCerrar} sin cerrar` : '']].filter(x => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>` : '';
+    const tarjeta = x => { const t = x.d.ms.length, ok = t - x.inc.length;
+      return `<li data-t="${esc(norm(`${x.a.nombre} ${x.ls.join(' ')}`))}"><a class="pn-c" aria-current="${x.a.id === panoSel}" href="javascript:void(panoSel=${x.a.id === panoSel ? 'null' : x.a.id},pintar())">
+        <span class="pn-c1">${x.ls.length ? retrato(x.ls[0], 'mini') : '<span class="retrato sin mini"></span>'}<span><b>${esc(x.a.nombre)}</b><span class="${x.ls.length ? '' : 'falta'}">${x.ls.length ? x.ls.map(esc).join(' · ') : 'Sin líder'}</span></span></span>
+        <span class="pn-chips"><i>${t} ${pl(t, 'materia', 'materias')}</i><i>${x.d.eq.length} en el equipo</i>${x.acu.length ? `<i class="toca">${x.acu.length} ${pl(x.acu.length, 'acuerdo', 'acuerdos')}</i>` : ''}</span>
+        <span class="pn-c3"><span><small>Fichas completas</small><b>${ok} de ${t}</b></span><span class="bj-barra"><i style="width:${pct(ok, t)}%"></i></span></span></a></li>`; };
+    bPano = `<section class="pano" id="pn"><div class="pn-cab"><div><h2>Panorama</h2><p>Cómo va cada academia y qué está detenido.</p></div>
+      <label class="bj-bus"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Buscar academia o líder" aria-label="Buscar academia o líder" oninput="panoBuscar(this.value)"></label></div>
+      <div class="pn-fil" role="group" aria-label="Filtrar academias">${FILTROS.map(([k, t, f]) => [k, t, acs.filter(f).length]).filter(x => !x[0] || x[2]).map(([k, t, n]) => `<button class="cola-tab" aria-pressed="${panoF === k}" onclick="panoF='${k}';pintar()">${t}<span>${n}</span></button>`).join('')}</div>
+      <div class="pn-g"><div class="pn-izq">${foco}<ul class="pn-ul">${vistas.map(tarjeta).join('')}</ul><p class="bj-nada" id="pn-nada" hidden>Ninguna academia con ese texto</p></div>
+      <aside class="pn-der">
+        ${PEF_OK ? `<div class="pn-w"><div class="pn-w-c"><div><h3>PEF · ${esc(perN)}</h3><p>${pfs.length} ${pl(pfs.length, 'proyecto', 'proyectos')} en el periodo</p></div>${pfs.length ? `<span class="pn-pct">${pct(conEq, pfs.length)}% con equipo</span>` : ''}</div>
+          <div class="bj-barra"><i style="width:${pct(conEq, pfs.length)}%"></i></div>
+          <div class="pn-datos">${dato(conEq, 'Con asesor y dos sinodales')}${dato(pfs.length - conEq, 'Por asignar', pfs.length - conEq ? 'toca' : '')}</div>
+          ${notasT ? `<p class="pn-nota"><b>${notasH} de ${notasT}</b> notas de parciales capturadas (${pct(notasH, notasT)}%).</p>` : ''}<a class="pn-liga" href="#pef">Ver los proyectos${ico('flecha')}</a></div>` : ''}
+        <div class="pn-w"><div class="pn-w-c"><div><h3>Fichas de materia</h3><p>${mats.length} materias con academia</p></div><span class="pn-pct">${pct(matOk, mats.length)}% completas</span></div>
+          <div class="pn-seg">${acs.filter(x => x.d.ms.length).map(x => `<i title="${esc(x.a.nombre)}: ${x.d.ms.length - x.inc.length} de ${x.d.ms.length}" style="flex:${x.d.ms.length}"><b style="width:${pct(x.d.ms.length - x.inc.length, x.d.ms.length)}%"></b></i>`).join('')}</div>
+          <div class="pn-datos">${dato(matOk, 'Completas')}${dato(matInc, 'Por completar', matInc ? 'toca' : '')}</div>
+          <p class="pn-nota">Cada tramo de la barra es una academia; lo relleno es lo que ya tiene completo.</p></div>
+        <div class="pn-w"><div class="pn-w-c"><div><h3>Juntas y acuerdos</h3><p>${proximas.length ? `Próxima: ${esc(proximas[0].titulo)} · ${corto(proximas[0].fecha)}` : 'Ninguna junta convocada'}</p></div></div>
+          <div class="pn-datos tres">${dato(proximas.length, 'Convocadas')}${dato(sinCerrarT, 'Minutas sin cerrar', sinCerrarT ? 'toca' : '')}${dato(abiertos.length, vencidos ? `Acuerdos abiertos · ${vencidos} ${pl(vencidos, 'vencido', 'vencidos')}` : 'Acuerdos abiertos', vencidos ? 'tarde' : '')}</div>
+          <a class="pn-liga" href="#juntas">Ver las juntas${ico('flecha')}</a></div>
+      </aside></div></section>`;
+  }
+  const izq = bMias + bProy + bEtq + bAcad + (bPano ? '' : bAcads + bPef) + bDec + bEsc, der = items.length ? '' : bProx + bAgenda;   // juntas y agenda ya van en la bandeja; solo se muestran aparte si la bandeja está vacía
   /* cabecera: quién entra, con su retrato */
   const nom = YO.nombre || miProfesor()?.nombre || '';
   const hoyL = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
   return `<header class="saludo">${nom ? `<div class="saludo-foto">${retrato(nom)}</div>` : ''}<div class="saludo-t"><p class="saludo-f">${hoyL}</p><h1>${nom ? 'Hola, ' + esc(nom.split(' ')[0]) : 'Inicio'}</h1>${sb || YO_REAL ? `<p class="saludo-r">${ROLES[YO.rol]}${lider ? ' · ' + esc(lider.nombre) : ''}</p>` : ''}</div></header>
+  ${bPano}
   ${bCola}
   ${izq && der ? `<div class="dos inicio"><div>${izq}</div><div>${der}</div></div>` : `<div class="inicio">${izq || der}</div>`}`;
 }
