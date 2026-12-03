@@ -226,6 +226,17 @@ function alertas() {
 const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', agenda: 'Agenda', proyectos: 'Proyectos', juntas: 'Juntas', pef: 'PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios' };
 const SUB = { resumen: 'Resumen', dictamen: 'Continuidad y dictamen', equivalencias: 'Equivalencias', alumno: 'Alumno por semestre', alertas: 'Alertas', exportes: 'Exportar' };
 const SOLO_GESTION = ['resumen'];
+const SEC_T = { academias: 'Academia', malla: 'Programa', pef: 'Titulación', resumen: 'Plan nuevo', usuarios: 'Administración' };
+let navAcad = localStorage.getItem('acad-nav') === '1';
+const ICONO = { inicio: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-6h4v6"/>',
+  academias: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.3"/><path d="M16.5 14.2c2.6.3 4.5 2.4 4.5 5.8"/>',
+  juntas: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>', proyectos: '<path d="M3 6h6l2 2.5h10V19H3z"/>',
+  malla: '<rect x="3.5" y="4" width="7" height="7"/><rect x="13.5" y="4" width="7" height="7"/><rect x="3.5" y="13" width="7" height="7"/><rect x="13.5" y="13" width="7" height="7"/>',
+  agenda: '<rect x="3.5" y="5" width="17" height="15"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  pef: '<path d="M2 9.5 12 5l10 4.5-10 4.5z"/><path d="M6 11.5V16c1.6 1.6 3.6 2.4 6 2.4s4.4-.8 6-2.4v-4.5"/><path d="M22 9.5V15"/>',
+  premios: '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z"/>',
+  resumen: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', usuarios: '<circle cx="8" cy="14" r="4"/><path d="M11 11.5 20 3M16 7l3 3M14 9l2 2"/>', flecha: '<path d="m9 6 6 6-6 6"/>' };
+const ico = k => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONO[k] || ''}</svg>`;
 /* el menú va por secciones: la primera vista de cada grupo da nombre a la sección; las demás salen en el submenú */
 const SECCIONES = [['inicio'], ['academias', 'juntas', 'proyectos'], ['malla', 'agenda'], ['pef', 'premios'], ['resumen'], ['usuarios']];
 const VER_LDVN = false;     // el plan LDVN 2027 no se muestra por ahora en ninguna vista; true lo regresa
@@ -284,17 +295,27 @@ function pintar() {
   document.body.classList.remove('en-puerta');
   const v = vista(), n = alertas().filter(a => a.grupo === 'decidir').length;
   const vis = visibles(), grupos = SECCIONES.map(g => g.filter(k => vis.includes(k))).filter(g => g.length), mio = grupos.find(g => g.includes(v)) || [];
-  $('nav').innerHTML = grupos.map(g => { const k = g[0];
-    return `<a href="#${k}" class="${g.includes(v) || (k === 'resumen' && v in SUB) ? 'activa' : ''}">${VISTAS[k]}${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`; }).join('');
-  $('sesion').innerHTML = '<a href="/profesores/">← Profesores</a>' + selectorPrevia() + (sb ? `<span>${esc((YO_REAL || YO).correo)} · ${ROLES[(YO_REAL || YO).rol]}${YO.rol === 'lider' && !YO_REAL && A[YO.academia] ? ' · ' + esc(A[YO.academia].nombre) : ''}</span><button class="suave mini" onclick="salir()">Salir</button>` : '');
+  const ah = acadHash(), abierto = navAcad || ah != null;
+  const item = k => { const on = k === v || (k === 'resumen' && v in SUB), a = `<a href="#${k}" class="nav-i ${on ? 'activa' : ''}" ${on && ah == null ? 'aria-current="page"' : ''}>${ico(k)}<span>${VISTAS[k]}</span>${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`;
+    return k !== 'academias' ? a : `<div class="nav-g">${a}<button class="nav-ch" aria-expanded="${abierto}" aria-controls="nav-acad" aria-label="${abierto ? 'Ocultar' : 'Mostrar'} la lista de academias" onclick="abrirNavAcad()">${ico('flecha')}</button></div>
+      <div class="nav-sub" id="nav-acad" ${abierto ? '' : 'hidden'}>${D.academias.map(x => `<a href="#academia-${x.id}" class="${ah === x.id ? 'activa' : ''} ${YO.rol === 'lider' && YO.academia === x.id ? 'mia' : ''}" ${ah === x.id ? 'aria-current="page"' : ''}>${esc(x.nombre)}</a>`).join('')}</div>`; };
+  $('nav').innerHTML = grupos.map(g => `<div class="nav-s">${SEC_T[g[0]] ? `<p class="nav-t">${SEC_T[g[0]]}</p>` : ''}${g.map(item).join('')}</div>`).join('');
+  $('ruta').innerHTML = [SEC_T[mio[0]], v in SUB ? SUB[v] : VISTAS[v], ah != null ? esc(A[ah].nombre) : ''].filter(Boolean).map((t, i, l) => (i === l.length - 1 ? `<b>${t}</b>` : `<span>${t}</span>`)).join('<i>/</i>');
+  const real = YO_REAL || YO, rn = real.nombre || real.correo || '';
+  $('sesion').innerHTML = (rn ? `<div class="yo">${retrato(real.nombre || real.correo, 'mini')}<span class="yo-t"><b>${esc(rn)}</b><span>${ROLES[real.rol]}${real.rol === 'lider' && A[real.academia] ? ' · ' + esc(A[real.academia].nombre) : ''}</span></span></div>` : '')
+    + selectorPrevia() + `<div class="yo-l"><a href="/profesores/">← Profesores</a>${sb ? '<button class="suave mini" onclick="salir()">Salir</button>' : ''}</div>`;
   const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>`
-    : mio.length > 1 ? `<div class="sub" role="navigation" aria-label="${VISTAS[mio[0]]}">${mio.map(k => `<a href="#${k}" class="${k === v ? 'activa' : ''}" ${k === v ? 'aria-current="page"' : ''}>${VISTAS[k]}</a>`).join('')}</div>` : '';
+    : '';   // las vistas de cada sección ya están a la vista en el menú lateral
   $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
   if (location.hash !== pintar.ultima) { const vv = $('vista'); pintar.ultima = location.hash; vv.classList.remove('entra'); void vv.offsetWidth; vv.classList.add('entra'); clearTimeout(pintar.t); pintar.t = setTimeout(() => vv.classList.remove('entra'), 1100); }
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
   pintarFicha();
 }
-window.addEventListener('hashchange', pintar);
+window.addEventListener('hashchange', () => { menu(false); pintar(); });
+/* menú lateral: en pantallas angostas es un cajón que se abre con el botón de la barra */
+function menu(abre) { const b = document.body, on = abre ?? !b.classList.contains('menu-abierto'); b.classList.toggle('menu-abierto', on); $('menu-b')?.setAttribute('aria-expanded', on); }
+function abrirNavAcad() { navAcad = !(navAcad || acadHash() != null) ; if (!navAcad && acadHash() != null) location.hash = 'academias'; localStorage.setItem('acad-nav', navAcad ? '1' : ''); pintar(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
 function abrir(clave) { sel = clave; pintar(); }
 function cerrar() { sel = null; fichaTab = null; pintar(); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sel && !/TEXTAREA|INPUT/.test(e.target.tagName)) cerrar(); });
@@ -322,6 +343,8 @@ function faltantes(m) {
   return f;
 }
 /* de una cuenta de la cabecera a su bloque, que se enciende un momento para decir «es aquí» */
+let colaTab = '';
+function colaVer(k) { colaTab = k; pintar(); irBloque('cola'); }
 function irBloque(id) {
   const b = document.getElementById(id); if (!b) return;
   b.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -385,22 +408,38 @@ function vInicio() {
     .filter(x => x.p.periodo === perN || x.f || x.ac).sort((x, y) => (y.f > 0) - (x.f > 0) || x.p.id - y.p.id) : [];
   const misPts = EVAL_OK && !esDireccion() ? Object.keys(COMPS).filter(k => soyEncargo(perN, k)).map(k => [k, pefs().filter(p => p.periodo === perN && p.etapa === 'pef').reduce((s, p) => s + p.alumnos.filter(al => puntosDe(p.id, al, k) == null).length, 0)]) : [];
   const porEval = misEval.filter(x => x.f || x.ac).length + misPts.filter(x => x[1]).length;
-  const bEval = misEval.length || misPts.length ? bloque('PEF por evaluar', porEval || null, `<ul class="lista">${misPts.map(([k, n]) => `<li><a href="#pef" onclick="pefEval=null;pefTab='calif';pefPeriodo='${esc(perN)}'"><b>${COMPS[k]}</b></a><span class="clave">Lo capturas tú · ${esc(perN)}</span>${n ? `<span class="faltan">Faltan ${n} ${n === 1 ? 'alumno' : 'alumnos'}</span>` : '<span class="clave">Completo</span>'}</li>`).join('')}${misEval.map(x => `<li><a href="#pef" onclick="pefEval=${x.p.id};pefTab='proyectos';scrollTo(0,0)"><b>${esc(x.p.titulo)}</b></a><span class="clave">${x.rot} · ${x.p.alumnos.length} ${x.p.alumnos.length === 1 ? 'alumno' : 'alumnos'}</span>
+  const bEval = misEval.length || misPts.length ? bloque('Tus PEF', misEval.length + misPts.length, `<ul class="lista">${misPts.map(([k, n]) => `<li><a href="#pef" onclick="pefEval=null;pefTab='calif';pefPeriodo='${esc(perN)}'"><b>${COMPS[k]}</b></a><span class="clave">Lo capturas tú · ${esc(perN)}</span>${n ? `<span class="faltan">Faltan ${n} ${n === 1 ? 'alumno' : 'alumnos'}</span>` : '<span class="clave">Completo</span>'}</li>`).join('')}${misEval.map(x => `<li><a href="#pef" onclick="pefEval=${x.p.id};pefTab='proyectos';scrollTo(0,0)"><b>${esc(x.p.titulo)}</b></a><span class="clave">${x.rot} · ${x.p.alumnos.length} ${x.p.alumnos.length === 1 ? 'alumno' : 'alumnos'}</span>
       ${x.f || x.ac ? `<span class="faltan">${[x.f ? `Te faltan ${x.f} de ${x.t} notas` : '', x.ac ? `${x.ac} ${x.ac === 1 ? 'acuerdo' : 'acuerdos'} por firmar` : ''].filter(Boolean).join(' · ')}</span>` : `<span class="clave">${x.t ? 'Tus notas están completas' : 'Sin alumnos capturados'}</span>`}</li>`).join('')}</ul>`, '', 'b-eval') : '';
-  const izq = bEval + bMias + bProy + bEtq + bAcad + bAcads + bPef + bDec + bEsc, der = bFirma + bProx + bAgenda + bAcu;
+  const pl = (n, uno, varios) => (n === 1 ? uno : varios);
+  /* cola de pendientes: todo lo que a esta persona le toca, en una sola lista; cada fila lleva a donde se resuelve */
+  const hoyD = hoyISO(), filaC = (tipo, href, titulo, meta, chip, tono = '') => ({ tipo, html: `<li><a class="cola-r" ${href}><span class="cola-i">${ico(tipo === 'malla' ? 'malla' : tipo)}</span><span class="cola-x"><b>${titulo}</b><span class="clave">${meta}</span></span><span class="cola-c ${tono}">${chip}</span><span class="cola-go">${ico('flecha')}</span></a></li>` });
+  const cola = [
+    ...misPts.filter(x => x[1]).map(([k, n]) => filaC('pef', `href="#pef" onclick="pefEval=null;pefTab='calif';pefPeriodo='${esc(perN)}'"`, COMPS[k], `Lo capturas tú · ${esc(perN)}`, `Faltan ${n} ${pl(n, 'alumno', 'alumnos')}`)),
+    ...misEval.filter(x => x.f || x.ac).map(x => filaC('pef', `href="#pef" onclick="pefEval=${x.p.id};pefTab='proyectos';scrollTo(0,0)"`, esc(x.p.titulo), `${x.rot} · ${x.p.alumnos.length} ${pl(x.p.alumnos.length, 'alumno', 'alumnos')}`, [x.f ? `Faltan ${x.f} de ${x.t} notas` : '', x.ac ? `${x.ac} ${pl(x.ac, 'acuerdo', 'acuerdos')} por firmar` : ''].filter(Boolean).join(' · '))),
+    ...firma.map(j => filaC('juntas', `href="javascript:irJunta(${j.id})"`, esc(j.titulo), `Minuta · ${fecha(j.fecha, false)}`, 'Por firmar')),
+    ...abiertos.map(a => { const tarde = a.fecha_limite && a.fecha_limite < hoyD;
+      return filaC('juntas', `href="javascript:irJunta(${a.j.id})"`, esc(a.texto), `Acuerdo · ${a.responsable ? esc(a.responsable) + ' · ' : ''}${esc(a.j.titulo)}`, a.fecha_limite ? (tarde ? 'Venció el ' : 'Para el ') + fecha(a.fecha_limite + 'T12:00', false) : 'Abierto', tarde ? 'tarde' : 'calma'); }),
+    ...[...mias, ...deAcad].filter(m => faltantes(m).length).map(m => filaC('malla', `href="javascript:abrir('${m.clave}')"`, esc(m.nombre), `${m.clave}${m.semestre != null ? ' · semestre ' + m.semestre : ''}${imparto(m.clave) ? ' · la impartes' : ''}`, `Falta: ${faltantes(m).map(esc).join(', ')}`, 'calma'))];
+  const TAB_C = { pef: 'PEF', juntas: 'Juntas', malla: 'Materias' }, hay = k => cola.filter(x => x.tipo === k).length;
+  if (colaTab && !hay(colaTab)) colaTab = '';
+  const bCola = cola.length ? `<section class="bloque cola" id="cola"><div class="cola-cab"><h2>Pendientes <span class="gris">${cola.length}</span></h2>
+    <div class="cola-tabs" role="group" aria-label="Filtrar pendientes">${[['', 'Todo', cola.length], ...Object.entries(TAB_C).map(([k, t]) => [k, t, hay(k)]).filter(x => x[2])].map(([k, t, n]) => `<button class="cola-tab" aria-pressed="${colaTab === k}" onclick="colaTab='${k}';pintar()">${t}<span>${n}</span></button>`).join('')}</div></div>
+    <ul class="cola-l">${cola.filter(x => !colaTab || x.tipo === colaTab).map(x => x.html).join('')}</ul></section>` : '';
+  const izq = bEval + bMias + bProy + bEtq + bAcad + bAcads + bPef + bDec + bEsc, der = bProx + bAgenda;
   /* cabecera: quién entra, con su retrato, y lo que le toca contado en grande; cada cuenta lleva a su bloque */
-  const nom = YO.nombre || miProfesor()?.nombre || '', pl = (n, uno, varios) => (n === 1 ? uno : varios);
+  const nom = YO.nombre || miProfesor()?.nombre || '';
   const matF = mias.filter(m => faltantes(m).length).length, acadF = deAcad.filter(m => faltantes(m).length).length;
-  const toca = [[porEval, 'PEF por evaluar', 'b-eval'], [firma.length, pl(firma.length, 'Minuta por firmar', 'Minutas por firmar'), 'b-firma'],
-    [matF, pl(matF, 'Materia tuya por completar', 'Materias tuyas por completar'), 'b-mat'], [acadF, pl(acadF, 'Materia de tu academia por completar', 'Materias de tu academia por completar'), 'b-acad'],
-    [abiertos.length, pl(abiertos.length, 'Acuerdo abierto', 'Acuerdos abiertos'), 'b-acu']].filter(x => x[0]);
+  const toca = [[porEval, 'PEF por evaluar', 'pef'], [firma.length, pl(firma.length, 'Minuta por firmar', 'Minutas por firmar'), 'juntas'],
+    [matF, pl(matF, 'Materia tuya por completar', 'Materias tuyas por completar'), 'malla'], [acadF, pl(acadF, 'Materia de tu academia por completar', 'Materias de tu academia por completar'), 'malla'],
+    [abiertos.length, pl(abiertos.length, 'Acuerdo abierto', 'Acuerdos abiertos'), 'juntas']].filter(x => x[0]);
   const pj = proximas[0], fj = pj && new Date(pj.fecha);
-  const tocas = `<div class="tocas">${toca.map(([n, t, id]) => `<a class="toca" href="javascript:irBloque('${id}')"><b>${n}</b><span>${t}</span></a>`).join('')}${
+  const tocas = `<div class="tocas">${toca.map(([n, t, id]) => `<a class="toca" href="javascript:colaVer('${id}')"><b>${n}</b><span>${t}</span></a>`).join('')}${
     toca.length ? '' : '<p class="toca al-dia"><b>✓</b><span>Estás al día. No tienes pendientes.</span></p>'}${
     pj ? `<a class="toca sig" href="javascript:irBloque('b-prox')"><b>${fj.getDate()} ${fj.toLocaleString('es-MX', { month: 'short' }).replace('.', '')}</b><span>Próxima junta · ${esc(pj.titulo)}</span></a>` : ''}</div>`;
   const hoyL = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
   return `<header class="saludo">${nom ? `<div class="saludo-foto">${retrato(nom)}</div>` : ''}<div class="saludo-t"><p class="saludo-f">${hoyL}</p><h1>${nom ? 'Hola, ' + esc(nom.split(' ')[0]) : 'Inicio'}</h1>${sb || YO_REAL ? `<p class="saludo-r">${ROLES[YO.rol]}${lider ? ' · ' + esc(lider.nombre) : ''}</p>` : ''}</div></header>
   ${tocas}
+  ${bCola}
   ${izq && der ? `<div class="dos inicio"><div>${izq}</div><div>${der}</div></div>` : `<div class="inicio">${izq || der}</div>`}`;
 }
 
@@ -2439,7 +2478,7 @@ async function retirar(correo) { if (!esDueno()) return; await guardar(sb.from('
 /* ---------- acceso ---------- */
 function puerta(html) {
   document.body.classList.add('en-puerta');
-  $('nav').innerHTML = ''; $('sesion').innerHTML = '';
+  $('nav').innerHTML = ''; $('sesion').innerHTML = ''; $('ruta').innerHTML = '';
   $('vista').innerHTML = `<section class="puerta"><a href="/"><img src="/assets/ldg-udem.png" alt="LDG UDEM" width="61" height="36"></a><p class="ceja">Academias · Diseño Gráfico</p>${html}</section>`;
 }
 function pedirAcceso(msj) {
