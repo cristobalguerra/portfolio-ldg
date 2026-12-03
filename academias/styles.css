@@ -1097,3 +1097,11 @@ main:has(> .ats), main:has(> .tablero) { max-width: none; }
 .ev-post-f { max-width: 720px; }
 .ev-post-f .campo { grid-template-columns: 1fr; }
 .ev-post-m { display: grid; gap: 4px; }
+
+/* ---------- vista previa del dueño ---------- */
+.ver-como { font: inherit; text-transform: none; letter-spacing: 0; max-width: 190px; padding: 4px 8px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 4px; background: transparent; color: #fff; }
+.ver-como:hover, .ver-como:focus-visible { border-color: var(--amarillo); }
+.ver-como option, .ver-como optgroup { color: #111; background: #fff; }
+.previa { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin: 0 0 20px; padding: 10px 14px; background: var(--amarillo); color: #111; font-size: .9rem; position: sticky; top: 0; z-index: 5; }
+.previa button { background: #111; color: #fff; border-color: #111; }
+@media (max-width: 720px) { .ver-como { max-width: 120px; } }

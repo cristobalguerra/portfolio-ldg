@@ -108,6 +108,7 @@ function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm,
 }
 /* guarda: en local todo el estado; en remoto, la operación que se le pase */
 async function guardar(op) {
+  if (YO_REAL && !sb) { aviso('Vista previa: nada se guarda'); return false; }
   if (!sb) { localStorage.setItem(LS, JSON.stringify(S)); return guardado(); }
   if (!op) return;
   const { error } = await op;
@@ -234,6 +235,50 @@ const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'res
 const acadHash = () => { const m = /^academia-(\d+)$/.exec(location.hash.slice(1)); return m && A[+m[1]] ? +m[1] : null; };
 const vista = () => { const h = location.hash.slice(1); if (acadHash() != null) return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
 
+/* ---------- vista previa: el dueño mira la plataforma como otra persona ---------- */
+/* Solo cambia lo que la pantalla enseña. Mientras dura, ninguna escritura sale hacia la base. */
+let YO_REAL = null, SB_REAL = null;
+const duenoReal = () => { const y = YO_REAL || YO; return y.rol === 'direccion' && !!y.dueno; };
+const NO_PREVIA = { data: null, error: { message: 'estás en vista previa, nada se guarda' } };
+const mudo = () => { const p = new Proxy(function () {}, { get: (_, k) => (k === 'then' ? (ok, mal) => Promise.resolve(NO_PREVIA).then(ok, mal) : p), apply: () => p }); return p; };
+const paso = (q, m) => (typeof q[m] === 'function' ? q[m].bind(q) : q[m]);
+const sbPrevia = real => new Proxy(real, { get(t, k) {
+  if (k === 'from') return n => new Proxy(t.from(n), { get: (q, m) => (['insert', 'update', 'upsert', 'delete'].includes(m) ? mudo() : paso(q, m)) });
+  if (k === 'rpc') return mudo();
+  if (k === 'storage') return { from: b => new Proxy(t.storage.from(b), { get: (q, m) => (['upload', 'remove', 'move', 'copy', 'update'].includes(m) ? mudo() : paso(q, m)) }) };
+  return paso(t, k); } });
+function personasPrevia() {
+  const lid = [];
+  for (const a of D.academias) for (const l of lideresDe(a)) {
+    const p = profes().find(x => mismoNombre(l, x.nombre) || norm(l) === norm(x.nombre));
+    lid.push({ v: `l:${a.id}:${lid.length}`, t: `${l} · ${a.nombre}`, yo: { rol: 'lider', academia: a.id, nombre: p ? p.nombre : l, profId: p ? p.id : null, correo: (p && p.correo) || '' } });
+  }
+  const pro = [...profes()].sort((x, y) => x.nombre.localeCompare(y.nombre, 'es')).map(p => ({ v: `p:${p.id}`, t: p.nombre, yo: { rol: 'profesor', academia: null, nombre: p.nombre, profId: p.id, correo: p.correo || '' } }));
+  return { lid, pro, otros: [{ v: 'e', t: 'Servicios Escolares', yo: { rol: 'escolares', academia: null, nombre: 'Servicios Escolares', profId: null, correo: '' } }] };
+}
+function selectorPrevia() {
+  if (!duenoReal() || !D) return '';
+  const g = personasPrevia(), ops = l => l.map(o => `<option value="${o.v}" ${YO.previa === o.v ? 'selected' : ''}>${esc(o.t)}</option>`).join('');
+  return `<select class="ver-como" aria-label="Ver la plataforma como otra persona" onchange="verComo(this.value)"><option value="">${YO_REAL ? 'Volver a mi vista' : 'Ver como…'}</option><optgroup label="Líderes de academia">${ops(g.lid)}</optgroup><optgroup label="Profesores">${ops(g.pro)}</optgroup><optgroup label="Otros">${ops(g.otros)}</optgroup></select>`;
+}
+async function verComo(v) {
+  if (!duenoReal()) return;
+  if (!v) return salirPrevia();
+  const g = personasPrevia(), o = [...g.lid, ...g.pro, ...g.otros].find(x => x.v === v);
+  if (!o) return;
+  if (!YO_REAL) { YO_REAL = YO; SB_REAL = sb; if (sb) sb = sbPrevia(sb); }
+  YO = { ...o.yo, dueno: false, previa: o.v, etiqueta: o.t };
+  sel = null; pefEval = null; scrollTo(0, 0);
+  if (location.hash !== '#inicio') location.hash = 'inicio'; else pintar();
+}
+async function salirPrevia() {
+  if (!YO_REAL) return;
+  YO = YO_REAL; sb = SB_REAL; YO_REAL = SB_REAL = null;
+  if (sb) await cargarRemoto();
+  pintar();
+}
+const franjaPrevia = () => (YO_REAL ? `<div class="previa" role="status"><span><b>Vista previa</b> · Así ve la plataforma ${esc(YO.nombre)} (${ROLES[YO.rol]}${YO.rol === 'lider' && A[YO.academia] ? ' · ' + esc(A[YO.academia].nombre) : ''}). Nada de lo que hagas aquí se guarda.</span><button class="mini" onclick="salirPrevia()">Volver a mi vista</button></div>` : '');
+
 function pintar() {
   if (!D) return;
   document.body.classList.remove('en-puerta');
@@ -241,10 +286,10 @@ function pintar() {
   const vis = visibles(), grupos = SECCIONES.map(g => g.filter(k => vis.includes(k))).filter(g => g.length), mio = grupos.find(g => g.includes(v)) || [];
   $('nav').innerHTML = grupos.map(g => { const k = g[0];
     return `<a href="#${k}" class="${g.includes(v) || (k === 'resumen' && v in SUB) ? 'activa' : ''}">${VISTAS[k]}${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`; }).join('');
-  $('sesion').innerHTML = '<a href="/profesores/">← Profesores</a>' + (sb ? `<span>${esc(YO.correo)} · ${ROLES[YO.rol]}${YO.rol === 'lider' && A[YO.academia] ? ' · ' + esc(A[YO.academia].nombre) : ''}</span><button class="suave mini" onclick="salir()">Salir</button>` : '');
+  $('sesion').innerHTML = '<a href="/profesores/">← Profesores</a>' + selectorPrevia() + (sb ? `<span>${esc((YO_REAL || YO).correo)} · ${ROLES[(YO_REAL || YO).rol]}${YO.rol === 'lider' && !YO_REAL && A[YO.academia] ? ' · ' + esc(A[YO.academia].nombre) : ''}</span><button class="suave mini" onclick="salir()">Salir</button>` : '');
   const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>`
     : mio.length > 1 ? `<div class="sub" role="navigation" aria-label="${VISTAS[mio[0]]}">${mio.map(k => `<a href="#${k}" class="${k === v ? 'activa' : ''}" ${k === v ? 'aria-current="page"' : ''}>${VISTAS[k]}</a>`).join('')}</div>` : '';
-  $('vista').innerHTML = sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
+  $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
   pintarFicha();
 }
@@ -1734,7 +1779,7 @@ const etq = id => (S.etiquetas || []).find(e => e.id === id);
 const conEtq = xs => xs.map(x => ({ ...x, e: etq(x.etiqueta_id) })).filter(x => x.e).sort((a, b) => a.e.nombre.localeCompare(b.e.nombre, 'es'));
 const etqDeMat = c => conEtq((S.matEtq || []).filter(x => x.materia === c));
 const etqDeProf = pid => conEtq((S.profEtq || []).filter(x => x.profesor_id === pid));
-const miProfesor = () => (YO.correo ? profes().find(p => p.correo && p.correo.toLowerCase() === YO.correo.toLowerCase()) : null) || null;
+const miProfesor = () => (YO.profId ? profes().find(p => p.id === YO.profId) : YO.correo ? profes().find(p => p.correo && p.correo.toLowerCase() === YO.correo.toLowerCase()) : null) || null;
 const puedeEtqAlta = () => ETQ_OK && (esDireccion() || YO.rol === 'lider');
 const puedeEtqProf = pid => ETQ_OK && (esDireccion() || (YO.rol !== 'escolares' && miProfesor()?.id === pid));
 const puntos = n => `<span class="nv" role="img" aria-label="Nivel ${n} de 3, ${NIVELES[n].toLowerCase()}">${[1, 2, 3].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -2386,6 +2431,7 @@ function entrarGoogle() {
 }
 async function salir() { await sb.auth.signOut(); }
 async function entrar(sesion) {
+  if (YO_REAL) { sb = SB_REAL; YO_REAL = SB_REAL = null; }
   if (!sesion) { D = null; sel = null; $('ficha').hidden = true; document.body.classList.remove('con-ficha'); return pedirAcceso(RECHAZO); }
   const datos = traer(); datos.catch(() => {});   // las tablas viajan a la par de la consulta del rol; la base decide qué entrega
   let { data } = await sb.from('usuarios').select('rol, academia_id, dueno').eq('id', sesion.user.id).maybeSingle();
