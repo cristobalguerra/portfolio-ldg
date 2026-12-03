@@ -470,7 +470,7 @@ function vInicio() {
     <ul class="bj-ul" onkeydown="bjTecla(event)">${vis.map(x => `<li data-t="${esc(norm(`${x.titulo} ${x.de} ${x.previa}`.replace(/<[^>]+>/g, ' ')))}"><a class="bj-it ${x.pend ? 'pend' : ''}" data-id="${x.id}" aria-current="${x.id === bjSel}" href="javascript:bjVer('${x.id}')"><span class="bj-av t-${x.tipo}">${ico(x.tipo)}</span><span class="bj-tx"><span class="bj-r1"><b>${x.titulo}</b>${x.lado ? `<time>${x.lado}</time>` : ''}</span><span class="bj-r2">${x.de}</span><span class="bj-r3 ${x.tarde ? 'tarde' : ''}">${x.previa}</span></span>${x.pend ? '<i class="bj-nv" title="Te toca"></i>' : ''}</a></li>`).join('')}</ul>
     <p class="bj-nada" id="bj-nada" hidden>Nada con ese texto</p></div>
     <div class="bj-d" id="bj-d">${BJ[bjSel] || ''}</div></section></div>` : '';
-  const izq = bMias + bProy + bEtq + bAcad + bAcads + bPef + bDec + bEsc, der = bProx + bAgenda;
+  const izq = bMias + bProy + bEtq + bAcad + bAcads + bPef + bDec + bEsc, der = items.length ? '' : bProx + bAgenda;   // juntas y agenda ya van en la bandeja; solo se muestran aparte si la bandeja está vacía
   /* cabecera: quién entra, con su retrato */
   const nom = YO.nombre || miProfesor()?.nombre || '';
   const hoyL = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
