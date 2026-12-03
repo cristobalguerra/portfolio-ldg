@@ -296,7 +296,7 @@ function pintar() {
   const v = vista(), n = alertas().filter(a => a.grupo === 'decidir').length;
   const vis = visibles(), grupos = SECCIONES.map(g => g.filter(k => vis.includes(k))).filter(g => g.length), mio = grupos.find(g => g.includes(v)) || [];
   const ah = acadHash(), abierto = navAcad || ah != null;
-  const item = k => { const on = k === v || (k === 'resumen' && v in SUB), a = `<a href="#${k}" class="nav-i ${on ? 'activa' : ''}" ${on && ah == null ? 'aria-current="page"' : ''}>${ico(k)}<span>${VISTAS[k]}</span>${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`;
+  const item = k => { const on = k === v || (k === 'resumen' && v in SUB), a = `<a href="#${k}" class="nav-i ${on ? 'activa' : ''}" title="${VISTAS[k]}" ${on && ah == null ? 'aria-current="page"' : ''}>${ico(k)}<span>${VISTAS[k]}</span>${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`;
     return k !== 'academias' ? a : `<div class="nav-g">${a}<button class="nav-ch" aria-expanded="${abierto}" aria-controls="nav-acad" aria-label="${abierto ? 'Ocultar' : 'Mostrar'} la lista de academias" onclick="abrirNavAcad()">${ico('flecha')}</button></div>
       <div class="nav-sub" id="nav-acad" ${abierto ? '' : 'hidden'}>${D.academias.map(x => `<a href="#academia-${x.id}" class="${ah === x.id ? 'activa' : ''} ${YO.rol === 'lider' && YO.academia === x.id ? 'mia' : ''}" ${ah === x.id ? 'aria-current="page"' : ''}>${esc(x.nombre)}</a>`).join('')}</div>`; };
   $('nav').innerHTML = grupos.map(g => `<div class="nav-s">${SEC_T[g[0]] ? `<p class="nav-t">${SEC_T[g[0]]}</p>` : ''}${g.map(item).join('')}</div>`).join('');

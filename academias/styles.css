@@ -1116,16 +1116,16 @@ main:has(> .ats), main:has(> .tablero) { max-width: none; }
 .saludo-f { margin-bottom: 8px; }
 .saludo-r { margin-top: 10px; color: var(--tinta); }
 .tocas { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0 0 44px; }
-.toca { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 118px; margin: 0; padding: 14px 16px; background: var(--amarillo); color: var(--tinta); border: 1px solid var(--tinta); border-radius: 4px; text-decoration: none; transition: transform .18s cubic-bezier(.2, .7, .2, 1), box-shadow .18s cubic-bezier(.2, .7, .2, 1); }
-.toca b { font-size: 3rem; font-weight: 900; font-stretch: 62%; line-height: .85; letter-spacing: -.01em; }
-.toca span { font-family: var(--mono); font-stretch: 87.5%; font-size: .7rem; text-transform: uppercase; letter-spacing: .02em; line-height: 1.35; }
-a.toca:hover, a.toca:focus-visible { transform: translate(-3px, -3px); box-shadow: 5px 5px 0 var(--tinta); }
-a.toca:active { transform: none; box-shadow: none; }
-.toca.sig { background: var(--campo); }
-.toca.sig b { font-size: 2rem; text-transform: uppercase; }
-.toca.sig span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.toca.al-dia { background: var(--tinta); color: var(--fondo); }
-.toca.al-dia b { color: var(--amarillo); }
+.tocas > .toca { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 118px; margin: 0; padding: 14px 16px; background: var(--amarillo); color: var(--tinta); border: 1px solid var(--tinta); border-radius: 4px; text-decoration: none; transition: transform .18s cubic-bezier(.2, .7, .2, 1), box-shadow .18s cubic-bezier(.2, .7, .2, 1); }
+.tocas > .toca b { font-size: 3rem; font-weight: 900; font-stretch: 62%; line-height: .85; letter-spacing: -.01em; }
+.tocas > .toca span { font-family: var(--mono); font-stretch: 87.5%; font-size: .7rem; text-transform: uppercase; letter-spacing: .02em; line-height: 1.35; }
+.tocas > a.toca:hover, .tocas > a.toca:focus-visible { transform: translate(-3px, -3px); box-shadow: 5px 5px 0 var(--tinta); }
+.tocas > a.toca:active { transform: none; box-shadow: none; }
+.tocas > .toca.sig { background: var(--campo); }
+.tocas > .toca.sig b { font-size: 2rem; text-transform: uppercase; }
+.tocas > .toca.sig span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tocas > .toca.al-dia { background: var(--tinta); color: var(--fondo); }
+.tocas > .toca.al-dia b { color: var(--amarillo); }
 .bloque { scroll-margin-top: 72px; }
 .inicio .lista li, .inicio .agenda-j li { transition: background-color .15s, padding .18s cubic-bezier(.2, .7, .2, 1); }
 .inicio .lista li:has(a):hover, .inicio .agenda-j li:hover { background: var(--campo); padding-inline: 10px; }
@@ -1151,14 +1151,14 @@ a.toca:active { transform: none; box-shadow: none; }
   .saludo { gap: 14px; margin-top: 26px; }
   .saludo-foto { width: 72px; height: 72px; }
   .tocas { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 32px; }
-  .toca { min-height: 100px; padding: 12px; }
-  .toca b { font-size: 2.4rem; }
-  .toca.sig { grid-column: 1 / -1; min-height: 0; }
+  .tocas > .toca { min-height: 100px; padding: 12px; }
+  .tocas > .toca b { font-size: 2.4rem; }
+  .tocas > .toca.sig { grid-column: 1 / -1; min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   #vista.entra > *, #vista.entra .tocas > *, #vista.entra .inicio .bloque, .bloque.aqui > h2 { animation: none; }
-  .toca, .inicio .lista li, .inicio .agenda-j li { transition: none; }
-  a.toca:hover, a.toca:focus-visible { transform: none; }
+  .tocas > .toca, .inicio .lista li, .inicio .agenda-j li { transition: none; }
+  .tocas > a.toca:hover, .tocas > a.toca:focus-visible { transform: none; }
 }
 
 /* ---------- menú lateral: secciones con título, icono por vista y la persona al pie ---------- */
@@ -1223,7 +1223,7 @@ body.en-puerta .lateral { display: none; }
 /* ---------- interfaz suave: esquinas redondeadas en las piezas nuevas (menú, cuentas, cola) ---------- */
 #nav a.nav-i, .nav-ch, .lateral .ver-como, .lateral #sesion button { border-radius: 8px !important; }
 #nav a.nav-i.activa { box-shadow: none; background: rgba(255, 255, 255, .12); }
-.toca { border-radius: 14px !important; }
+.tocas > .toca { border-radius: 14px !important; }
 .saludo-foto { border-radius: 50% !important; }
 .saludo-foto .retrato { border-radius: 50% !important; }
 
@@ -1265,3 +1265,20 @@ body.en-puerta .lateral { display: none; }
   .cola-go { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #vista.entra .cola-l > li { animation: none; } .cola-r, .cola-i, .cola-go, .cola-tab { transition: none; } }
+
+/* con la ficha abierta en pantallas medianas, el menú se recoge a solo iconos para no apretar el contenido */
+@media screen and (min-width: 961px) and (max-width: 1560px) {
+  body.con-ficha { --lat: 62px; }
+  body.con-ficha .lateral { overflow-x: hidden; }
+  body.con-ficha .lat-marca { padding: 18px 8px 20px; justify-content: center; }
+  body.con-ficha .lat-marca img { height: 26px; }
+  body.con-ficha .lat-marca span, body.con-ficha .nav-t, body.con-ficha .nav-sub, body.con-ficha .nav-ch, body.con-ficha #nav a.nav-i > span, body.con-ficha .lateral #sesion .yo .yo-t, body.con-ficha .lateral .ver-como, body.con-ficha .yo-l { display: none; }
+  body.con-ficha #nav { padding-inline: 8px; }
+  body.con-ficha #nav a.nav-i { justify-content: center; padding-inline: 0; }
+  body.con-ficha .nav-s + .nav-s { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .14); }
+  body.con-ficha .lateral #sesion { padding: 12px 0; }
+  body.con-ficha .yo { justify-content: center; margin: 0; }
+}
+.lateral { transition: width .22s cubic-bezier(.2, .7, .2, 1); }
+@media screen and (min-width: 961px) { body:not(.en-puerta) main, body:not(.en-puerta) .barra { transition: margin-left .22s cubic-bezier(.2, .7, .2, 1); } }
+@media (prefers-reduced-motion: reduce) { .lateral, body:not(.en-puerta) main, body:not(.en-puerta) .barra { transition: none !important; } }
