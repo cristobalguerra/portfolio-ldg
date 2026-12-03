@@ -1439,3 +1439,31 @@ button.mini { font-size: .78rem; }
 .saludo-r { font-weight: 500; }
 input, select, textarea { letter-spacing: -.008em; }
 table, .ev-total b, time, .bj-r1 time { font-variant-numeric: tabular-nums; }
+
+/* ---------- PEF con aire: la letra nueva es más ancha que la condensada y todo quedaba pegado ---------- */
+.pef { gap: 20px 32px; padding: 22px 24px; margin-bottom: 14px; background: var(--campo); border: 1px solid var(--linea); border-radius: var(--r-l); }
+.pef h2 { font-size: 1.3rem; line-height: 1.22; margin: 6px 0 10px; text-wrap: balance; }
+.pef .pef-al { line-height: 1.45; }
+.pef .pef-res { margin-top: 10px; line-height: 1.5; }
+.pef .pef-ac { margin-top: 14px; }
+.pef .lugar.lleno { background: var(--fondo); }
+.pef .lugares { gap: 10px; }
+.plantel li { padding-block: 9px; }
+.ev-periodo th, .ev-periodo td { padding: 14px 20px 14px 0; }
+.ev-periodo th { white-space: nowrap; }
+.ev-periodo td:first-child { min-width: 170px; line-height: 1.3; }
+.ev-periodo td:nth-child(2) { min-width: 240px; font-size: .9rem; line-height: 1.4; }
+.ev-periodo .ev-barra.mini { min-width: 120px; }
+.ev-sn button { font-size: .78rem; padding: 6px 10px; }
+.ev-periodo td.num > .gris { display: inline-block; min-width: 3ch; }
+@media (max-width: 700px) {
+  .pef { padding: 18px 16px; }
+  .ev-periodo td:first-child { min-width: 140px; }
+  .ev-periodo td:nth-child(2) { min-width: 190px; }
+}
+@media print { .pef { background: none; border: 0; border-bottom: 1px solid #999; border-radius: 0; padding: 14px 0; } }
+/* la tabla de calificaciones es más ancha que la pantalla: el alumno se queda fijo al deslizar */
+.ev-periodo th:first-child, .ev-periodo td:first-child { position: sticky; left: 0; z-index: 1; background: var(--fondo); box-shadow: 12px 0 12px -12px rgba(0, 0, 0, .18); }
+.ev-periodo td:nth-child(2) { min-width: 210px; padding-left: 16px; }
+.ev-periodo th:nth-child(2) { padding-left: 16px; }
+@media print { .ev-periodo th:first-child, .ev-periodo td:first-child { position: static; box-shadow: none; } }
