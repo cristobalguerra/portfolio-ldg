@@ -1102,7 +1102,7 @@ function vAcademia(a) {
   ${TRANSICION && a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
   ${banda}
   <div class="sa-g">
-    <section><div class="sa-h"><h2>Materias</h2>${ms.some(m => !completa(m)) ? '<span class="sa-r">Con borde negro = falta algo</span>' : ''}<span class="sa-muro"><a href="#muro/${a.id}">Muro de entregables →</a><a href="#revista/${a.id}">Revista →</a></span></div>
+    <section><div class="sa-h"><h2>Materias</h2>${ms.some(m => !completa(m)) ? '<span class="sa-r">Con borde negro = falta algo</span>' : ''}<span class="sa-muro"><a href="#muro/${a.id}">Muro de entregables →</a><a href="#revista/${a.id}">Memoria del semestre →</a></span></div>
       ${VER_LDVN ? `<div class="segmento" style="margin-bottom:14px">${op(LDG, 'Plan 2021', d.m21.length)}${op(LDVN, 'LDVN 2027', d.mvn.length)}</div>` : ''}
       ${ms.length ? `<ul class="sa-ms">${ms.map(tarjeta).join('')}</ul>` : '<p class="gris">Esta academia no tiene materias en este plan.</p>'}
     </section>
@@ -1152,7 +1152,7 @@ function vMuro() {
     const ms = matsAcad(a.id), n = ms.reduce((t, x) => t + total(x.clave), 0), con = ms.filter(x => total(x.clave)).length;
     return `${miga}<header class="mu-cab"><div><p class="sa-r">Muro de entregables</p><h1>${esc(a.nombre)}</h1>
       <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} · ${con} de ${ms.length} materias han subido</p></div>
-      <div class="acciones-acad"><a class="boton suave" href="#revista/${a.id}">Revista</a><a class="boton suave" href="#academia-${a.id}">Sala de la academia</a></div></header>
+      <div class="acciones-acad"><a class="boton suave" href="#revista/${a.id}">Memoria del semestre</a><a class="boton suave" href="#academia-${a.id}">Sala de la academia</a></div></header>
       ${ms.length ? `<div class="mu-cols">${ms.map(x => `<article class="mu-m ${total(x.clave) ? '' : 'vacia'}"><h2><a href="#muro/${a.id}/${x.clave}">${esc(x.nombre)}</a></h2><p class="clave">${x.semestre != null ? 'Semestre ' + x.semestre : ''}</p>
         ${[1, 2, 3].map(pa => `<p class="mu-p">P${pa}</p>${muFila(x.clave, pa)}`).join('')}</article>`).join('')}</div>` : '<p class="gris">Esta academia no tiene materias.</p>'}`;
   }
@@ -1186,7 +1186,7 @@ function vRevista() {
   const P = [], pg = (cls, cuerpo, pie) => P.push(`<div class="rv-p ${cls}">${cuerpo}${pie == null ? '' : `<footer class="rv-pie"><span>${esc(pie)}</span><b>${P.length + 1}</b></footer>`}</div>`);
   const r = t => `<p class="rv-r">${t}</p>`;
   /* portada */
-  pg('neg', `${r('LDG UDEM · Academias')}${r('<span class="rv-g">Revista de cierre</span>')}<div class="rv-c ama">${rvT(per[0], per[1])}</div>`, null);
+  pg('neg', `${r('LDG UDEM · Academias')}${r('<span class="rv-g">Memoria de cierre</span>')}<div class="rv-c ama">${rvT(per[0], per[1])}</div>`, null);
   pg('', `${r('Academia')}${rvT(...(a.nombre.length > 16 ? revParte(a.nombre) : [a.nombre, '']))}<div class="rv-firma"><b>${ls.length ? esc(ls.join(' y ')) : 'Sin líder asignado'}</b><span>${ls.length > 1 ? 'Líderes' : 'Líder'} de academia · ${new Date().toLocaleString('es-MX', { month: 'long', year: 'numeric' })}</span></div>`, null);
   /* quiénes somos */
   pg('', `${rvT('Quiénes', 'somos')}<div class="rv-nums">${[[ms.length, ms.length === 1 ? 'materia' : 'materias'], [nProf, nProf === 1 ? 'profesor' : 'profesores'], [nTrab, nTrab === 1 ? 'trabajo' : 'trabajos']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>`, a.nombre);
@@ -1217,7 +1217,7 @@ function vRevista() {
   pg('ama', `${r('Sigue')}<div class="rv-c">${rvT(sig[0], String(sig[1]))}</div>`, 'Academias LDG');
   const pl = []; for (let i = 0; i < P.length; i += 2) pl.push(P[i] + P[i + 1]);
   revPag = Math.max(0, Math.min(revPag, pl.length - 1));
-  return `<p class="volver"><a href="#academia-${a.id}">${esc(a.nombre)}</a> <span class="gris">/</span> Revista</p>
+  return `<p class="volver"><a href="#academia-${a.id}">${esc(a.nombre)}</a> <span class="gris">/</span> Memoria del semestre</p>
     <div class="rv" id="rv" data-n="${pl.length}"><div class="rv-hojas">${pl.map((x, i) => `<section class="rv-pliego ${i === revPag ? 'on' : ''}" aria-hidden="${i !== revPag}">${x}</section>`).join('')}</div>
     <div class="rv-nav"><button type="button" id="rv-a" onclick="revIr(-1)" aria-label="Pliego anterior">←</button><span id="rv-n" aria-live="polite"></span><button type="button" id="rv-s" onclick="revIr(1)" aria-label="Pliego siguiente">→</button>
       <span class="rv-ay">Se hojea con las flechas del teclado</span></div></div>`;
