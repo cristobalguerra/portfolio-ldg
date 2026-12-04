@@ -14,6 +14,7 @@ let PROY_OK = true, AGENDA_OK = true;   // false mientras la base no tenga esas 
 let ALC_OK = true;   // false mientras la base no tenga la tabla de alcances por año
 let ETQ_OK = true;   // false mientras la base no tenga las tablas de etiquetas
 let PREMIOS_OK = true;   // false mientras la base no tenga la tabla de premios
+let ASIS_OK = true;   // false mientras la base no tenga la tabla de asistencia a juntas
 let PEF_OK = true;    // false mientras la base no tenga la tabla de proyectos PEF
 let EVAL_OK = true;   // false mientras la base no tenga las tablas de evaluación del PEF
 let POST_OK = true;   // false mientras la base no tenga la tabla de postulaciones a PEF Sobresaliente
@@ -61,10 +62,10 @@ function traer() {
     t('profesores').order('nombre'), t('academia_profesores'), t('pef_proyectos').order('id'), t('premios').order('anio', { ascending: false }).order('id', { ascending: false }),
     t('etiquetas').order('nombre'), t('materia_etiquetas'), t('profesor_etiquetas'), t('alcances'), t('proyectos').order('id'), t('actividades').order('fecha'),
     t('usuarios').order('correo'), t('invitaciones').order('correo'),
-    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones')]);
+    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones'), t('junta_asistencia').order('entro')]);
 }
 async function cargarRemoto() { armar(await traer()); }
-function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo]) {
+function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo, asi]) {
   const err = [ac, ma, eq, en, ca, re].find(x => x.error);
   if (err) throw err.error;
   S = structuredClone(VACIO);
@@ -87,7 +88,8 @@ function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm,
   for (const r of im.data) (S.imparte[r.materia] = S.imparte[r.materia] || []).push({ nombre: r.nombre, correo: r.correo });
   for (const r of cu.data) S.curso[r.materia] = { cliente: r.cliente, plan: r.plan };
   for (const r of ej.data) (S.ejemplos[r.materia] = S.ejemplos[r.materia] || []).push(r);
-  S.juntas = ju.data.map(j => ({ ...j, acuerdos: acu.data.filter(a => a.junta === j.id), firmas: fi.data.filter(f => f.junta === j.id) }));
+  ASIS_OK = !!asi && !asi.error;
+  S.juntas = ju.data.map(j => ({ ...j, acuerdos: acu.data.filter(a => a.junta === j.id), firmas: fi.data.filter(f => f.junta === j.id), asistencia: ASIS_OK ? asi.data.filter(x => x.junta === j.id) : [] }));
   TABLERO = !pr.error && !mi.error;
   S.profesores = TABLERO ? pr.data.map(p => ({ id: p.id, nombre: p.nombre, correo: p.correo || '', foto: p.foto || '' })) : [];
   S.miembros = TABLERO ? mi.data.map(x => ({ academia_id: x.academia_id, profesor_id: x.profesor_id })) : [];
@@ -330,7 +332,7 @@ function pintar() {
   $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
   if (location.hash !== pintar.ultima) { const vv = $('vista'); pintar.ultima = location.hash; vv.classList.remove('entra'); void vv.offsetWidth; vv.classList.add('entra'); clearTimeout(pintar.t); pintar.t = setTimeout(() => vv.classList.remove('entra'), 1100); contar(vv); }
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
-  pintarFicha(); fijarRuta();
+  pintarFicha(); fijarRuta(); salaSync();
 }
 /* números que suben desde cero al entrar a una vista: <b data-cuenta="12">12</b> */
 function contar(raiz) {
@@ -486,8 +488,8 @@ function vInicio() {
     ...[...mias, ...deAcad].filter(m => faltantes(m).length).map(m => ({ id: 'ma-' + m.clave, tipo: 'malla', pend: true, titulo: esc(m.nombre), de: `${m.clave}${m.semestre != null ? ' · semestre ' + m.semestre : ''}${imparto(m.clave) ? ' · la impartes' : ''}`, lado: m.clave,
       previa: `Falta: ${faltantes(m).map(esc).join(', ')}`, cuerpo: `<p>A la ficha le falta esto para quedar completa:</p><ul class="bj-pts">${faltantes(m).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, ir: `href="javascript:abrir('${m.clave}')"`, boton: 'Abrir la ficha' })),
     ...proximas.map(j => { const f = new Date(j.fecha), cuando = `${f.toLocaleString('es-MX', { weekday: 'long' })} · ${f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`;
-      return { id: 'ju-' + j.id, tipo: 'juntas', pend: false, titulo: esc(j.titulo), de: `Junta · ${j.academia_id == null ? 'Todas las academias' : esc(A[j.academia_id]?.nombre || '')}`, lado: corto(j.fecha), previa: `${cuando}${j.lugar ? ' · ' + esc(j.lugar) : ''}`,
-        cuerpo: datos([['Cuándo', `${fecha(j.fecha, false)} · ${cuando}`], ['Dónde', j.lugar ? esc(j.lugar) : ''], ['Para', j.academia_id == null ? 'Todas las academias' : esc(A[j.academia_id]?.nombre || '')]]), ir: `href="javascript:irJunta(${j.id})"`, boton: 'Ver la junta' }; }),
+      return { id: 'ju-' + j.id, tipo: 'juntas', pend: false, titulo: esc(j.titulo), de: `${juntaHoy(j) ? 'Junta hoy' : 'Junta'} · ${j.academia_id == null ? 'Todas las academias' : esc(A[j.academia_id]?.nombre || '')}`, lado: corto(j.fecha), previa: `${cuando}${j.lugar ? ' · ' + esc(j.lugar) : ''}`,
+        cuerpo: datos([['Cuándo', `${fecha(j.fecha, false)} · ${cuando}`], ['Dónde', j.lugar ? esc(j.lugar) : ''], ['Para', j.academia_id == null ? 'Todas las academias' : esc(A[j.academia_id]?.nombre || '')]]), ir: `href="javascript:irJunta(${j.id})"`, boton: juntaHoy(j) ? 'Entrar a la sala' : 'Ver la junta' }; }),
     ...(AGENDA_OK ? vienen : []).map((a, i) => ({ id: 'ag-' + (a.id ?? i), tipo: 'agenda', pend: false, titulo: esc(a.titulo), de: TIPOS_ACT[a.tipo], lado: corto((a.fecha || '').length > 10 ? a.fecha : a.fecha + 'T12:00'), previa: `${rango(a)}${a.lugar ? ' · ' + esc(a.lugar) : ''}`,
       cuerpo: datos([['Cuándo', rango(a)], ['Dónde', a.lugar ? esc(a.lugar) : ''], ['Tipo', TIPOS_ACT[a.tipo]]]), ir: 'href="#agenda"', boton: 'Ver la agenda' }))];
   const nPend = items.filter(x => x.pend).length, hay = k => items.filter(x => x.tipo === k).length;
@@ -2252,7 +2254,7 @@ function setJunta(campo, v) {
   if (campo === 'minuta') cambio.minuta_por = YO.correo || null;
   if (campo === 'cerrada' && !v) j.firmas = [];
   Object.assign(j, cambio);
-  guardar(sb && sb.from('juntas').update(cambio).eq('id', j.id)); pintar();
+  guardar(sb && sb.from('juntas').update(cambio).eq('id', j.id)).then(salaAvisa); pintar();
 }
 function cerrarMinuta() {
   const j = juntaSel(); if (!j) return;
@@ -2263,32 +2265,106 @@ function cerrarMinuta() {
 function cancelarJunta() {
   const jc = juntaSel();
   if (!jc || !confirm(`¿Cancelar la junta «${jc.titulo}»? Se borra con su minuta y sus acuerdos, y no se puede deshacer.`)) return;
-  const id = selJunta; S.juntas = S.juntas.filter(j => j.id !== id); selJunta = null;
-  guardar(sb && sb.from('juntas').delete().eq('id', id)); pintar();
+  const id = selJunta;
+  guardar(sb && sb.from('juntas').delete().eq('id', id)).then(ok => { if (ok === false) return; salaAvisa(); S.juntas = S.juntas.filter(j => j.id !== id); if (selJunta === id) selJunta = null; if (!sb) guardar(); pintar(); });
 }
 async function addAcuerdo(ev) {
   ev.preventDefault();
   const f = ev.target, j = juntaSel();
   const a = await crear('acuerdos', { junta: j.id, texto: f.texto.value.trim(), responsable: f.responsable.value.trim(), fecha_limite: f.limite.value || null });
-  if (a) { j.acuerdos.push({ hecho: false, ...a }); guardar(); }
+  if (a) { j.acuerdos.push({ hecho: false, ...a }); guardar(); salaAvisa(); }
   pintar();
 }
 function setAcuerdo(id, hecho) {
   juntaSel().acuerdos.find(a => a.id === id).hecho = hecho;
-  guardar(sb && sb.from('acuerdos').update({ hecho }).eq('id', id)); pintar();
+  guardar(sb && sb.from('acuerdos').update({ hecho }).eq('id', id)).then(salaAvisa); pintar();
 }
 function quitarAcuerdo(id) {
   const j = juntaSel(); j.acuerdos = j.acuerdos.filter(a => a.id !== id);
-  guardar(sb && sb.from('acuerdos').delete().eq('id', id)); pintar();
+  guardar(sb && sb.from('acuerdos').delete().eq('id', id)).then(salaAvisa); pintar();
 }
 async function firmar() {
   const j = juntaSel(), f = { junta: j.id, nombre: YO.nombre || '' };
   if (sb) {
     const { data, error } = await sb.from('firmas').insert(f).select().single();
     if (error) return aviso('No se guardó: ' + error.message);
-    j.firmas.push(data);
+    j.firmas.push(data); salaAvisa();
   } else { j.firmas.push({ ...f, correo: YO.correo, firmado_en: new Date().toISOString() }); guardar(); }
   pintar();
+}
+
+/* ---------- sala de la junta ----------
+   Mientras la minuta está abierta, la junta es una sala: se ve quién la tiene abierta en ese momento y lo que
+   alguien escribe aparece en las demás pantallas. Por el canal solo viaja el aviso «algo cambió»; cada quien
+   vuelve a leer la junta de la base, con sus permisos. Quien entra el día de la junta queda como asistente. */
+let sala = null, salaPend = false;   // sala: { id, canal, gente: [{ nombre, correo }], estado: 'entrando' | 'lista' | 'sin' }
+const diaLocal = f => { const d = new Date(f); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const juntaHoy = j => !j.cerrada && diaLocal(j.fecha) === hoyISO();
+const yoSala = () => ({ nombre: miProfesor()?.nombre || YO.nombre || YO.correo || '', correo: miCorreo() });
+const enSala = (j, c) => !!sala && sala.id === j.id && sala.gente.some(g => (c.correo && g.correo === c.correo.toLowerCase()) || mismoNombre(g.nombre, c.nombre));
+const asistio = (j, c) => (j.asistencia || []).some(x => (c.correo && (x.correo || '').toLowerCase() === c.correo.toLowerCase()) || mismoNombre(x.nombre, c.nombre));
+function salaHtml(j) {
+  if (j.cerrada || YO_REAL) return '';
+  const g = sala && sala.id === j.id ? sala.gente : [], est = sala && sala.id === j.id ? sala.estado : 'entrando';
+  const texto = est === 'sin' ? 'La sala en vivo todavía no está activada en la base.' : est === 'entrando' ? 'Conectando…'
+    : g.length > 1 ? `${g.length} conectados. Lo que se escribe aquí se ve en sus pantallas.` : 'Solo tú por ahora. Quien abra esta junta aparece aquí.';
+  return `<section class="sala" id="sala" aria-live="polite"><div class="sala-c"><h2>Sala${est === 'lista' ? ' <span class="vivo">En línea</span>' : ''}</h2><p>${texto}</p></div>
+    ${g.length ? `<ul class="sala-g">${g.map(x => `<li>${retrato(x.nombre || x.correo, 'mini')}<span>${esc((x.nombre || x.correo).split(' ').slice(0, 2).join(' '))}${x.correo === miCorreo() ? ' <i>tú</i>' : ''}</span></li>`).join('')}</ul>` : ''}</section>`;
+}
+function salaPinta() {
+  const j = juntaSel(), el = $('sala'); if (!j || !el) return;
+  el.outerHTML = salaHtml(j);
+  for (const li of document.querySelectorAll('[data-conv]')) li.classList.toggle('en-sala', enSala(j, { nombre: li.dataset.conv, correo: li.dataset.correo }));
+}
+function salaSale() { if (sala?.canal) sb.removeChannel(sala.canal); sala = null; salaPend = false; }
+function salaAvisa() { if (sala?.canal && sala.estado === 'lista') sala.canal.send({ type: 'broadcast', event: 'cambio', payload: {} }); }
+function salaAsiste() {
+  const j = S.juntas.find(x => x.id === sala?.id), yo = yoSala();
+  if (!j || !ASIS_OK || !juntaHoy(j) || YO.rol === 'escolares' || !(yo.nombre || yo.correo) || asistio(j, yo)) return;
+  const fila = { junta: j.id, nombre: yo.nombre };
+  (j.asistencia = j.asistencia || []).push({ ...fila, correo: yo.correo, entro: new Date().toISOString() });
+  if (!sb) return void guardar();
+  sb.from('junta_asistencia').insert(fila).then(({ error }) => { if (!error) salaAvisa(); });
+}
+/* se llama al final de cada pintada: entra a la sala de la junta abierta y sale de la anterior */
+function salaSync() {
+  const j = vista() === 'juntas' && selActa == null ? juntaSel() : null, id = j && !j.cerrada && !YO_REAL ? j.id : null;
+  if ((sala?.id ?? null) === id) return;
+  salaSale(); if (id == null) return;
+  const yo = yoSala();
+  if (!sb) { sala = { id, canal: null, gente: [yo], estado: 'lista' }; salaAsiste(); return salaPinta(); }
+  const canal = sb.channel('junta-' + id, { config: { private: true, presence: { key: yo.correo || 'sin-correo' } } });
+  sala = { id, canal, gente: [], estado: 'entrando' };
+  canal.on('presence', { event: 'sync' }, () => { if (sala?.canal !== canal) return;
+      sala.gente = Object.values(canal.presenceState()).map(v => v[0]).filter(Boolean).map(x => ({ nombre: x.nombre || '', correo: x.correo || '' })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+      salaPinta(); })
+    .on('broadcast', { event: 'cambio' }, salaRecibe)
+    .subscribe(st => { if (sala?.canal !== canal) return;
+      if (st === 'SUBSCRIBED') { sala.estado = 'lista'; canal.track(yo); salaAsiste(); salaPinta(); }
+      else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { sala.estado = 'sin'; salaPinta(); } });
+}
+const escribiendo = () => { const e = document.activeElement; return !!e && $('vista').contains(e) && (e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(e.type))); };
+async function salaRecibe() {
+  const id = sala?.id; if (id == null || !sb) return;
+  const [ju, acu, fi, asi] = await Promise.all([sb.from('juntas').select('*').eq('id', id).maybeSingle(), sb.from('acuerdos').select('*').eq('junta', id).order('id'),
+    sb.from('firmas').select('*').eq('junta', id).order('firmado_en'), sb.from('junta_asistencia').select('*').eq('junta', id).order('entro')]);
+  if (ju.error || acu.error || fi.error || sala?.id !== id) return;
+  const i = S.juntas.findIndex(j => j.id === id);
+  if (!ju.data) { if (i >= 0) S.juntas.splice(i, 1); if (selJunta === id) selJunta = null; aviso('La junta se canceló'); return pintar(); }
+  const nueva = { ...ju.data, acuerdos: acu.data, firmas: fi.data, asistencia: asi.error ? [] : asi.data };
+  if (i >= 0) S.juntas[i] = nueva; else S.juntas.push(nueva);
+  if (!escribiendo()) return pintar();
+  /* quien está escribiendo no pierde su texto: se le actualiza la minuta si no es lo que edita, y lo demás al salir del campo */
+  salaPend = true;
+  const m = document.querySelector('textarea.minuta'); if (m && m !== document.activeElement) m.value = nueva.minuta || '';
+}
+addEventListener('focusout', () => setTimeout(() => { if (salaPend && !escribiendo()) { salaPend = false; pintar(); } }, 0));
+/* la minuta se guarda sola mientras se escribe, para que los demás la vean avanzar */
+function minutaVivo(el) {
+  clearTimeout(minutaVivo.t);
+  minutaVivo.t = setTimeout(() => { const j = juntaSel(); if (!j || j.cerrada || j.minuta === el.value) return;
+    const cambio = { minuta: el.value, minuta_por: YO.correo || null }; Object.assign(j, cambio);
+    guardar(sb && sb.from('juntas').update(cambio).eq('id', j.id)).then(salaAvisa); }, 1200);
 }
 
 /* A quién le toca una junta. No hay lista capturada: sale de la academia (líder, apoyo y quienes imparten
@@ -2404,6 +2480,7 @@ function vActa(j) {
     ${/^https?:\/\//i.test(j.archivo_url || '') ? `<p class="chico">Anexo: <a href="${esc(j.archivo_url)}" target="_blank" rel="noopener">${esc(j.archivo_url)}</a></p>` : ''}
     <h2>Acuerdos</h2>
     ${j.acuerdos.length ? `<table class="compacta"><thead><tr><th>Acuerdo</th><th>Responsable</th><th>Fecha límite</th><th>Estado</th></tr></thead><tbody>${j.acuerdos.map(a => `<tr><td>${esc(a.texto)}</td><td>${esc(a.responsable || '—')}</td><td>${a.fecha_limite ? fecha(a.fecha_limite + 'T12:00', false) : '—'}</td><td>${a.hecho ? 'Cumplido' : 'Abierto'}</td></tr>`).join('')}</tbody></table>` : '<p class="gris">Ninguno</p>'}
+    ${(j.asistencia || []).length ? `<h2>Asistencia</h2><table class="compacta"><thead><tr><th>Nombre</th><th>Cuenta</th><th>Entró a la sala</th></tr></thead><tbody>${j.asistencia.map(x => `<tr><td>${esc(x.nombre || '—')}</td><td>${esc(x.correo || '')}</td><td>${fecha(x.entro)}</td></tr>`).join('')}</tbody></table>` : ''}
     <h2>Firmas</h2>
     ${j.firmas.length ? `<table class="compacta"><thead><tr><th>Nombre</th><th>Cuenta</th><th>Firmó</th></tr></thead><tbody>${j.firmas.map(f => `<tr><td>${esc(f.nombre || '—')}</td><td>${esc(f.correo || '')}</td><td>${fecha(f.firmado_en)}</td></tr>`).join('')}</tbody></table>` : '<p class="gris">Nadie ha firmado</p>'}
     ${j.cerrada && faltan.length ? `<p class="chico gris" style="margin-top:10px">Sin firmar: ${esc(faltan.map(c => c.nombre).join(', '))}</p>` : ''}
@@ -2457,9 +2534,10 @@ function vJunta(j) {
   <dl class="datos"><div><dt>Fecha</dt><dd>${fecha(j.fecha)}</dd></div><div><dt>Academia</dt><dd>${j.academia_id == null ? 'General' : esc(A[j.academia_id].nombre)}</dd></div>
     ${j.lugar ? `<div><dt>Lugar</dt><dd>${esc(j.lugar)}</dd></div>` : ''}${j.convocada_por ? `<div><dt>Convoca</dt><dd>${esc(j.convocada_por)}</dd></div>` : ''}</dl>
   ${futura ? `<div class="controles" style="margin-top:16px"><button class="suave" onclick="calendario(${j.id})">Agregar al calendario</button>${correoAviso && puedeConvocar() ? `<a class="boton" href="${esc(correoAviso)}">Avisar por correo</a>` : ''}</div>` : ''}
+  ${salaHtml(j)}
   <div class="dos" style="margin-top:28px">
   <section class="bloque"><h2>Minuta ${j.minuta_por ? `<span class="gris">${esc(j.minuta_por)}</span>` : ''}</h2>
-    <textarea class="minuta" ${no(abre)} placeholder="${abre ? 'Lo que se trató' : 'Sin minuta'}" onchange="setJunta('minuta',this.value)">${esc(j.minuta)}</textarea>
+    <textarea class="minuta" ${no(abre)} placeholder="${abre ? 'Lo que se trató' : 'Sin minuta'}" oninput="minutaVivo(this)" onchange="clearTimeout(minutaVivo.t);setJunta('minuta',this.value)">${esc(j.minuta)}</textarea>
     <div class="campo"><span>Archivo o acta</span>${abre ? `<input type="text" placeholder="Liga a Drive" value="${esc(j.archivo_url)}" onchange="setJunta('archivo_url',this.value.trim())">` : /^https?:\/\//i.test(j.archivo_url) ? `<a href="${esc(j.archivo_url)}" target="_blank" rel="noopener">Abrir</a>` : '<span class="gris">—</span>'}</div>
     <div class="controles" style="margin-top:18px">
       ${abre ? `<button onclick="cerrarMinuta()">Cerrar minuta para firma</button>` : ''}
@@ -2477,7 +2555,7 @@ function vJunta(j) {
       ${j.firmas.length ? `<ul class="lista">${j.firmas.map(f => `<li>${esc(f.nombre || f.correo || '')}<span class="clave">${f.nombre ? esc(f.correo || '') + ' · ' : ''}${fecha(f.firmado_en)}</span></li>`).join('')}</ul>` : '<p class="gris">Nadie ha firmado</p>'}
       ${!firme && YO.rol !== 'escolares' ? `<button style="margin-top:14px" onclick="firmar()">Firmar minuta</button>` : ''}` : ''}
     <h2 style="margin-top:28px">Convocados <span class="gris">${cs.length}</span></h2>
-    ${cs.length ? `<ul class="filas">${cs.map(c => `<li><span>${esc(c.nombre)}<span class="clave">${esc(c.rol)}${c.correo && c.correo !== c.nombre ? ' · ' + esc(c.correo) : ''}</span></span>${j.cerrada ? `<span class="chico ${firmo(j, c) ? '' : 'gris'}">${firmo(j, c) ? 'Firmó' : 'Sin firmar'}</span>` : ''}</li>`).join('')}</ul>` : '<p class="gris">Sin líder ni profesores registrados en esta academia</p>'}
+    ${cs.length ? `<ul class="filas">${cs.map(c => `<li data-conv="${esc(c.nombre)}" data-correo="${esc(c.correo || '')}" class="${enSala(j, c) ? 'en-sala' : ''}"><span>${esc(c.nombre)}<span class="clave">${esc(c.rol)}${c.correo && c.correo !== c.nombre ? ' · ' + esc(c.correo) : ''}</span></span><span class="chico conv-e"><i class="punto">En la sala</i>${j.cerrada ? `<span class="${firmo(j, c) ? '' : 'gris'}">${firmo(j, c) ? 'Firmó' : 'Sin firmar'}</span>` : asistio(j, c) ? '<span class="gris asis">Asistió</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="gris">Sin líder ni profesores registrados en esta academia</p>'}
   </section></div>`;
 }
 

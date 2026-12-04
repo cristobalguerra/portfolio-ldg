@@ -1725,3 +1725,24 @@ table, .ev-total b, time, .bj-r1 time { font-variant-numeric: tabular-nums; }
   .ev-cuenta tfoot tr { display: flex; justify-content: space-between; border-bottom: 0; border-top: 2px solid var(--tinta); padding: 12px 0 0; }
   .ev-cuenta tfoot td { border: 0; padding: 0; }
 }
+
+/* sala de la junta: quién está conectado */
+.sala { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; margin-top: 24px; padding: 16px 18px; background: var(--campo); border: 1px solid var(--linea); border-radius: var(--r-m, 10px); }
+.sala h2 { margin: 0; display: flex; align-items: center; gap: 10px; }
+.sala-c p { margin: 4px 0 0; color: var(--gris); font-size: .88rem; }
+.vivo { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: .64rem; font-weight: 400; text-transform: uppercase; letter-spacing: .045em; color: #1B7A3E; }
+.vivo::before, .punto::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #1F9D4D; flex: none; }
+.vivo::before { animation: late 1.8s ease-in-out infinite; }
+@keyframes late { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .vivo::before { animation: none; } }
+.sala-g { display: flex; flex-wrap: wrap; gap: 10px 16px; list-style: none; margin: 0; padding: 0; }
+.sala-g li { display: flex; align-items: center; gap: 8px; font-size: .88rem; }
+.sala-g .retrato.mini { width: 34px; height: 34px; box-shadow: 0 0 0 2px var(--campo), 0 0 0 4px #1F9D4D; }
+.sala-g .retrato.mini.sin { font-size: .78rem; }
+.sala-g i { font-style: normal; color: var(--gris); font-size: .78rem; }
+.conv-e { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.punto { display: none; align-items: center; gap: 6px; font-style: normal; color: #1B7A3E; }
+.en-sala .punto { display: inline-flex; }
+.en-sala .asis { display: none; }
+@media print { .sala { display: none; } }
+.sala { animation: none !important; opacity: 1 !important; transform: none !important; }   /* se repinta cada vez que alguien entra o sale: sin animación de entrada */
