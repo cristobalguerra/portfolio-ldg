@@ -1186,7 +1186,7 @@ function vRevista() {
   const P = [], pg = (cls, cuerpo, pie) => P.push(`<div class="rv-p ${cls}">${cuerpo}${pie == null ? '' : `<footer class="rv-pie"><span>${esc(pie)}</span><b>${P.length + 1}</b></footer>`}</div>`);
   const r = t => `<p class="rv-r">${t}</p>`;
   /* portada */
-  pg('neg', `${r('LDG UDEM · Academias')}${r('<span class="rv-g">Memoria de cierre</span>')}<div class="rv-c ama">${rvT(per[0], per[1])}</div><img class="rv-tag" src="/assets/udem-tag.png" alt="UDEM"><div class="rv-logos bl"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`, null);
+  pg('neg', `${r('Memoria de cierre')}<div class="rv-c ama">${rvT(per[0], per[1])}</div><img class="rv-tag" src="/assets/udem-tag.png" alt="UDEM"><div class="rv-logos bl"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`, null);
   pg('', `${r('Academia')}${rvT(...(a.nombre.length > 16 ? revParte(a.nombre) : [a.nombre, '']))}<div class="rv-firma"><b>${ls.length ? esc(ls.join(' y ')) : 'Sin líder asignado'}</b><span>${ls.length > 1 ? 'Líderes' : 'Líder'} de academia · ${new Date().toLocaleString('es-MX', { month: 'long', year: 'numeric' })}</span></div>`, null);
   /* quiénes somos */
   pg('', `${rvT('Quiénes', 'somos')}<div class="rv-nums">${[[ms.length, ms.length === 1 ? 'materia' : 'materias'], [nProf, nProf === 1 ? 'profesor' : 'profesores'], [nTrab, nTrab === 1 ? 'trabajo' : 'trabajos']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>`, a.nombre);
@@ -1220,7 +1220,7 @@ function vRevista() {
   return `<p class="volver"><a href="#academia-${a.id}">${esc(a.nombre)}</a> <span class="gris">/</span> Memoria del semestre</p>
     <div class="rv" id="rv" data-n="${pl.length}"><div class="rv-hojas">${pl.map((x, i) => `<section class="rv-pliego ${i === revPag ? 'on' : ''}" aria-hidden="${i !== revPag}">${x}</section>`).join('')}</div>
     <div class="rv-nav"><button type="button" id="rv-a" onclick="revIr(-1)" aria-label="Pliego anterior">←</button><span id="rv-n" aria-live="polite"></span><button type="button" id="rv-s" onclick="revIr(1)" aria-label="Pliego siguiente">→</button>
-      <span class="rv-ay">Se hojea con las flechas del teclado</span></div></div>`;
+      <span class="rv-ay">Se hojea con las flechas del teclado</span><button type="button" class="suave rv-fs" id="rv-fs" onclick="revPantalla()">Pantalla completa</button></div></div>`;
 }
 function revIr(d) {
   const rv = $('rv'); if (!rv) return;
@@ -1228,6 +1228,16 @@ function revIr(d) {
   rv.querySelectorAll('.rv-pliego').forEach((el, i) => { el.className = 'rv-pliego' + (i === k ? ' on ' + (d > 0 ? 'ade' : 'atr') : ''); el.setAttribute('aria-hidden', i !== k); });
   revPag = k; revPie();
 }
+/* pantalla completa: la del navegador; donde no existe (iPhone), la memoria cubre la ventana */
+function revPantalla() {
+  const rv = $('rv'); if (!rv) return;
+  if (document.fullscreenElement) return void document.exitFullscreen();
+  if (rv.classList.contains('fs')) { rv.classList.remove('fs'); return revFs(); }
+  const pide = rv.requestFullscreen ? rv.requestFullscreen() : Promise.reject();
+  Promise.resolve(pide).catch(() => { rv.classList.add('fs'); revFs(); });
+}
+function revFs() { const rv = $('rv'), b = $('rv-fs'); if (!rv || !b) return; b.textContent = document.fullscreenElement === rv || rv.classList.contains('fs') ? 'Salir de pantalla completa' : 'Pantalla completa'; revSync(); }
+document.addEventListener('fullscreenchange', revFs);
 function revPie() { const rv = $('rv'); if (!rv) return; const n = +rv.dataset.n; $('rv-n').textContent = `${revPag + 1} / ${n}`; $('rv-a').disabled = revPag === 0; $('rv-s').disabled = revPag === n - 1; }
 /* cada línea de título crece hasta llenar su columna, sin partirse */
 function revSync() {
@@ -1239,7 +1249,7 @@ function revSync() {
 window.addEventListener('resize', () => { clearTimeout(revSync.t); revSync.t = setTimeout(revSync, 120); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => revSync());
 document.addEventListener('keydown', e => { if (!$('rv') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || $('ficha')?.classList.contains('abierta')) return;
-  if (e.key === 'ArrowRight') revIr(1); else if (e.key === 'ArrowLeft') revIr(-1); });
+  if (e.key === 'ArrowRight') revIr(1); else if (e.key === 'ArrowLeft') revIr(-1); else if (e.key === 'Escape' && $('rv').classList.contains('fs')) revPantalla(); });
 
 function vAcademias() {
   const idA = acadHash(); if (idA != null) return vAcademia(A[idA]);

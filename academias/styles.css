@@ -1958,3 +1958,13 @@ header.acta-firma { justify-content: flex-end; }
 .rv-logos.ng { margin-bottom: calc(var(--u)*2.2); }
 .rv-p.ama .rv-pie { margin-top: 0; border-top: 1px solid rgba(51,51,51,.35); }
 @media (max-width: 760px) { .rv-p:first-child .rv-pie { flex-direction: row; } }
+
+/* memoria: la pleca UDEM va pegada a la esquina superior derecha; pantalla completa */
+.rv-tag { top: 0; right: 0; height: max(calc(var(--u)*4.2), 32px); }
+.rv-ay { margin-left: auto; }
+.rv-fs { margin-left: 4px; }
+.rv:fullscreen, .rv.fs { margin: 0; max-width: none; width: 100%; height: 100%; padding: 20px 24px 14px; background: #E9E6DF; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: auto; }
+.rv.fs { position: fixed; inset: 0; z-index: 1000; }
+.rv:fullscreen .rv-hojas, .rv.fs .rv-hojas { width: min(100%, calc((100vh - 110px) * 1224 / 792)); }
+.rv:fullscreen .rv-nav, .rv.fs .rv-nav { width: min(100%, calc((100vh - 110px) * 1224 / 792)); }
+@media (max-width: 760px) { .rv:fullscreen, .rv.fs { justify-content: flex-start; padding: 10px; } .rv:fullscreen .rv-hojas, .rv.fs .rv-hojas, .rv:fullscreen .rv-nav, .rv.fs .rv-nav { width: 100%; } .rv-fs { margin-left: auto; } }
