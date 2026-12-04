@@ -249,7 +249,7 @@ const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias
 let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = VER_LDVN ? LDVN : LDG;
 const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'resumen') && (k !== 'usuarios' || (sb && esDueno())) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
 const acadHash = () => { const m = /^academia-(\d+)$/.exec(location.hash.slice(1)); return m && A[+m[1]] ? +m[1] : null; };
-const vista = () => { const h = location.hash.slice(1).split('/')[0]; if (acadHash() != null) return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
+const vista = () => { const h = location.hash.slice(1).split('/')[0]; if (acadHash() != null || h === 'muro') return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
 
 /* ---------- vista previa: el dueño mira la plataforma como otra persona ---------- */
 /* Solo cambia lo que la pantalla enseña. Mientras dura, ninguna escritura sale hacia la base. */
@@ -371,7 +371,7 @@ function faltantes(m) {
   const c = m.clave, f = [];
   if (puedeCurso(m) && !curso(c).plan) f.push('Plan de clase');
   if (puedeEntregables(m) && !entregables(c).length) f.push('Entregables');
-  if (puedeCurso(m) && !ejemplos(c).length) f.push('Ejemplos');
+  if (puedeCurso(m) && !ejemplos(c).length) f.push('Trabajos');
   if (puedeMateria(m) && m.plan === LDVN) {
     if (!perfil(c).entrada.length && m.semestre > 1) f.push('Perfil de entrada');
     if (!perfil(c).salida.length) f.push('Perfil de salida');
@@ -728,12 +728,14 @@ function pintarFicha() {
     ${puedeEntregables(m) ? '<p class="ayuda">Lo que entregan los alumnos en el semestre. Solo el nombre.</p>' : ''}
     ${entregables(sel).length ? `<ul class="filas">${entregables(sel).map(e => `<li><span>${esc(e.nombre)}${e.competencia ? `<span class="clave">${esc(e.competencia)}</span>` : ''}</span>${quita(puedeEntregables(m), `quitarEntregable(${e.id})`)}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
     ${puedeEntregables(m) ? `<form class="alta corta" data-f="entregables" onsubmit="addEntregable(event)"><input type="text" name="nombre" required placeholder="Entregable" aria-label="Entregable"><button class="suave">Agregar</button></form>` : ''}
-    ${paso(2, 'Ejemplos')}
-    ${edCurso ? '<p class="ayuda">Trabajos de alumnos que muestren un buen resultado.</p>' : ''}
-    ${ejemplos(sel).length ? `<ul class="ejs">${ejemplos(sel).map(e => `<li class="ej">
+    ${paso(2, 'Trabajos por parcial')}
+    ${edCurso ? '<p class="ayuda">Fotos de lo que entregaron los alumnos en cada parcial. Con uno basta; se juntan en el muro de la academia.</p>' : ''}
+    ${[1, 2, 3, 0].map(pa => { const es = ejemplos(sel).filter(e => (e.parcial || 0) === pa); if (!pa && !es.length) return ''; return `<div class="ej-p"><p class="ej-ph"><b>${pa ? 'Parcial ' + pa : 'Sin parcial'}</b>${es.length ? `<span>${es.length}</span>` : ''}${edCurso && pa ? `<label class="boton-foto">Subir<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this,${pa})"></label>` : ''}</p>
+      ${es.length ? `<ul class="ejs">${es.map(e => `<li class="ej">
       <button type="button" class="ej-v" onclick="verEjemplo(${e.id})" aria-label="Ver ${esc(e.titulo || 'ejemplo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : `<span class="ej-doc">${ejTipo(e) === 'pdf' ? 'PDF' : 'Liga'}</span>`}</button>
-      <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${edCurso ? `<button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
-    ${edCurso ? `<p class="ej-alta"><label class="boton-foto">Subir ejemplos<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this)"></label><span class="ayuda">Imágenes o PDF, hasta 20 MB cada uno. Puedes elegir varios.</span></p>` : ''}
+      <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${edCurso ? `<button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : `<p class="gris chico">${edCurso ? 'Nada todavía' : 'Sin trabajos'}</p>`}</div>`; }).join('')}
+    ${edCurso ? '<p class="ayuda" style="margin-top:8px">Imágenes o PDF, hasta 20 MB cada uno. Puedes elegir varios.</p>' : ''}
+    ${ac ? `<p class="chico" style="margin-top:8px"><a href="#muro/${ac.id}/${sel}" onclick="sel=null">Ver el muro de esta materia</a></p>` : ''}
     <h3>A quién preguntar</h3>
     <p class="chico gris">${ac ? 'Academia ' + esc(ac.nombre) : 'Sin academia'}</p>
     ${ac ? `${lideresDe(ac).map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(l)}</b><span class="clave">Líder de academia</span></span></div>`).join('')}` : ''}
@@ -873,7 +875,7 @@ async function achicarEjemplo(file) {
   return new Promise((ok, no) => cv.toBlob(x => (x ? ok(x) : no(new Error('sin imagen'))), 'image/jpeg', 0.86));
 }
 const aDataUrl = blob => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
-async function subirEjemplos(input) {
+async function subirEjemplos(input, parcial = null) {
   const archivos = [...input.files], c = sel; input.value = '';
   if (!archivos.length || !M[c] || !puedeCurso(M[c])) return;
   let hechos = 0; const fallas = [];
@@ -889,16 +891,16 @@ async function subirEjemplos(input) {
       const ruta = `${c}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${pdf ? 'pdf' : 'jpg'}`;
       const up = await sb.storage.from('ejemplos').upload(ruta, blob, { contentType: pdf ? 'application/pdf' : 'image/jpeg', cacheControl: '31536000' });
       if (up.error) { fallas.push(`${file.name}: ${up.error.message}`); continue; }
-      const ins = await sb.from('ejemplos').insert({ materia: c, titulo, url: '', archivo: ruta, tipo: pdf ? 'pdf' : 'imagen' }).select().single();
+      const ins = await sb.from('ejemplos').insert({ materia: c, titulo, url: '', archivo: ruta, tipo: pdf ? 'pdf' : 'imagen', parcial }).select().single();
       if (ins.error) { sb.storage.from('ejemplos').remove([ruta]); fallas.push(`${file.name}: ${ins.error.message}`); continue; }
       fila = ins.data;
-    } else fila = { id: Date.now() + i, materia: c, titulo, url: '', archivo: await aDataUrl(blob), tipo: pdf ? 'pdf' : 'imagen' };
+    } else fila = { id: Date.now() + i, materia: c, titulo, url: '', archivo: await aDataUrl(blob), tipo: pdf ? 'pdf' : 'imagen', parcial };
     (S.ejemplos[c] = ejemplos(c)).push(fila); hechos++;
   }
   if (!sb) { try { guardar(); } catch (e) { /* en modo local el navegador puede quedarse sin espacio */ } }
   pintar();
   if (fallas.length) aviso('No se subió: ' + fallas.join(' · '));
-  else if (hechos) aviso(hechos === 1 ? 'Ejemplo subido' : `${hechos} ejemplos subidos`, true);
+  else if (hechos) aviso(hechos === 1 ? 'Trabajo subido' : `${hechos} trabajos subidos`, true);
 }
 function quitarEjemplo(id) {
   const e = ejemplos(sel).find(x => x.id === id);
@@ -996,7 +998,7 @@ const lideresDe = a => a.lider.split(' y ').map(l => l.trim()).filter(Boolean);
 let modoAcad = 'panorama', planAcad = LDG;
 /* qué tiene capturado una materia, sin importar quién mira */
 function captura(m) {
-  const c = m.clave, r = [['Plan de clase', !!curso(c).plan], ['Entregables', entregables(c).length > 0], ['Ejemplos', ejemplos(c).length > 0]];
+  const c = m.clave, r = [['Plan de clase', !!curso(c).plan], ['Entregables', entregables(c).length > 0], ['Trabajos', ejemplos(c).length > 0]];
   if (m.plan === LDVN) { if (m.semestre > 1) r.push(['Perfil de entrada', perfil(c).entrada.length > 0]); r.push(['Perfil de salida', perfil(c).salida.length > 0]); }
   return r;
 }
@@ -1098,7 +1100,7 @@ function vAcademia(a) {
   ${TRANSICION && a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
   ${banda}
   <div class="sa-g">
-    <section><div class="sa-h"><h2>Materias</h2>${ms.some(m => !completa(m)) ? '<span class="sa-r">Con borde negro = falta algo</span>' : ''}</div>
+    <section><div class="sa-h"><h2>Materias</h2>${ms.some(m => !completa(m)) ? '<span class="sa-r">Con borde negro = falta algo</span>' : ''}<a class="sa-muro" href="#muro/${a.id}">Muro de entregables →</a></div>
       ${VER_LDVN ? `<div class="segmento" style="margin-bottom:14px">${op(LDG, 'Plan 2021', d.m21.length)}${op(LDVN, 'LDVN 2027', d.mvn.length)}</div>` : ''}
       ${ms.length ? `<ul class="sa-ms">${ms.map(tarjeta).join('')}</ul>` : '<p class="gris">Esta academia no tiene materias en este plan.</p>'}
     </section>
@@ -1126,8 +1128,43 @@ function vAcademia(a) {
   <nav class="sa-dock" aria-label="Academias"><div>${D.academias.map(x => `<a href="#academia-${x.id}" ${x.id === a.id ? 'aria-current="page"' : ''}>${esc(x.nombre)}${S.juntas.some(q => q.academia_id === x.id && juntaHoy(q)) ? '<i class="v" title="Junta hoy"></i>' : ''}</a>`).join('')}</div></nav>`;
 }
 
+/* ---------- muro de entregables ----------
+   Lo que cada materia sube por parcial, visto en tres niveles: la clase, su academia y todo el programa.
+   #muro · #muro/3 · #muro/3/DX1001 */
+const matsAcad = id => mats(LDG).filter(m => academiaDe(m) === id).sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.nombre.localeCompare(b.nombre, 'es'));
+const dePar = (c, pa) => ejemplos(c).filter(e => ejTipo(e) !== 'liga' && (e.parcial || 0) === pa);
+const muTeja = (e, c) => `<button type="button" class="mu-t" onclick="verEjemplo(${e.id},'${c}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : '<span>PDF</span>'}</button>`;
+const muFila = (c, pa, cls = '') => { const es = dePar(c, pa); return `<div class="mu-f ${cls}">${es.length ? es.map(e => muTeja(e, c)).join('') : '<i class="mu-v" aria-hidden="true"></i>'}</div>`; };
+function vMuro() {
+  const [, ida, clave] = location.hash.slice(1).split('/'), a = /^\d+$/.test(ida || '') ? A[+ida] : null, m = a && clave && M[clave] && academiaDe(M[clave]) === a.id ? M[clave] : null;
+  const total = c => ejemplos(c).filter(e => ejTipo(e) !== 'liga').length;
+  const miga = `<p class="volver"><a href="#muro">Todo el programa</a>${a ? ` <span class="gris">/</span> <a href="#muro/${a.id}">${esc(a.nombre)}</a>` : ''}${m ? ` <span class="gris">/</span> ${esc(m.nombre)}` : ''}</p>`;
+  if (m) {
+    const sin = dePar(m.clave, 0);
+    return `${miga}<header class="mu-cab"><div><p class="sa-r">Muro · ${esc(a.nombre)}</p><h1>${esc(m.nombre)}</h1></div>
+      <div class="acciones-acad"><button type="button" class="suave" onclick="abrir('${m.clave}')">${puedeCurso(m) ? 'Subir trabajos' : 'Abrir la ficha'}</button></div></header>
+      ${[1, 2, 3].map(pa => `<section class="mu-s"><h2>Parcial ${pa}<span class="gris">${dePar(m.clave, pa).length || ''}</span></h2>${dePar(m.clave, pa).length ? muFila(m.clave, pa, 'g') : '<p class="gris">Nada todavía.</p>'}</section>`).join('')}
+      ${sin.length ? `<section class="mu-s"><h2>Sin parcial<span class="gris">${sin.length}</span></h2>${muFila(m.clave, 0, 'g')}</section>` : ''}`;
+  }
+  if (a) {
+    const ms = matsAcad(a.id), n = ms.reduce((t, x) => t + total(x.clave), 0), con = ms.filter(x => total(x.clave)).length;
+    return `${miga}<header class="mu-cab"><div><p class="sa-r">Muro de entregables</p><h1>${esc(a.nombre)}</h1>
+      <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} · ${con} de ${ms.length} materias han subido</p></div>
+      <div class="acciones-acad"><a class="boton suave" href="#academia-${a.id}">Sala de la academia</a></div></header>
+      ${ms.length ? `<div class="mu-cols">${ms.map(x => `<article class="mu-m ${total(x.clave) ? '' : 'vacia'}"><h2><a href="#muro/${a.id}/${x.clave}">${esc(x.nombre)}</a></h2><p class="clave">${x.semestre != null ? 'Semestre ' + x.semestre : ''}</p>
+        ${[1, 2, 3].map(pa => `<p class="mu-p">P${pa}</p>${muFila(x.clave, pa)}`).join('')}</article>`).join('')}</div>` : '<p class="gris">Esta academia no tiene materias.</p>'}`;
+  }
+  const n = mats(LDG).reduce((t, x) => t + total(x.clave), 0);
+  return `<header class="mu-cab"><div><p class="sa-r">Muro de entregables</p><h1>Todo el programa</h1>
+    <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} de los tres parciales. Toca una academia para verla por materia.</p></div></header>
+    <div class="mu-todo">${D.academias.map(x => { const ms = matsAcad(x.id), k = ms.reduce((t, y) => t + total(y.clave), 0);
+      return `<a class="mu-a ${k ? '' : 'vacia'}" href="#muro/${x.id}"><span class="mu-an"><b>${esc(x.nombre)}</b><span class="clave">${k ? k + (k === 1 ? ' trabajo' : ' trabajos') : 'Sin trabajos todavía'}</span></span>
+        <span class="mu-f tira">${ms.map(y => [1, 2, 3, 0].map(pa => dePar(y.clave, pa).map(e => `<span class="mu-t">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : '<span>PDF</span>'}</span>`).join('')).join('')).join('')}</span></a>`; }).join('')}</div>`;
+}
+
 function vAcademias() {
   const idA = acadHash(); if (idA != null) return vAcademia(A[idA]);
+  if (location.hash.slice(1).split('/')[0] === 'muro') return vMuro();
   if (modoAcad === 'panorama') return vPanorama();
   const op = (v, t) => `<button class="${planMatriz === v ? 'on' : ''}" onclick="planMatriz='${v}';selMat=null;pintar()">${t}</button>`;
   if (!VER_LDVN) planMatriz = LDG;
