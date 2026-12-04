@@ -1916,7 +1916,7 @@ function vSugerencias() {
   const lista = dir ? todas.filter(x => !sugVer || (sugVer === 'pend') === !x.revisada) : todas.filter(x => (x.autor || '') === mio);
   const fila = x => `<li class="sg ${x.revisada ? 'vista' : ''}"><p class="sg-t">${esc(x.texto)}</p>
     <div class="sg-p">${dir ? `<span class="sg-q">${retrato(x.nombre || x.autor, 'mini')}<span><b>${esc(x.nombre || x.autor)}</b>${x.nombre && x.autor ? `<span class="clave">${esc(x.autor)}</span>` : ''}</span></span>` : ''}<span class="clave">${x.creado ? fecha(x.creado) : ''}</span>
-    ${dir ? `<label class="sg-r"><input type="checkbox" ${x.revisada ? 'checked' : ''} onchange="revisarSug(${x.id},this.checked)"> Revisada</label>` : x.revisada ? '<span class="sg-ok">Revisada</span>' : ''}</div></li>`;
+    ${dir ? `<label class="sg-r"><input type="checkbox" ${x.revisada ? 'checked' : ''} onchange="revisarSug(${x.id},this.checked)"> Revisada</label><button type="button" class="suave mini" onclick="borrarSug(${x.id})">Borrar</button>` : x.revisada ? '<span class="sg-ok">Revisada</span>' : ''}</div></li>`;
   return `<div class="encabezado"><h1>Sugerencias</h1></div>
   ${!SUG_OK ? '<p class="nota-p">El buzón todavía no está activado en la base.</p>' : `
   <form class="pef-form nuevo sg-form" onsubmit="enviarSug(event)"><label for="sg-texto"><b>¿Qué mejorarías de la plataforma?</b></label>
@@ -1940,6 +1940,12 @@ async function revisarSug(id, v) {
   const x = sugerencias().find(s => s.id === id); if (!x || !esDireccion()) return;
   x.revisada = v;
   await guardar(sb && sb.from('sugerencias').update({ revisada: v }).eq('id', id));
+  pintar();
+}
+async function borrarSug(id) {
+  if (!esDireccion() || !confirm('¿Borrar esta sugerencia? No se puede deshacer.')) return;
+  if (await guardar(sb && sb.from('sugerencias').delete().eq('id', id)) === false) return;
+  S.sugerencias = S.sugerencias.filter(x => x.id !== id); if (!sb) guardar();
   pintar();
 }
 
@@ -2454,7 +2460,7 @@ function cerrarMinuta() {
 }
 function cancelarJunta() {
   const jc = juntaSel();
-  if (!jc || !confirm(`¿Cancelar la junta «${jc.titulo}»? Se borra con su minuta y sus acuerdos, y no se puede deshacer.`)) return;
+  if (!jc || !confirm(jc.cerrada ? `¿Borrar la junta «${jc.titulo}»? Se borra con su acta, sus acuerdos y sus ${jc.firmas.length} ${jc.firmas.length === 1 ? 'firma' : 'firmas'}, y no se puede deshacer.` : `¿Cancelar la junta «${jc.titulo}»? Se borra con su minuta y sus acuerdos, y no se puede deshacer.`)) return;
   const id = selJunta;
   guardar(sb && sb.from('juntas').delete().eq('id', id)).then(ok => { if (ok === false) return; salaAvisa(); S.juntas = S.juntas.filter(j => j.id !== id); if (selJunta === id) selJunta = null; if (!sb) guardar(); pintar(); });
 }
@@ -2759,6 +2765,7 @@ function vJunta(j) {
       <button class="suave" onclick="selActa=${j.id};scrollTo(0,0);pintar()">${j.cerrada ? 'Ver acta' : 'Ver borrador del acta'}</button>
       ${j.cerrada && puedeReabrir(j) ? `<button class="suave" onclick="setJunta('cerrada',false)">Reabrir</button>` : ''}
       ${!j.cerrada && puedeReabrir(j) ? `<button class="suave" onclick="cancelarJunta()">Cancelar junta</button>` : ''}
+      ${j.cerrada && esDireccion() ? `<button class="suave" onclick="cancelarJunta()">Borrar junta</button>` : ''}
     </div>
   </section>
   <section class="bloque"><h2>Acuerdos <span class="gris">${j.acuerdos.length}</span></h2>
