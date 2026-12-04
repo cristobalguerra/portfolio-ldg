@@ -1992,3 +1992,11 @@ header.acta-firma { justify-content: flex-end; }
 .rv-t + .rv-full.n1 button img { object-position: left top; }
 .rv-p > .rv-full.n1:first-child button img { object-position: center top; }
 .rv-x.abajo + .rv-pie { margin-top: 0; }
+
+/* trabajos por profesor: un espacio por quien imparte la materia en cada parcial */
+.ej-prof { margin: 8px 0 0; padding: 8px 0 2px 12px; border-left: 2px solid var(--linea); }
+.ej-ph .ej-pn { color: var(--tinta); font-size: .84rem; font-weight: 600; }
+.mu-prof { margin-top: 14px; }
+.mu-pn { margin: 0 0 6px; font-size: .86rem; font-weight: 600; }
+.rv-x b { font-weight: 700; }
+.rv-x .gris { color: #5F5D57; }

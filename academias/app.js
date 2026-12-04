@@ -15,6 +15,7 @@ let ALC_OK = true;   // false mientras la base no tenga la tabla de alcances por
 let ETQ_OK = true;   // false mientras la base no tenga las tablas de etiquetas
 let PREMIOS_OK = true;   // false mientras la base no tenga la tabla de premios
 let ASIS_OK = true;   // false mientras la base no tenga la tabla de asistencia a juntas
+let EJ_PROF = true;   // false mientras la tabla de trabajos no tenga la columna del profesor
 let SUG_OK = true;    // false mientras la base no tenga la tabla de sugerencias
 let PEF_OK = true;    // false mientras la base no tenga la tabla de proyectos PEF
 let EVAL_OK = true;   // false mientras la base no tenga las tablas de evaluación del PEF
@@ -731,11 +732,19 @@ function pintarFicha() {
     ${entregables(sel).length ? `<ul class="filas">${entregables(sel).map(e => `<li><span>${esc(e.nombre)}${e.competencia ? `<span class="clave">${esc(e.competencia)}</span>` : ''}</span>${quita(puedeEntregables(m), `quitarEntregable(${e.id})`)}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
     ${puedeEntregables(m) ? `<form class="alta corta" data-f="entregables" onsubmit="addEntregable(event)"><input type="text" name="nombre" required placeholder="Entregable" aria-label="Entregable"><button class="suave">Agregar</button></form>` : ''}
     ${paso(2, 'Trabajos por parcial')}
-    ${edCurso ? '<p class="ayuda">Fotos de lo que entregaron los alumnos en cada parcial. Con uno basta; aparecen junto con los de toda la academia.</p>' : ''}
-    ${[1, 2, 3, 0].map(pa => { const es = ejemplos(sel).filter(e => (e.parcial || 0) === pa); if (!pa && !es.length) return ''; return `<div class="ej-p"><p class="ej-ph"><b>${pa ? 'Parcial ' + pa : 'Sin parcial'}</b>${es.length ? `<span>${es.length}</span>` : ''}${edCurso && pa ? `<label class="boton-foto">Subir<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this,${pa})"></label>` : ''}</p>
-      ${es.length ? `<ul class="ejs">${es.map(e => `<li class="ej">
+    ${edCurso ? '<p class="ayuda">Fotos de lo que entregaron los alumnos en cada parcial. Cada profesor de la materia tiene su espacio; con un trabajo basta.</p>' : ''}
+    ${(() => { const ps = imparten(sel), todos = puedeMateria(m);
+      const lista = es => (es.length ? `<ul class="ejs">${es.map(e => `<li class="ej">
       <button type="button" class="ej-v" onclick="verEjemplo(${e.id})" aria-label="Ver ${esc(e.titulo || 'ejemplo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : `<span class="ej-doc">${ejTipo(e) === 'pdf' ? 'PDF' : 'Liga'}</span>`}</button>
-      <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${edCurso ? `<button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : `<p class="gris chico">${edCurso ? 'Nada todavía' : 'Sin trabajos'}</p>`}</div>`; }).join('')}
+      <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${edCurso ? `<button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : `<p class="gris chico">${edCurso ? 'Nada todavía' : 'Sin trabajos'}</p>`);
+      const sube = (pa, k) => `<label class="boton-foto">Subir<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this,${pa},${k})"></label>`;
+      return [1, 2, 3, 0].map(pa => { const es = ejemplos(sel).filter(e => (e.parcial || 0) === pa); if (!pa && !es.length) return '';
+        const cab = `<p class="ej-ph"><b>${pa ? 'Parcial ' + pa : 'Sin parcial'}</b>${es.length ? `<span>${es.length}</span>` : ''}`;
+        if (!ps.length || !pa) return `<div class="ej-p">${cab}${edCurso && pa ? sube(pa, -1) : ''}</p>${lista(es)}</div>`;
+        const sueltos = es.filter(e => !ps.some(x => ejDe(e, x)));
+        return `<div class="ej-p">${cab}</p>${ps.map((x, k) => { const mios = es.filter(e => ejDe(e, x));
+          return `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">${esc(nomProf(x))}</span>${mios.length ? `<span>${mios.length}</span>` : ''}${edCurso && (todos || (x.correo && x.correo === YO.correo)) ? sube(pa, k) : ''}</p>${lista(mios)}</div>`; }).join('')}
+          ${sueltos.length ? `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">Sin profesor</span><span>${sueltos.length}</span></p>${lista(sueltos)}</div>` : ''}</div>`; }).join(''); })()}
     ${edCurso ? '<p class="ayuda" style="margin-top:8px">Imágenes o PDF, hasta 20 MB cada uno. Puedes elegir varios.</p>' : ''}
     ${ac ? `<p class="chico" style="margin-top:8px"><a href="#muro/${ac.id}/${sel}" onclick="sel=null">Ver los trabajos de esta materia</a></p>` : ''}
     <h3>A quién preguntar</h3>
@@ -869,6 +878,9 @@ function setCurso(campo, v) {
 const ejTipo = e => e.tipo && e.tipo !== 'liga' ? e.tipo : (e.archivo ? (/\.pdf$/i.test(e.archivo) ? 'pdf' : 'imagen') : 'liga');
 const ejUrl = e => (!e.archivo ? e.url : /^(data|blob):/.test(e.archivo) ? e.archivo : CFG.url + '/storage/v1/object/public/ejemplos/' + e.archivo);
 const EJ_MAX = 20 * 1024 * 1024;
+/* cada trabajo es de un profesor de la materia: en cada parcial hay un espacio por quien la imparte */
+const nomProf = x => x.nombre || x.correo || '';
+const ejDe = (e, x) => !!e.profesor && e.profesor === nomProf(x);
 /* las imágenes se achican a 1800 px por lado como máximo, sin recortar */
 async function achicarEjemplo(file) {
   const bmp = await createImageBitmap(file), k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
@@ -877,9 +889,11 @@ async function achicarEjemplo(file) {
   return new Promise((ok, no) => cv.toBlob(x => (x ? ok(x) : no(new Error('sin imagen'))), 'image/jpeg', 0.86));
 }
 const aDataUrl = blob => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
-async function subirEjemplos(input, parcial = null) {
+async function subirEjemplos(input, parcial = null, k = -1) {
   const archivos = [...input.files], c = sel; input.value = '';
   if (!archivos.length || !M[c] || !puedeCurso(M[c])) return;
+  const de = imparten(c)[k], profesor = de ? nomProf(de) : null;
+  if (de && !puedeMateria(M[c]) && de.correo !== YO.correo) return aviso('Ese espacio es de otro profesor');
   let hechos = 0; const fallas = [];
   for (const [i, file] of archivos.entries()) {
     const pdf = file.type === 'application/pdf', titulo = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Ejemplo';
@@ -893,10 +907,10 @@ async function subirEjemplos(input, parcial = null) {
       const ruta = `${c}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${pdf ? 'pdf' : 'jpg'}`;
       const up = await sb.storage.from('ejemplos').upload(ruta, blob, { contentType: pdf ? 'application/pdf' : 'image/jpeg', cacheControl: '31536000' });
       if (up.error) { fallas.push(`${file.name}: ${up.error.message}`); continue; }
-      const ins = await sb.from('ejemplos').insert({ materia: c, titulo, url: '', archivo: ruta, tipo: pdf ? 'pdf' : 'imagen', parcial }).select().single();
+      const ins = await sb.from('ejemplos').insert({ materia: c, titulo, url: '', archivo: ruta, tipo: pdf ? 'pdf' : 'imagen', parcial, ...(EJ_PROF ? { profesor } : {}) }).select().single();
       if (ins.error) { sb.storage.from('ejemplos').remove([ruta]); fallas.push(`${file.name}: ${ins.error.message}`); continue; }
       fila = ins.data;
-    } else fila = { id: Date.now() + i, materia: c, titulo, url: '', archivo: await aDataUrl(blob), tipo: pdf ? 'pdf' : 'imagen', parcial };
+    } else fila = { id: Date.now() + i, materia: c, titulo, url: '', archivo: await aDataUrl(blob), tipo: pdf ? 'pdf' : 'imagen', parcial, profesor };
     (S.ejemplos[c] = ejemplos(c)).push(fila); hechos++;
   }
   if (!sb) { try { guardar(); } catch (e) { /* en modo local el navegador puede quedarse sin espacio */ } }
@@ -1145,7 +1159,8 @@ function vMuro() {
     const sin = dePar(m.clave, 0);
     return `${miga}<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos · ${esc(a.nombre)}</p><h1>${esc(m.nombre)}</h1></div>
       <div class="acciones-acad"><button type="button" class="suave" onclick="abrir('${m.clave}')">${puedeCurso(m) ? 'Subir trabajos' : 'Abrir la ficha'}</button></div></header>
-      ${[1, 2, 3].map(pa => `<section class="mu-s"><h2>Parcial ${pa}<span class="gris">${dePar(m.clave, pa).length || ''}</span></h2>${dePar(m.clave, pa).length ? muFila(m.clave, pa, 'g') : '<p class="gris">Nada todavía.</p>'}</section>`).join('')}
+      ${[1, 2, 3].map(pa => { const es = dePar(m.clave, pa), ps = imparten(m.clave), fila = l => (l.length ? `<div class="mu-f g">${l.map(e => muTeja(e, m.clave)).join('')}</div>` : '<p class="gris">Nada todavía.</p>'), sueltos = es.filter(e => !ps.some(x => ejDe(e, x)));
+        return `<section class="mu-s"><h2>Parcial ${pa}<span class="gris">${es.length || ''}</span></h2>${!ps.length ? fila(es) : ps.map(x => `<div class="mu-prof"><p class="mu-pn">${esc(nomProf(x))}</p>${fila(es.filter(e => ejDe(e, x)))}</div>`).join('') + (sueltos.length ? `<div class="mu-prof"><p class="mu-pn">Sin profesor</p>${fila(sueltos)}</div>` : '')}</section>`; }).join('')}
       ${sin.length ? `<section class="mu-s"><h2>Sin parcial<span class="gris">${sin.length}</span></h2>${muFila(m.clave, 0, 'g')}</section>` : ''}`;
   }
   if (a) {
@@ -1202,10 +1217,13 @@ function vRevista() {
     /* un pliego por parcial que sí tiene trabajos: a la izquierda el rótulo y el primer trabajo, a la derecha los demás; completos, sin recortar */
     const teja = e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="${esc(e.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : '<span>PDF</span>'}</button>`;
     const rejilla = es => `<div class="rv-full n${es.length}">${es.map(teja).join('')}</div>`;
-    [1, 2, 3].forEach(pa => { const es = dePar(m.clave, pa); if (!es.length) return;
-      const izq = es.length > 1 ? es.slice(0, 1) : [], der = es.length > 1 ? es.slice(1, 5) : es, mas = es.length - der.length - izq.length;   // con varios, el primero abre el pliego bajo el título
-      pg('', `${r(esc(m.nombre))}${rvT('Parcial ' + pa, '')}${izq.length ? rejilla(izq) : ''}<p class="rv-x gris ${izq.length ? '' : 'abajo'}">${es.length} ${es.length === 1 ? 'trabajo' : 'trabajos'} en este parcial${mas > 0 ? `. Aquí se ven ${es.length - mas}; el resto está en Trabajos de alumnos` : ''}.</p>`, a.nombre);
-      pg('', rejilla(der), `${m.nombre} · P${pa}`); });
+    const ps = imparten(m.clave);
+    [1, 2, 3].forEach(pa => { const todos = dePar(m.clave, pa); if (!todos.length) return;
+      const grupos = ps.length ? [...ps.map(x => [nomProf(x), todos.filter(e => ejDe(e, x))]), ['', todos.filter(e => !ps.some(x => ejDe(e, x)))]] : [['', todos]];
+      grupos.filter(g => g[1].length).forEach(([quien, es]) => {
+        const izq = es.length > 1 ? es.slice(0, 1) : [], der = es.length > 1 ? es.slice(1, 5) : es, mas = es.length - der.length - izq.length;   // con varios, el primero abre el pliego bajo el título
+        pg('', `${r(esc(m.nombre))}${rvT('Parcial ' + pa, '')}${izq.length ? rejilla(izq) : ''}<p class="rv-x ${izq.length ? '' : 'abajo'}">${quien ? `<b>${esc(quien)}</b><br>` : ''}<span class="gris">${es.length} ${es.length === 1 ? 'trabajo' : 'trabajos'} en este parcial${mas > 0 ? `. Aquí se ven ${es.length - mas}; el resto está en Trabajos de alumnos` : ''}.</span></p>`, a.nombre);
+        pg('', rejilla(der), `${quien || m.nombre} · P${pa}`); }); });
   });
   /* lo que vimos */
   const resp = j ? revRespuestas(j.minuta) : null, libre = j && !resp ? (j.minuta || '').trim() : '';
