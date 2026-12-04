@@ -2,6 +2,8 @@
    no admite fuentes externas; son las mismas que assets/ldvn.css toma de Google Fonts. Licencia SIL OFL. */
 @font-face { font-family: 'Archivo'; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url('/assets/fonts/Archivo-Variable.woff2') format('woff2'); }
 @font-face { font-family: 'Big Shoulders Display'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/assets/fonts/BigShouldersDisplay-Variable.woff2') format('woff2'); }
+@font-face { font-family: 'New June'; font-style: normal; font-weight: 400; font-display: swap; src: url('/assets/fonts/NewJune-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'New June'; font-style: normal; font-weight: 700; font-display: swap; src: url('/assets/fonts/NewJune-Bold.woff2') format('woff2'); }
 @font-face { font-family: 'Martian Mono'; font-style: normal; font-weight: 400 600; font-stretch: 75% 112.5%; font-display: swap; src: url('/assets/fonts/MartianMono-Variable.woff2') format('woff2'); }
 
 /* Diseño de información sobrio, con el look del sitio (assets/ldvn.css):
@@ -1906,3 +1908,15 @@ button.mu-t:hover, button.mu-t:focus-visible { outline: 2px solid var(--amarillo
 .rv-nav button:disabled { opacity: .3; cursor: default; }
 .rv-ay { margin-left: auto; color: var(--gris); }
 @media (max-width: 760px) { .rv-pliego { grid-template-columns: 1fr; --u: 2cqw; } .rv-p + .rv-p { border-left: 0; border-top: 1px solid rgba(17,17,17,.12); } .rv-ay { display: none; } }
+
+/* acta: documento institucional. Manual de Marcas UDEM: New June, negro #333333 y pleca UDEM como firma */
+.acta, .acta h1, .acta h2, .acta .sobre, .acta dt, .acta dd, .acta th, .acta td { font-family: 'New June', Helvetica, Arial, sans-serif; }
+.acta { color: #333333; }
+.acta h1, .acta h2, .acta .de, .acta dd { font-weight: 700; color: #333333; }
+.acta h1, .acta h2 { font-family: 'New June', Helvetica, Arial, sans-serif !important; }
+.acta h2 { border-bottom-color: #333333; }
+.acta dt, .acta th, .acta .pie, .acta .gris { color: #454545; }
+.acta-firma { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 36px; }
+.acta-firma .sobre { margin: 0; font-weight: 700 !important; font-size: 1rem !important; letter-spacing: 0; line-height: 1.3; text-transform: none; }
+.acta-firma .sobre span { display: block; font-weight: 400; }
+.acta-firma img { width: 96px; height: 48px; display: block; flex: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }

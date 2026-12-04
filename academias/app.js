@@ -2637,7 +2637,7 @@ function vActa(j) {
   return `<p class="volver no-imprime"><a href="javascript:void 0" onclick="selActa=null;selJunta=${j.id};pintar()">← ${esc(j.titulo)}</a></p>
   <div class="controles no-imprime" style="margin:22px 0"><button onclick="print()">Imprimir o guardar en PDF</button></div>
   <article class="acta">
-    <p class="sobre">Licenciatura en Diseño Gráfico · Universidad de Monterrey</p>
+    <header class="acta-firma"><p class="sobre">Licenciatura en Diseño Gráfico<span>Universidad de Monterrey</span></p><img src="/assets/udem-tag.png" alt="UDEM" width="96" height="48"></header>
     <h1>Acta de junta</h1>
     <p class="de">${esc(nomAcad(j))}${j.cerrada ? '' : ' · <b class="pend">Borrador: la minuta no está cerrada</b>'}</p>
     <dl class="datos"><div><dt>Asunto</dt><dd>${esc(j.titulo)}</dd></div><div><dt>Fecha</dt><dd>${fecha(j.fecha)}</dd></div>${j.lugar ? `<div><dt>Lugar</dt><dd>${esc(j.lugar)}</dd></div>` : ''}
