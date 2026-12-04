@@ -1186,11 +1186,11 @@ function vRevista() {
   const P = [], pg = (cls, cuerpo, pie) => P.push(`<div class="rv-p ${cls}">${cuerpo}${pie == null ? '' : `<footer class="rv-pie"><span>${esc(pie)}</span><b>${P.length + 1}</b></footer>`}</div>`);
   const r = t => `<p class="rv-r">${t}</p>`;
   /* portada */
-  pg('neg', `${r('LDG UDEM · Academias')}${r('<span class="rv-g">Memoria de cierre</span>')}<div class="rv-c ama">${rvT(per[0], per[1])}</div>`, null);
+  pg('neg', `${r('LDG UDEM · Academias')}${r('<span class="rv-g">Memoria de cierre</span>')}<div class="rv-c ama">${rvT(per[0], per[1])}</div><img class="rv-tag" src="/assets/udem-tag.png" alt="UDEM"><div class="rv-logos bl"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`, null);
   pg('', `${r('Academia')}${rvT(...(a.nombre.length > 16 ? revParte(a.nombre) : [a.nombre, '']))}<div class="rv-firma"><b>${ls.length ? esc(ls.join(' y ')) : 'Sin líder asignado'}</b><span>${ls.length > 1 ? 'Líderes' : 'Líder'} de academia · ${new Date().toLocaleString('es-MX', { month: 'long', year: 'numeric' })}</span></div>`, null);
   /* quiénes somos */
   pg('', `${rvT('Quiénes', 'somos')}<div class="rv-nums">${[[ms.length, ms.length === 1 ? 'materia' : 'materias'], [nProf, nProf === 1 ? 'profesor' : 'profesores'], [nTrab, nTrab === 1 ? 'trabajo' : 'trabajos']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>`, a.nombre);
-  pg('', `${r('Materias y quién las imparte')}<ul class="rv-lista ${ms.length > 6 ? 'dos' : ''}">${ms.map(m => { const ps = imparten(m.clave); return `<li><b>${esc(m.nombre)}</b><span>${ps.length ? esc(ps.map(p => p.nombre || p.correo).join(', ')) : 'Sin profesor asignado'}</span></li>`; }).join('') || '<li><span>Esta academia no tiene materias.</span></li>'}</ul>`, 'Se arma sola');
+  pg('', `${r('Materias y quién las imparte')}<ul class="rv-lista ${ms.length > 6 ? 'dos' : ''}">${ms.map(m => { const ps = imparten(m.clave); return `<li><b>${esc(m.nombre)}</b><span>${ps.length ? esc(ps.map(p => p.nombre || p.correo).join(', ')) : 'Sin profesor asignado'}</span></li>`; }).join('') || '<li><span>Esta academia no tiene materias.</span></li>'}</ul>`, 'Quiénes somos');
   /* un pliego por materia */
   ms.forEach((m, i) => {
     const im = trab(m.clave).find(e => ejTipo(e) === 'imagen');
@@ -1214,7 +1214,7 @@ function vRevista() {
   /* cierre */
   const sig = per[0] === 'Otoño' ? ['Primavera', +per[1] + 1] : ['Otoño', per[1]];
   pg('', `${r(j && j.cerrada ? 'Firmaron el acta' : 'Acta')}<div class="rv-c">${j && j.firmas.length ? `<ul class="rv-firmas">${j.firmas.slice(0, 8).map(f => `<li>${esc(f.nombre || f.correo || '')}</li>`).join('')}</ul>` : `<p class="rv-x gris">${j ? (j.cerrada ? 'Nadie ha firmado todavía.' : 'La minuta sigue abierta: se firma cuando se cierra.') : 'Sin junta de cierre este semestre.'}</p>`}</div>`, a.nombre);
-  pg('ama', `${r('Sigue')}<div class="rv-c">${rvT(sig[0], String(sig[1]))}</div>`, 'Academias LDG');
+  pg('ama', `${r('Sigue')}<div class="rv-c">${rvT(sig[0], String(sig[1]))}</div><div class="rv-logos ng"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`, 'Academias LDG');
   const pl = []; for (let i = 0; i < P.length; i += 2) pl.push(P[i] + P[i + 1]);
   revPag = Math.max(0, Math.min(revPag, pl.length - 1));
   return `<p class="volver"><a href="#academia-${a.id}">${esc(a.nombre)}</a> <span class="gris">/</span> Memoria del semestre</p>
