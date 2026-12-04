@@ -1917,6 +1917,8 @@ button.mu-t:hover, button.mu-t:focus-visible { outline: 2px solid var(--amarillo
 .acta h2 { border-bottom-color: #333333; }
 .acta dt, .acta th, .acta .pie, .acta .gris { color: #454545; }
 .acta-firma { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 36px; }
-.acta-firma .sobre { margin: 0; font-weight: 700 !important; font-size: 1rem !important; letter-spacing: 0; line-height: 1.3; text-transform: none; }
-.acta-firma .sobre span { display: block; font-weight: 400; }
-.acta-firma img { width: 96px; height: 48px; display: block; flex: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.acta-firma { align-items: center; }
+.acta-logos { display: flex; align-items: center; gap: 32px; }
+.acta-firma img { display: block; flex: none; height: 44px; width: auto; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.acta-firma .ldg { filter: invert(.8); }
+.acta-firma .pleca-a { height: 48px; }
