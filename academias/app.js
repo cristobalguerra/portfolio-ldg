@@ -21,6 +21,9 @@ let POST_OK = true;   // false mientras la base no tenga la tabla de postulacion
 let TABLERO = true;   // false mientras la base no tenga las tablas del tablero de profesores
 
 const $ = id => document.getElementById(id);
+/* las materias de concentración entraron sin clave oficial: llevan una interna (SC-…) y en pantalla se muestra su área */
+const AREAS_SC = { ESP: 'Diseño de Espacios', INT: 'Diseño Interactivo', EST: 'Diseño Estratégico' };
+const cv = c => (/^SC-/.test(c) ? AREAS_SC[c.slice(3, 6)] || 'Concentración' : c);
 const mats = plan => D.materias.filter(m => m.plan === plan);
 const matsVis = () => (VER_LDVN ? D.materias : D.materias.filter(m => m.plan === 'LDG 2021'));   // las materias que se muestran
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -413,7 +416,7 @@ function vInicio() {
   const liga = j => `<a href="javascript:irJunta(${j.id})">${esc(j.titulo)}</a>`;
   const bloque = (titulo, n, cuerpo, extra = '', id = '') => `<section class="bloque" ${id ? `id="${id}"` : ''}><h2>${titulo}${n != null ? ` <span class="gris">${n}</span>` : ''}</h2>${cuerpo}${extra}</section>`;
   const filaMat = m => { const f = faltantes(m);
-    return `<li><a href="javascript:abrir('${m.clave}')"><b>${esc(m.nombre)}</b></a><span class="clave">${m.clave}${VER_LDVN ? ' · ' + m.plan : ''}${m.semestre != null ? ' · semestre ' + m.semestre : ''}</span>
+    return `<li><a href="javascript:abrir('${m.clave}')"><b>${esc(m.nombre)}</b></a><span class="clave">${cv(m.clave)}${VER_LDVN ? ' · ' + m.plan : ''}${m.semestre != null ? ' · semestre ' + m.semestre : ''}</span>
       ${f.length ? `<span class="faltan">Falta: ${f.map(esc).join(', ')}</span>` : ''}</li>`; };
 
   /* materias: las que imparte y, si es líder, las de su academia */
@@ -485,7 +488,7 @@ function vInicio() {
       return { id: 'ac-' + a.j.id + '-' + (a.id ?? a.texto.length), tipo: 'juntas', pend: true, tarde, titulo: esc(a.texto), de: `Acuerdo · ${esc(a.j.titulo)}`, lado: a.fecha_limite ? corto(a.fecha_limite + 'T12:00') : '',
         previa: [a.responsable ? esc(a.responsable) : '', a.fecha_limite ? (tarde ? 'Venció el ' : 'Para el ') + fecha(a.fecha_limite + 'T12:00', false) : 'Sin fecha'].filter(Boolean).join(' · '),
         cuerpo: datos([['Responsable', a.responsable ? esc(a.responsable) : ''], ['Fecha', a.fecha_limite ? (tarde ? 'Venció el ' : '') + fecha(a.fecha_limite + 'T12:00', false) : 'Sin fecha'], ['Junta', esc(a.j.titulo)]]), ir: `href="javascript:irJunta(${a.j.id})"`, boton: 'Ver la junta' }; }),
-    ...[...mias, ...deAcad].filter(m => faltantes(m).length).map(m => ({ id: 'ma-' + m.clave, tipo: 'malla', pend: true, titulo: esc(m.nombre), de: `${m.clave}${m.semestre != null ? ' · semestre ' + m.semestre : ''}${imparto(m.clave) ? ' · la impartes' : ''}`, lado: m.clave,
+    ...[...mias, ...deAcad].filter(m => faltantes(m).length).map(m => ({ id: 'ma-' + m.clave, tipo: 'malla', pend: true, titulo: esc(m.nombre), de: `${cv(m.clave)}${m.semestre != null ? ' · semestre ' + m.semestre : ''}${imparto(m.clave) ? ' · la impartes' : ''}`, lado: m.clave,
       previa: `Falta: ${faltantes(m).map(esc).join(', ')}`, cuerpo: `<p>A la ficha le falta esto para quedar completa:</p><ul class="bj-pts">${faltantes(m).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, ir: `href="javascript:abrir('${m.clave}')"`, boton: 'Abrir la ficha' })),
     ...proximas.map(j => { const f = new Date(j.fecha), cuando = `${f.toLocaleString('es-MX', { weekday: 'long' })} · ${f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`;
       return { id: 'ju-' + j.id, tipo: 'juntas', pend: false, titulo: esc(j.titulo), de: `${juntaHoy(j) ? 'Junta hoy' : 'Junta'} · ${j.academia_id == null ? 'Todas las academias' : esc(A[j.academia_id]?.nombre || '')}`, lado: corto(j.fecha), previa: `${cuando}${j.lugar ? ' · ' + esc(j.lugar) : ''}`,
@@ -656,7 +659,7 @@ function vMalla() {
       const es = etqDeMat(m.clave), laMia = etqMalla ? es.find(x => x.etiqueta_id === +etqMalla) : null;
       const fuera = (filtroAcad !== '' && String(academiaDe(m)) !== filtroAcad) || (etqMalla && !laMia), n = nDec(m.clave), t = tipoDe(m);
       return `<button class="mat ${esEstudio(m) ? 'estudio' : ''} ${m.clave === sel ? 'sel' : ''} ${pares.includes(m.clave) ? 'par' : ''} ${fuera ? 'fuera' : ''}" ${mueve ? `data-matsem="${m.clave}" data-de="${m.semestre ?? ''}" data-mueve` : ''} onclick="abrir('${m.clave}')">
-          <span class="n">${esc(m.nombre)}</span><span class="meta">${VER_LDVN ? `<span class="tipo ${claseTipo(t)}" title="${t}"></span>` : ''}${m.clave}${m.creditos ? ` · ${m.creditos} cr` : ''}${VER_LDVN && n ? `<span class="av" title="Por decidir">${n} por decidir</span>` : ''}</span>
+          <span class="n">${esc(m.nombre)}</span><span class="meta">${VER_LDVN ? `<span class="tipo ${claseTipo(t)}" title="${t}"></span>` : ''}${cv(m.clave)}${m.creditos ? ` · ${m.creditos} cr` : ''}${VER_LDVN && n ? `<span class="av" title="Por decidir">${n} por decidir</span>` : ''}</span>
           ${laMia ? `<span class="etq-m una">${puntos(laMia.nivel)}<span>${NIVELES[laMia.nivel]}</span></span>` : !etqMalla && es.length ? `<span class="etq-m">${es.map(x => `<span>${puntos(x.nivel)}${esc(x.e.nombre)}</span>`).join('')}</span>` : ''}</button>`;
     };
     const sin = ms.filter(m => m.semestre == null);
@@ -704,7 +707,7 @@ function pintarFicha() {
   const habs = lado => `${p[lado].length ? `<ul class="filas">${p[lado].map((h, i) => `<li><span>${esc(h)}</span>${quita(edita, `quitarHabilidad('${lado}',${i})`)}</li>`).join('')}</ul>` : '<p class="gris">Sin capturar</p>'}
     ${edita ? `<form class="alta corta" data-f="${lado}" onsubmit="addHabilidad(event,'${lado}')"><input type="text" name="h" required placeholder="Habilidad" aria-label="Habilidad"><button class="suave">Agregar</button></form>` : ''}`;
   f.innerHTML = `<button class="cerrar" onclick="cerrar()" aria-label="Cerrar">×</button>
-    <p class="sobre">${m.clave} · ${m.plan}</p><h2>${esc(m.nombre)}</h2>
+    <p class="sobre">${cv(m.clave)} · ${m.plan}</p><h2>${esc(m.nombre)}</h2>
     <dl class="datos"><div><dt>Semestre</dt><dd>${m.semestre ?? '—'}</dd></div><div><dt>Créditos</dt><dd>${m.creditos ?? '—'}</dd></div><div><dt>Horas</dt><dd>${m.horas ?? '—'}</dd></div></dl>
     ${notas('decidir')}
     <div class="segmento pestanas" role="tablist">${[['periodo', 'Este periodo'], ['plan', 'Plan de estudios']].map(([k, r]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" onclick="fichaTab='${k}';pintarFicha()">${r}</button>`).join('')}</div>
@@ -1073,7 +1076,7 @@ function vAcademia(a) {
   const convoca = puedeConvocar() && (esDireccion() || YO.academia === a.id);
   const sig = new Date(); sig.setMinutes(0, 0, 0); sig.setHours(sig.getHours() + 1);
   const tarjeta = m => { const cp = captura(m), ok = cp.every(x => x[1]), ps = imparten(m.clave), f = cp.filter(x => !x[1]).map(x => x[0].toLowerCase());
-    return `<li><a class="sa-m ${ok ? '' : 'pend'}" href="javascript:abrir('${m.clave}')"><span class="sa-m1"><span>${m.clave}${m.semestre != null ? ' · sem. ' + m.semestre : ''}</span><span class="sa-pts" aria-hidden="true">${cp.map(x => `<i class="${x[1] ? 'on' : ''}"></i>`).join('')}</span></span>
+    return `<li><a class="sa-m ${ok ? '' : 'pend'}" href="javascript:abrir('${m.clave}')"><span class="sa-m1"><span>${cv(m.clave)}${m.semestre != null ? ' · sem. ' + m.semestre : ''}</span><span class="sa-pts" aria-hidden="true">${cp.map(x => `<i class="${x[1] ? 'on' : ''}"></i>`).join('')}</span></span>
       <b>${esc(m.nombre)}</b>
       <span class="sa-m3">${ps.length ? retrato(ps[0].nombre || ps[0].correo, 'mini') : '<span class="retrato sin mini"></span>'}<span>${ok ? (ps.length ? esc(ps.map(p => p.nombre || p.correo).join(', ')) : 'Sin profesor asignado') : 'Falta: ' + esc(f.join(', '))}</span></span></a></li>`; };
   const banda = hoyJ ? `<section class="sa-j"><div class="sa-j1"><p class="sa-r"><i class="v"></i>Junta hoy</p><b>${esc(hoyJ.titulo)}</b><p>${hora(hoyJ.fecha)}${hoyJ.lugar ? ' · ' + esc(hoyJ.lugar) : ''} · ${hoyJ.minuta || hoyJ.acuerdos.length ? 'minuta en borrador' : 'minuta abierta'}</p></div>
@@ -1150,7 +1153,7 @@ function vAcademias() {
       const ac = academiaDe(m), n = norm(m.nombre + ' ' + m.clave);
       return `<li class="tarjeta-p tarjeta-m ${m.clave === selMat ? 'elegida' : ''}" data-mat="${esc(m.clave)}" data-de="${ac ?? ''}" data-mueve data-n="${esc(n)}" ${qm && !n.includes(qm) ? 'hidden' : ''}>
         <span class="asa" aria-hidden="true"></span>
-        <button type="button" class="elige" aria-pressed="${m.clave === selMat}" onclick="elegirMat('${esc(m.clave)}')"><b>${esc(m.nombre)}</b><span class="clave ${ac == null ? 'falta' : ''}">${esc(m.clave)}${m.semestre ? ' · sem. ' + m.semestre : ''} · ${ac == null ? 'Sin academia' : esc(A[ac]?.nombre || ac)}</span></button></li>`; }).join('')}</ul>
+        <button type="button" class="elige" aria-pressed="${m.clave === selMat}" onclick="elegirMat('${esc(m.clave)}')"><b>${esc(m.nombre)}</b><span class="clave ${ac == null ? 'falta' : ''}">${esc(cv(m.clave))}${m.semestre ? ' · sem. ' + m.semestre : ''} · ${ac == null ? 'Sin academia' : esc(A[ac]?.nombre || ac)}</span></button></li>`; }).join('')}</ul>
     <p class="chico pista-p ${matEl ? '' : 'gris'}">${matEl ? `Elegiste <b>${esc(matEl.nombre)}</b>. Pulsa «Poner aquí» en una academia.` : 'Arrastra una materia a una academia; suéltala aquí para dejarla sin academia.'}</p>`;
   };
 
