@@ -2637,7 +2637,7 @@ function vActa(j) {
   return `<p class="volver no-imprime"><a href="javascript:void 0" onclick="selActa=null;selJunta=${j.id};pintar()">← ${esc(j.titulo)}</a></p>
   <div class="controles no-imprime" style="margin:22px 0"><button onclick="print()">Imprimir o guardar en PDF</button></div>
   <article class="acta">
-    <header class="acta-firma"><span class="acta-logos"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM" width="74" height="44"><img src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey" width="90" height="44"></span><img class="pleca-a" src="/assets/udem-tag.png" alt="UDEM" width="96" height="48"></header>
+    <header class="acta-firma"><img class="pleca-a" src="/assets/udem-tag.png" alt="UDEM" width="96" height="48"></header>
     <h1>Acta de junta</h1>
     <p class="de">${esc(nomAcad(j))}${j.cerrada ? '' : ' · <b class="pend">Borrador: la minuta no está cerrada</b>'}</p>
     <dl class="datos"><div><dt>Asunto</dt><dd>${esc(j.titulo)}</dd></div><div><dt>Fecha</dt><dd>${fecha(j.fecha)}</dd></div>${j.lugar ? `<div><dt>Lugar</dt><dd>${esc(j.lugar)}</dd></div>` : ''}
@@ -2652,6 +2652,7 @@ function vActa(j) {
     ${j.firmas.length ? `<table class="compacta"><thead><tr><th>Nombre</th><th>Cuenta</th><th>Firmó</th></tr></thead><tbody>${j.firmas.map(f => `<tr><td>${esc(f.nombre || '—')}</td><td>${esc(f.correo || '')}</td><td>${fecha(f.firmado_en)}</td></tr>`).join('')}</tbody></table>` : '<p class="gris">Nadie ha firmado</p>'}
     ${j.cerrada && faltan.length ? `<p class="chico gris" style="margin-top:10px">Sin firmar: ${esc(faltan.map(c => c.nombre).join(', '))}</p>` : ''}
     <p class="pie">Acta generada en la plataforma de Academias el ${fecha(new Date().toISOString(), false)}. Cada firma queda registrada con la sesión de quien firma y la hora en que lo hizo.</p>
+    <footer class="acta-firma acta-pie"><span class="acta-logos"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM" width="74" height="44"><img src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey" width="90" height="44"></span></footer>
   </article>`;
 }
 
