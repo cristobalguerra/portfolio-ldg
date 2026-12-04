@@ -1983,3 +1983,9 @@ header.acta-firma { justify-content: flex-end; }
 .rv-t + .rv-full { grid-template-columns: 1fr 1fr; grid-template-rows: none; }
 .rv-t + .rv-full.n1 { grid-template-columns: 1fr; }
 .rv-t + .rv-full.n3 button:first-child { grid-column: auto; }
+/* memoria: el pliego entra con un fundido corto y un desplazamiento mínimo, sin giro */
+.rv-pliego.ade { animation: rvEntraD .22s ease-out; }
+.rv-pliego.atr { animation: rvEntraI .22s ease-out; }
+@keyframes rvEntraD { from { opacity: 0; transform: translateX(8px); } }
+@keyframes rvEntraI { from { opacity: 0; transform: translateX(-8px); } }
+@media (prefers-reduced-motion: reduce) { .rv-pliego.ade, .rv-pliego.atr { animation: none; } }
