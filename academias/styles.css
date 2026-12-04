@@ -1632,6 +1632,7 @@ table, .ev-total b, time, .bj-r1 time { font-variant-numeric: tabular-nums; }
 .py-c select.est { padding-right: 26px; }
 .py-ed { color: var(--gris); font-size: .8rem; text-decoration: none; padding: 4px 8px; border-radius: 999px !important; }
 .py-ed:hover { background: var(--sutil); color: var(--tinta); }
+.py-cat { margin: 0 0 -4px; font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--gris); }
 .py-c h2 { margin: 2px 0 0; padding: 0; border: 0; font-family: var(--titulo); font-size: 1.2rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; text-transform: none; }
 .py-d { margin: -6px 0 0; color: var(--gris); font-size: .88rem; line-height: 1.45; }
 .py-p { font-size: .86rem; }
