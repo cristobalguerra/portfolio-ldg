@@ -1989,3 +1989,6 @@ header.acta-firma { justify-content: flex-end; }
 @keyframes rvEntraD { from { opacity: 0; transform: translateX(8px); } }
 @keyframes rvEntraI { from { opacity: 0; transform: translateX(-8px); } }
 @media (prefers-reduced-motion: reduce) { .rv-pliego.ade, .rv-pliego.atr { animation: none; } }
+.rv-t + .rv-full.n1 button img { object-position: left top; }
+.rv-p > .rv-full.n1:first-child button img { object-position: center top; }
+.rv-x.abajo + .rv-pie { margin-top: 0; }
