@@ -1925,3 +1925,17 @@ header.acta-firma { justify-content: flex-end; }
 .acta-firma img { display: block; flex: none; height: 44px; width: auto; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .acta-firma .ldg { filter: invert(.8); }
 .acta-firma .pleca-a { height: 48px; }
+
+/* buzón de sugerencias */
+.sg-form { max-width: 720px; }
+.sg-form textarea { resize: vertical; font: inherit; }
+.sg-h { margin: 8px 0 14px; }
+.sg-ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 720px; }
+.sg { margin: 0; padding: 18px 20px; border: 1px solid var(--linea); border-radius: var(--r-l) !important; background: var(--fondo); }
+.sg.vista { background: var(--campo); }
+.sg-t { margin: 0 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sg-p { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.sg-q { display: flex; align-items: center; gap: 10px; }
+.sg-q b, .sg-q .clave { display: block; }
+.sg-r { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: .86rem; cursor: pointer; }
+.sg-ok { margin-left: auto; font-size: .8rem; color: var(--gris); }

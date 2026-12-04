@@ -3,7 +3,7 @@
    Sin él, usa data.js y guarda las capturas en este navegador. */
 const CFG = new URLSearchParams(location.search).has('local') ? null : window.SUPABASE || null;
 const LS = 'ldvn-capturas-v1';
-const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [], etiquetas: [], matEtq: [], profEtq: [], alcances: {}, proyectos: [], actividades: [], evNotas: [], evPuntos: [], evEncargos: [], evBitacora: [], evPost: [] };
+const VACIO = { perfil: {}, entregables: {}, candados: [], academia: {}, acredita: {}, dictamen: {}, liderPropuesto: {}, responsable: {}, imparte: {}, curso: {}, ejemplos: {}, juntas: [], profesores: [], miembros: [], pef: [], premios: [], etiquetas: [], matEtq: [], profEtq: [], alcances: {}, proyectos: [], actividades: [], evNotas: [], evPuntos: [], evEncargos: [], evBitacora: [], evPost: [], sugerencias: [] };
 const LDG = 'LDG 2021', LDVN = 'LDVN 2027';
 const ROLES = { direccion: 'Admin', lider: 'Líder de academia', profesor: 'Profesor', escolares: 'Servicios Escolares', pendiente: 'Sin rol' };
 
@@ -15,6 +15,7 @@ let ALC_OK = true;   // false mientras la base no tenga la tabla de alcances por
 let ETQ_OK = true;   // false mientras la base no tenga las tablas de etiquetas
 let PREMIOS_OK = true;   // false mientras la base no tenga la tabla de premios
 let ASIS_OK = true;   // false mientras la base no tenga la tabla de asistencia a juntas
+let SUG_OK = true;    // false mientras la base no tenga la tabla de sugerencias
 let PEF_OK = true;    // false mientras la base no tenga la tabla de proyectos PEF
 let EVAL_OK = true;   // false mientras la base no tenga las tablas de evaluación del PEF
 let POST_OK = true;   // false mientras la base no tenga la tabla de postulaciones a PEF Sobresaliente
@@ -65,10 +66,10 @@ function traer() {
     t('profesores').order('nombre'), t('academia_profesores'), t('pef_proyectos').order('id'), t('premios').order('anio', { ascending: false }).order('id', { ascending: false }),
     t('etiquetas').order('nombre'), t('materia_etiquetas'), t('profesor_etiquetas'), t('alcances'), t('proyectos').order('id'), t('actividades').order('fecha'),
     t('usuarios').order('correo'), t('invitaciones').order('correo'),
-    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones'), t('junta_asistencia').order('entro')]);
+    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones'), t('junta_asistencia').order('entro'), t('sugerencias').order('id', { ascending: false })]);
 }
 async function cargarRemoto() { armar(await traer()); }
-function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo, asi]) {
+function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo, asi, sug]) {
   const err = [ac, ma, eq, en, ca, re].find(x => x.error);
   if (err) throw err.error;
   S = structuredClone(VACIO);
@@ -107,6 +108,7 @@ function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm,
   ALC_OK = !al.error; S.alcances = {}; if (ALC_OK) for (const r of al.data) S.alcances[r.anio] = r.texto;
   PROY_OK = !py.error; S.proyectos = PROY_OK ? py.data : [];
   AGENDA_OK = !ag.error; S.actividades = AGENDA_OK ? ag.data : [];
+  SUG_OK = !!sug && !sug.error; S.sugerencias = SUG_OK ? sug.data : [];
   indexar();
   /* la base solo entrega estas dos listas completas a un administrador */
   USUARIOS = esDireccion() ? us.data || [] : []; INVITACIONES = esDireccion() ? inv.data || [] : [];
@@ -228,7 +230,7 @@ function alertas() {
 }
 
 /* ---------- navegación ---------- */
-const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', agenda: 'Agenda', proyectos: 'Proyectos', juntas: 'Juntas', pef: 'Evaluación PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios' };
+const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', agenda: 'Agenda', proyectos: 'Proyectos', juntas: 'Juntas', pef: 'Evaluación PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios', sugerencias: 'Sugerencias' };
 const SUB = { resumen: 'Resumen', dictamen: 'Continuidad y dictamen', equivalencias: 'Equivalencias', alumno: 'Alumno por semestre', alertas: 'Alertas', exportes: 'Exportar' };
 const SOLO_GESTION = ['resumen'];
 const SEC_T = { academias: 'Academia', malla: 'Programa', pef: 'Titulación', resumen: 'Plan nuevo', usuarios: 'Administración' };
@@ -240,10 +242,10 @@ const ICONO = { inicio: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10
   agenda: '<rect x="3.5" y="5" width="17" height="15"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   pef: '<path d="M2 9.5 12 5l10 4.5-10 4.5z"/><path d="M6 11.5V16c1.6 1.6 3.6 2.4 6 2.4s4.4-.8 6-2.4v-4.5"/><path d="M22 9.5V15"/>',
   premios: '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z"/>',
-  resumen: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', usuarios: '<circle cx="8" cy="14" r="4"/><path d="M11 11.5 20 3M16 7l3 3M14 9l2 2"/>', flecha: '<path d="m9 6 6 6-6 6"/>' };
+  resumen: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', usuarios: '<circle cx="8" cy="14" r="4"/><path d="M11 11.5 20 3M16 7l3 3M14 9l2 2"/>', sugerencias: '<path d="M4 5h16v11h-7l-4 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>', flecha: '<path d="m9 6 6 6-6 6"/>' };
 const ico = k => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONO[k] || ''}</svg>`;
 /* el menú va por secciones: la primera vista de cada grupo da nombre a la sección; las demás salen en el submenú */
-const SECCIONES = [['inicio'], ['academias', 'juntas', 'proyectos'], ['malla', 'agenda'], ['pef', 'premios'], ['resumen'], ['usuarios']];
+const SECCIONES = [['inicio'], ['academias', 'juntas', 'proyectos'], ['malla', 'agenda'], ['pef', 'premios'], ['resumen'], ['usuarios'], ['sugerencias']];
 const VER_LDVN = false;     // el plan LDVN 2027 no se muestra por ahora en ninguna vista; true lo regresa
 const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias, alumno, alertas, exportes) oculta por ahora; true la vuelve a mostrar
 let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = VER_LDVN ? LDVN : LDG;
@@ -322,7 +324,7 @@ function pintar() {
   const v = vista(), n = alertas().filter(a => a.grupo === 'decidir').length;
   const vis = visibles(), grupos = SECCIONES.map(g => g.filter(k => vis.includes(k))).filter(g => g.length), mio = grupos.find(g => g.includes(v)) || [];
   const ah = acadHash(), abierto = navAcad || ah != null;
-  const item = k => { const on = k === v || (k === 'resumen' && v in SUB), a = `<a href="#${k}" class="nav-i ${on ? 'activa' : ''}" title="${VISTAS[k]}" ${on && ah == null ? 'aria-current="page"' : ''}>${ico(k)}<span>${VISTAS[k]}</span>${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`;
+  const item = k => { const on = k === v || (k === 'resumen' && v in SUB), a = `<a href="#${k}" class="nav-i ${on ? 'activa' : ''}" title="${VISTAS[k]}" ${on && ah == null ? 'aria-current="page"' : ''}>${ico(k)}<span>${VISTAS[k]}</span>${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}${k === 'sugerencias' && esDireccion() && sugNuevas() ? `<span class="cuenta">${sugNuevas()}</span>` : ''}</a>`;
     return k !== 'academias' ? a : `<div class="nav-g">${a}<button class="nav-ch" aria-expanded="${abierto}" aria-controls="nav-acad" aria-label="${abierto ? 'Ocultar' : 'Mostrar'} la lista de academias" onclick="abrirNavAcad()">${ico('flecha')}</button></div>
       <div class="nav-sub" id="nav-acad" ${abierto ? '' : 'hidden'}>${D.academias.map(x => `<a href="#academia-${x.id}" class="${ah === x.id ? 'activa' : ''} ${YO.rol === 'lider' && YO.academia === x.id ? 'mia' : ''}" ${ah === x.id ? 'aria-current="page"' : ''}>${esc(x.nombre)}</a>`).join('')}</div>`; };
   $('nav').innerHTML = grupos.map(g => `<div class="nav-s">${SEC_T[g[0]] ? `<p class="nav-t">${SEC_T[g[0]]}</p>` : ''}${g.map(item).join('')}</div>`).join('');
@@ -332,7 +334,7 @@ function pintar() {
     + selectorPrevia() + `<div class="yo-l"><a href="/">← Sitio LDG</a>${sb ? '<button class="suave mini" onclick="salir()">Salir</button>' : ''}</div>`;
   const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>`
     : '';   // las vistas de cada sección ya están a la vista en el menú lateral
-  $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
+  $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, sugerencias: vSugerencias, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
   if (location.hash !== pintar.ultima) { const vv = $('vista'); pintar.ultima = location.hash; vv.classList.remove('entra'); void vv.offsetWidth; vv.classList.add('entra'); clearTimeout(pintar.t); pintar.t = setTimeout(() => vv.classList.remove('entra'), 1100); contar(vv); }
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
   pintarFicha(); fijarRuta(); salaSync(); revSync();
@@ -1901,6 +1903,43 @@ async function firmarAcuerdo(id) {
     if (error) return aviso('No se guardó: ' + error.message);
     b.firmas.push(data);
   } else { b.firmas.push({ ...f, correo: miCorreo(), firmado_en: new Date().toISOString() }); guardar(); }
+  pintar();
+}
+
+/* ---------- buzón de sugerencias ----------
+   Cualquiera escribe lo que mejoraría de la plataforma; el administrador ve la lista con quién la mandó y la marca al revisarla. */
+const sugerencias = () => S.sugerencias || [];
+const sugNuevas = () => sugerencias().filter(x => !x.revisada).length;
+let sugVer = '';
+function vSugerencias() {
+  const dir = esDireccion(), mio = (YO.correo || '').toLowerCase(), todas = [...sugerencias()].sort((a, b) => b.id - a.id);
+  const lista = dir ? todas.filter(x => !sugVer || (sugVer === 'pend') === !x.revisada) : todas.filter(x => (x.autor || '') === mio);
+  const fila = x => `<li class="sg ${x.revisada ? 'vista' : ''}"><p class="sg-t">${esc(x.texto)}</p>
+    <div class="sg-p">${dir ? `<span class="sg-q">${retrato(x.nombre || x.autor, 'mini')}<span><b>${esc(x.nombre || x.autor)}</b>${x.nombre && x.autor ? `<span class="clave">${esc(x.autor)}</span>` : ''}</span></span>` : ''}<span class="clave">${x.creado ? fecha(x.creado) : ''}</span>
+    ${dir ? `<label class="sg-r"><input type="checkbox" ${x.revisada ? 'checked' : ''} onchange="revisarSug(${x.id},this.checked)"> Revisada</label>` : x.revisada ? '<span class="sg-ok">Revisada</span>' : ''}</div></li>`;
+  return `<div class="encabezado"><h1>Sugerencias</h1></div>
+  ${!SUG_OK ? '<p class="nota-p">El buzón todavía no está activado en la base.</p>' : `
+  <form class="pef-form nuevo sg-form" onsubmit="enviarSug(event)"><label for="sg-texto"><b>¿Qué mejorarías de la plataforma?</b></label>
+    <textarea id="sg-texto" name="texto" rows="4" maxlength="2000" required></textarea>
+    <p class="pef-bot"><button>Enviar</button></p></form>
+  <h2 class="sg-h">${dir ? 'Recibidas' : 'Las que has enviado'}</h2>
+  ${dir && todas.length ? `<div class="pn-fil" role="group" aria-label="Filtrar sugerencias">${[['', 'Todas', todas.length], ['pend', 'Por revisar', sugNuevas()], ['rev', 'Revisadas', todas.length - sugNuevas()]].map(([k, t, n]) => `<button class="cola-tab" aria-pressed="${sugVer === k}" onclick="sugVer='${k}';pintar()">${t}<span>${n}</span></button>`).join('')}</div>` : ''}
+  ${lista.length ? `<ul class="sg-ul">${lista.map(fila).join('')}</ul>` : `<p class="jt-vacio">${dir ? (todas.length ? 'Ninguna con ese filtro.' : 'Aún no llega ninguna sugerencia.') : 'Aún no has enviado ninguna.'}</p>`}`}`;
+}
+async function enviarSug(ev) {
+  ev.preventDefault();
+  const texto = ev.target.texto.value.trim();
+  if (!texto) return;
+  if (YO_REAL) return aviso('Vista previa: nada se guarda');
+  const nueva = await crear('sugerencias', { texto, nombre: YO.nombre || '', ...(sb ? {} : { autor: (YO.correo || '').toLowerCase(), creado: new Date().toISOString(), revisada: false }) });
+  if (!nueva) return;
+  S.sugerencias.unshift(nueva); if (!sb) guardar();
+  pintar(); aviso('Sugerencia enviada. Gracias.', true);
+}
+async function revisarSug(id, v) {
+  const x = sugerencias().find(s => s.id === id); if (!x || !esDireccion()) return;
+  x.revisada = v;
+  await guardar(sb && sb.from('sugerencias').update({ revisada: v }).eq('id', id));
   pintar();
 }
 
