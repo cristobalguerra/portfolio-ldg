@@ -324,7 +324,7 @@ function pintar() {
   $('ruta').innerHTML = [SEC_T[mio[0]], v in SUB ? SUB[v] : VISTAS[v], ah != null ? esc(A[ah].nombre) : ''].filter(Boolean).map((t, i, l) => (i === l.length - 1 ? `<b>${t}</b>` : `<span>${t}</span>`)).join('<i>/</i>');
   const real = YO_REAL || YO, rn = real.nombre || real.correo || '';
   $('sesion').innerHTML = (rn ? `<div class="yo">${retrato(real.nombre || real.correo, 'mini')}<span class="yo-t"><b>${esc(rn)}</b><span>${ROLES[real.rol]}${real.rol === 'lider' && A[real.academia] ? ' · ' + esc(A[real.academia].nombre) : ''}</span></span></div>` : '')
-    + selectorPrevia() + `<div class="yo-l"><a href="/profesores/">← Profesores</a>${sb ? '<button class="suave mini" onclick="salir()">Salir</button>' : ''}</div>`;
+    + selectorPrevia() + `<div class="yo-l"><a href="/">← Sitio LDG</a>${sb ? '<button class="suave mini" onclick="salir()">Salir</button>' : ''}</div>`;
   const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>`
     : '';   // las vistas de cada sección ya están a la vista en el menú lateral
   $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
