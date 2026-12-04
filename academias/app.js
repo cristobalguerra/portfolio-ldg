@@ -249,7 +249,7 @@ const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias
 let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = VER_LDVN ? LDVN : LDG;
 const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'resumen') && (k !== 'usuarios' || (sb && esDueno())) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
 const acadHash = () => { const m = /^academia-(\d+)$/.exec(location.hash.slice(1)); return m && A[+m[1]] ? +m[1] : null; };
-const vista = () => { const h = location.hash.slice(1).split('/')[0]; if (acadHash() != null || h === 'muro') return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
+const vista = () => { const h = location.hash.slice(1).split('/')[0]; if (acadHash() != null || h === 'muro' || h === 'revista') return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
 
 /* ---------- vista previa: el dueño mira la plataforma como otra persona ---------- */
 /* Solo cambia lo que la pantalla enseña. Mientras dura, ninguna escritura sale hacia la base. */
@@ -335,7 +335,7 @@ function pintar() {
   $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
   if (location.hash !== pintar.ultima) { const vv = $('vista'); pintar.ultima = location.hash; vv.classList.remove('entra'); void vv.offsetWidth; vv.classList.add('entra'); clearTimeout(pintar.t); pintar.t = setTimeout(() => vv.classList.remove('entra'), 1100); contar(vv); }
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
-  pintarFicha(); fijarRuta(); salaSync();
+  pintarFicha(); fijarRuta(); salaSync(); revSync();
 }
 /* números que suben desde cero al entrar a una vista: <b data-cuenta="12">12</b> */
 function contar(raiz) {
@@ -1100,7 +1100,7 @@ function vAcademia(a) {
   ${TRANSICION && a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
   ${banda}
   <div class="sa-g">
-    <section><div class="sa-h"><h2>Materias</h2>${ms.some(m => !completa(m)) ? '<span class="sa-r">Con borde negro = falta algo</span>' : ''}<a class="sa-muro" href="#muro/${a.id}">Muro de entregables →</a></div>
+    <section><div class="sa-h"><h2>Materias</h2>${ms.some(m => !completa(m)) ? '<span class="sa-r">Con borde negro = falta algo</span>' : ''}<span class="sa-muro"><a href="#muro/${a.id}">Muro de entregables →</a><a href="#revista/${a.id}">Revista →</a></span></div>
       ${VER_LDVN ? `<div class="segmento" style="margin-bottom:14px">${op(LDG, 'Plan 2021', d.m21.length)}${op(LDVN, 'LDVN 2027', d.mvn.length)}</div>` : ''}
       ${ms.length ? `<ul class="sa-ms">${ms.map(tarjeta).join('')}</ul>` : '<p class="gris">Esta academia no tiene materias en este plan.</p>'}
     </section>
@@ -1150,7 +1150,7 @@ function vMuro() {
     const ms = matsAcad(a.id), n = ms.reduce((t, x) => t + total(x.clave), 0), con = ms.filter(x => total(x.clave)).length;
     return `${miga}<header class="mu-cab"><div><p class="sa-r">Muro de entregables</p><h1>${esc(a.nombre)}</h1>
       <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} · ${con} de ${ms.length} materias han subido</p></div>
-      <div class="acciones-acad"><a class="boton suave" href="#academia-${a.id}">Sala de la academia</a></div></header>
+      <div class="acciones-acad"><a class="boton suave" href="#revista/${a.id}">Revista</a><a class="boton suave" href="#academia-${a.id}">Sala de la academia</a></div></header>
       ${ms.length ? `<div class="mu-cols">${ms.map(x => `<article class="mu-m ${total(x.clave) ? '' : 'vacia'}"><h2><a href="#muro/${a.id}/${x.clave}">${esc(x.nombre)}</a></h2><p class="clave">${x.semestre != null ? 'Semestre ' + x.semestre : ''}</p>
         ${[1, 2, 3].map(pa => `<p class="mu-p">P${pa}</p>${muFila(x.clave, pa)}`).join('')}</article>`).join('')}</div>` : '<p class="gris">Esta academia no tiene materias.</p>'}`;
   }
@@ -1162,9 +1162,87 @@ function vMuro() {
         <span class="mu-f tira">${ms.map(y => [1, 2, 3, 0].map(pa => dePar(y.clave, pa).map(e => `<span class="mu-t">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : '<span>PDF</span>'}</span>`).join('')).join('')).join('')}</span></a>`; }).join('')}</div>`;
 }
 
+/* ---------- revista de academia ----------
+   No se llena aparte: se arma con lo que ya está registrado (materias, quién las imparte, el muro por parcial,
+   la junta de cierre con sus tres respuestas, sus acuerdos y sus firmas). Se hojea por pliegos. #revista/3 */
+let revPag = 0, revAcad = null;
+/* la junta de cierre más reciente ya celebrada; si no hay, la próxima convocada */
+const revCierre = id => { const js = S.juntas.filter(j => j.academia_id === id && esCierre(j)).sort((a, b) => new Date(a.fecha) - new Date(b.fecha)), t = Date.now() + 864e5;
+  return js.filter(j => new Date(j.fecha) <= t).pop() || js[0] || null; };
+const REV_PREG = ['¿Qué llegan sin saber los alumnos?', '¿Qué estamos repitiendo?', '¿Qué entregable ya no tiene sentido?'];
+const revRespuestas = txt => { const p = String(txt || '').split(/^\s*[123]\.\s*¿[^\n]*\?\s*$/m).slice(1).map(x => x.trim()); return p.length === 3 ? p : null; };
+const revParte = t => { const w = String(t).trim().split(/\s+/); if (w.length < 2) return [w[0] || '', ''];
+  let k = 1, mejor = Infinity; for (let i = 1; i < w.length; i++) { const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length); if (d < mejor) { mejor = d; k = i; } }
+  return [w.slice(0, k).join(' '), w.slice(k).join(' ')]; };
+const rvT = (a, b) => `<div class="rv-t" role="heading" aria-level="2"><span class="rv-fit">${esc(a)}</span>${b ? `<span class="rv-fit l">${esc(b)}</span>` : ''}</div>`;
+function vRevista() {
+  const a = A[+location.hash.slice(1).split('/')[1]]; if (!a) return '<p class="gris" style="margin-top:40px">No existe esa academia.</p>';
+  if (revAcad !== a.id) { revAcad = a.id; revPag = 0; }
+  const ms = matsAcad(a.id), per = periodoActual().nombre.split(' '), j = revCierre(a.id), ls = lideresDe(a);
+  const trab = c => ejemplos(c).filter(e => ejTipo(e) !== 'liga'), nTrab = ms.reduce((t, m) => t + trab(m.clave).length, 0);
+  const nProf = new Set(ms.flatMap(m => imparten(m.clave).map(p => p.nombre || p.correo))).size;
+  const P = [], pg = (cls, cuerpo, pie) => P.push(`<div class="rv-p ${cls}">${cuerpo}${pie == null ? '' : `<footer class="rv-pie"><span>${esc(pie)}</span><b>${P.length + 1}</b></footer>`}</div>`);
+  const r = t => `<p class="rv-r">${t}</p>`;
+  /* portada */
+  pg('neg', `${r('LDG UDEM · Academias')}${r('<span class="rv-g">Revista de cierre</span>')}<div class="rv-c ama">${rvT(per[0], per[1])}</div>`, null);
+  pg('', `${r('Academia')}${rvT(...(a.nombre.length > 16 ? revParte(a.nombre) : [a.nombre, '']))}<div class="rv-firma"><b>${ls.length ? esc(ls.join(' y ')) : 'Sin líder asignado'}</b><span>${ls.length > 1 ? 'Líderes' : 'Líder'} de academia · ${new Date().toLocaleString('es-MX', { month: 'long', year: 'numeric' })}</span></div>`, null);
+  /* quiénes somos */
+  pg('', `${rvT('Quiénes', 'somos')}<div class="rv-nums">${[[ms.length, ms.length === 1 ? 'materia' : 'materias'], [nProf, nProf === 1 ? 'profesor' : 'profesores'], [nTrab, nTrab === 1 ? 'trabajo' : 'trabajos']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>`, a.nombre);
+  pg('', `${r('Materias y quién las imparte')}<ul class="rv-lista ${ms.length > 6 ? 'dos' : ''}">${ms.map(m => { const ps = imparten(m.clave); return `<li><b>${esc(m.nombre)}</b><span>${ps.length ? esc(ps.map(p => p.nombre || p.correo).join(', ')) : 'Sin profesor asignado'}</span></li>`; }).join('') || '<li><span>Esta academia no tiene materias.</span></li>'}</ul>`, 'Se arma sola');
+  /* un pliego por materia */
+  ms.forEach((m, i) => {
+    const im = trab(m.clave).find(e => ejTipo(e) === 'imagen');
+    pg('', `${r(`${String(i + 1).padStart(2, '0')}${m.semestre != null ? ' · Semestre ' + m.semestre : ''}`)}${rvT(...revParte(m.nombre))}
+      ${m.objetivo ? `<p class="rv-x corta">${esc(m.objetivo)}</p>` : ''}
+      <div class="rv-img">${im ? `<img src="${esc(ejUrl(im))}" alt="${esc(im.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : '<span>Aún sin trabajos en el muro</span>'}</div>`, a.nombre);
+    pg('', `<div class="rv-pars">${[1, 2, 3].map(pa => { const es = dePar(m.clave, pa).slice(0, 4);
+      return `<div class="rv-par"><b>P${pa}</b><div>${es.length ? es.map(e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : '<span>PDF</span>'}</button>`).join('') : '<i>Nada todavía</i>'}</div></div>`; }).join('')}</div>`, 'Del muro de entregables');
+  });
+  /* lo que vimos */
+  const resp = j ? revRespuestas(j.minuta) : null, libre = j && !resp ? (j.minuta || '').trim() : '';
+  pg('', `${rvT('Lo que', 'vimos')}<p class="rv-x gris abajo">Tres preguntas que la academia responde en su junta de cierre, mirando el muro.</p>`, a.nombre);
+  pg('', resp ? `<div class="rv-qa">${resp.map((t, i) => `<div><b>${REV_PREG[i]}</b><p>${t ? esc(t) : '<span class="gris">Sin respuesta todavía.</span>'}</p></div>`).join('')}</div>`
+    : libre ? `<div class="rv-qa"><div><b>De la minuta</b><p class="larga">${esc(libre)}</p></div></div>`
+    : `<div class="rv-qa">${REV_PREG.map(q => `<div><b>${q}</b><p class="gris">Se responde en la junta de cierre.</p></div>`).join('')}</div>`, 'De la minuta');
+  /* acuerdos */
+  const acs = j ? j.acuerdos.slice(0, 3) : [], nom = ['Sin', 'Un', 'Dos', 'Tres'][acs.length];
+  pg('', `${rvT(nom, acs.length === 1 ? 'acuerdo' : 'acuerdos')}<p class="rv-x gris abajo">Con responsable y fecha. Es lo primero que se revisa al abrir el siguiente semestre.</p>`, a.nombre);
+  pg('', acs.length ? `<ol class="rv-acs">${acs.map((k, i) => `<li><b>${i + 1}</b><div><p>${esc(k.texto)}</p><span>${[k.responsable ? esc(k.responsable) : 'Sin responsable', k.fecha_limite ? fecha(k.fecha_limite + 'T12:00', false) : 'Sin fecha'].join(' · ')}${k.hecho ? ' · cumplido' : ''}</span></div></li>`).join('')}</ol>`
+    : `<p class="rv-x gris">${j ? 'La junta de cierre todavía no tiene acuerdos.' : 'Todavía no hay junta de cierre. Se convoca desde la sala de la academia.'}</p>`, 'De la junta de cierre');
+  /* cierre */
+  const sig = per[0] === 'Otoño' ? ['Primavera', +per[1] + 1] : ['Otoño', per[1]];
+  pg('', `${r(j && j.cerrada ? 'Firmaron el acta' : 'Acta')}<div class="rv-c">${j && j.firmas.length ? `<ul class="rv-firmas">${j.firmas.slice(0, 8).map(f => `<li>${esc(f.nombre || f.correo || '')}</li>`).join('')}</ul>` : `<p class="rv-x gris">${j ? (j.cerrada ? 'Nadie ha firmado todavía.' : 'La minuta sigue abierta: se firma cuando se cierra.') : 'Sin junta de cierre este semestre.'}</p>`}</div>`, a.nombre);
+  pg('ama', `${r('Sigue')}<div class="rv-c">${rvT(sig[0], String(sig[1]))}</div>`, 'Academias LDG');
+  const pl = []; for (let i = 0; i < P.length; i += 2) pl.push(P[i] + P[i + 1]);
+  revPag = Math.max(0, Math.min(revPag, pl.length - 1));
+  return `<p class="volver"><a href="#academia-${a.id}">${esc(a.nombre)}</a> <span class="gris">/</span> Revista</p>
+    <div class="rv" id="rv" data-n="${pl.length}"><div class="rv-hojas">${pl.map((x, i) => `<section class="rv-pliego ${i === revPag ? 'on' : ''}" aria-hidden="${i !== revPag}">${x}</section>`).join('')}</div>
+    <div class="rv-nav"><button type="button" id="rv-a" onclick="revIr(-1)" aria-label="Pliego anterior">←</button><span id="rv-n" aria-live="polite"></span><button type="button" id="rv-s" onclick="revIr(1)" aria-label="Pliego siguiente">→</button>
+      <span class="rv-ay">Se hojea con las flechas del teclado</span></div></div>`;
+}
+function revIr(d) {
+  const rv = $('rv'); if (!rv) return;
+  const n = +rv.dataset.n, k = Math.max(0, Math.min(n - 1, revPag + d)); if (k === revPag) return;
+  rv.querySelectorAll('.rv-pliego').forEach((el, i) => { el.className = 'rv-pliego' + (i === k ? ' on ' + (d > 0 ? 'ade' : 'atr') : ''); el.setAttribute('aria-hidden', i !== k); });
+  revPag = k; revPie();
+}
+function revPie() { const rv = $('rv'); if (!rv) return; const n = +rv.dataset.n; $('rv-n').textContent = `${revPag + 1} / ${n}`; $('rv-a').disabled = revPag === 0; $('rv-s').disabled = revPag === n - 1; }
+/* cada línea de título crece hasta llenar su columna, sin partirse */
+function revSync() {
+  const rv = $('rv'); if (!rv) return; revPie();
+  rv.querySelectorAll('.rv-fit').forEach(el => { el.style.fontSize = '';
+    const pl = el.closest('.rv-pliego').clientWidth, caja = el.parentElement.clientWidth, w = el.getBoundingClientRect().width; if (!pl || !w) return;
+    const px = parseFloat(getComputedStyle(el).fontSize); el.style.fontSize = (Math.min(px, px * caja / w * .985) / pl * 100).toFixed(3) + 'cqw'; });
+}
+window.addEventListener('resize', () => { clearTimeout(revSync.t); revSync.t = setTimeout(revSync, 120); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => revSync());
+document.addEventListener('keydown', e => { if (!$('rv') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || $('ficha')?.classList.contains('abierta')) return;
+  if (e.key === 'ArrowRight') revIr(1); else if (e.key === 'ArrowLeft') revIr(-1); });
+
 function vAcademias() {
   const idA = acadHash(); if (idA != null) return vAcademia(A[idA]);
   if (location.hash.slice(1).split('/')[0] === 'muro') return vMuro();
+  if (location.hash.slice(1).split('/')[0] === 'revista') return vRevista();
   if (modoAcad === 'panorama') return vPanorama();
   const op = (v, t) => `<button class="${planMatriz === v ? 'on' : ''}" onclick="planMatriz='${v}';selMat=null;pintar()">${t}</button>`;
   if (!VER_LDVN) planMatriz = LDG;
