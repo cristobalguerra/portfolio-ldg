@@ -731,13 +731,13 @@ function pintarFicha() {
     ${entregables(sel).length ? `<ul class="filas">${entregables(sel).map(e => `<li><span>${esc(e.nombre)}${e.competencia ? `<span class="clave">${esc(e.competencia)}</span>` : ''}</span>${quita(puedeEntregables(m), `quitarEntregable(${e.id})`)}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
     ${puedeEntregables(m) ? `<form class="alta corta" data-f="entregables" onsubmit="addEntregable(event)"><input type="text" name="nombre" required placeholder="Entregable" aria-label="Entregable"><button class="suave">Agregar</button></form>` : ''}
     ${paso(2, 'Trabajos por parcial')}
-    ${edCurso ? '<p class="ayuda">Fotos de lo que entregaron los alumnos en cada parcial. Con uno basta; se juntan en el muro de la academia.</p>' : ''}
+    ${edCurso ? '<p class="ayuda">Fotos de lo que entregaron los alumnos en cada parcial. Con uno basta; aparecen junto con los de toda la academia.</p>' : ''}
     ${[1, 2, 3, 0].map(pa => { const es = ejemplos(sel).filter(e => (e.parcial || 0) === pa); if (!pa && !es.length) return ''; return `<div class="ej-p"><p class="ej-ph"><b>${pa ? 'Parcial ' + pa : 'Sin parcial'}</b>${es.length ? `<span>${es.length}</span>` : ''}${edCurso && pa ? `<label class="boton-foto">Subir<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this,${pa})"></label>` : ''}</p>
       ${es.length ? `<ul class="ejs">${es.map(e => `<li class="ej">
       <button type="button" class="ej-v" onclick="verEjemplo(${e.id})" aria-label="Ver ${esc(e.titulo || 'ejemplo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : `<span class="ej-doc">${ejTipo(e) === 'pdf' ? 'PDF' : 'Liga'}</span>`}</button>
       <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${edCurso ? `<button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : `<p class="gris chico">${edCurso ? 'Nada todavía' : 'Sin trabajos'}</p>`}</div>`; }).join('')}
     ${edCurso ? '<p class="ayuda" style="margin-top:8px">Imágenes o PDF, hasta 20 MB cada uno. Puedes elegir varios.</p>' : ''}
-    ${ac ? `<p class="chico" style="margin-top:8px"><a href="#muro/${ac.id}/${sel}" onclick="sel=null">Ver el muro de esta materia</a></p>` : ''}
+    ${ac ? `<p class="chico" style="margin-top:8px"><a href="#muro/${ac.id}/${sel}" onclick="sel=null">Ver los trabajos de esta materia</a></p>` : ''}
     <h3>A quién preguntar</h3>
     <p class="chico gris">${ac ? 'Academia ' + esc(ac.nombre) : 'Sin academia'}</p>
     ${ac ? `${lideresDe(ac).map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(l)}</b><span class="clave">Líder de academia</span></span></div>`).join('')}` : ''}
@@ -1102,7 +1102,7 @@ function vAcademia(a) {
   ${TRANSICION && a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
   ${banda}
   <div class="sa-g">
-    <section><div class="sa-h"><h2>Materias</h2>${ms.some(m => !completa(m)) ? '<span class="sa-r">Con borde negro = falta algo</span>' : ''}<span class="sa-muro"><a href="#muro/${a.id}">Muro de entregables →</a><a href="#revista/${a.id}">Memoria del semestre →</a></span></div>
+    <section><div class="sa-h"><h2>Materias</h2>${ms.some(m => !completa(m)) ? '<span class="sa-r">Con borde negro = falta algo</span>' : ''}<span class="sa-muro"><a href="#muro/${a.id}">Trabajos de alumnos →</a><a href="#revista/${a.id}">Memoria del semestre →</a></span></div>
       ${VER_LDVN ? `<div class="segmento" style="margin-bottom:14px">${op(LDG, 'Plan 2021', d.m21.length)}${op(LDVN, 'LDVN 2027', d.mvn.length)}</div>` : ''}
       ${ms.length ? `<ul class="sa-ms">${ms.map(tarjeta).join('')}</ul>` : '<p class="gris">Esta academia no tiene materias en este plan.</p>'}
     </section>
@@ -1143,21 +1143,21 @@ function vMuro() {
   const miga = `<p class="volver"><a href="#muro">Todo el programa</a>${a ? ` <span class="gris">/</span> <a href="#muro/${a.id}">${esc(a.nombre)}</a>` : ''}${m ? ` <span class="gris">/</span> ${esc(m.nombre)}` : ''}</p>`;
   if (m) {
     const sin = dePar(m.clave, 0);
-    return `${miga}<header class="mu-cab"><div><p class="sa-r">Muro · ${esc(a.nombre)}</p><h1>${esc(m.nombre)}</h1></div>
+    return `${miga}<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos · ${esc(a.nombre)}</p><h1>${esc(m.nombre)}</h1></div>
       <div class="acciones-acad"><button type="button" class="suave" onclick="abrir('${m.clave}')">${puedeCurso(m) ? 'Subir trabajos' : 'Abrir la ficha'}</button></div></header>
       ${[1, 2, 3].map(pa => `<section class="mu-s"><h2>Parcial ${pa}<span class="gris">${dePar(m.clave, pa).length || ''}</span></h2>${dePar(m.clave, pa).length ? muFila(m.clave, pa, 'g') : '<p class="gris">Nada todavía.</p>'}</section>`).join('')}
       ${sin.length ? `<section class="mu-s"><h2>Sin parcial<span class="gris">${sin.length}</span></h2>${muFila(m.clave, 0, 'g')}</section>` : ''}`;
   }
   if (a) {
     const ms = matsAcad(a.id), n = ms.reduce((t, x) => t + total(x.clave), 0), con = ms.filter(x => total(x.clave)).length;
-    return `${miga}<header class="mu-cab"><div><p class="sa-r">Muro de entregables</p><h1>${esc(a.nombre)}</h1>
+    return `${miga}<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos</p><h1>${esc(a.nombre)}</h1>
       <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} · ${con} de ${ms.length} materias han subido</p></div>
       <div class="acciones-acad"><a class="boton suave" href="#revista/${a.id}">Memoria del semestre</a><a class="boton suave" href="#academia-${a.id}">Sala de la academia</a></div></header>
       ${ms.length ? `<div class="mu-cols">${ms.map(x => `<article class="mu-m ${total(x.clave) ? '' : 'vacia'}"><h2><a href="#muro/${a.id}/${x.clave}">${esc(x.nombre)}</a></h2><p class="clave">${x.semestre != null ? 'Semestre ' + x.semestre : ''}</p>
         ${[1, 2, 3].map(pa => `<p class="mu-p">P${pa}</p>${muFila(x.clave, pa)}`).join('')}</article>`).join('')}</div>` : '<p class="gris">Esta academia no tiene materias.</p>'}`;
   }
   const n = mats(LDG).reduce((t, x) => t + total(x.clave), 0);
-  return `<header class="mu-cab"><div><p class="sa-r">Muro de entregables</p><h1>Todo el programa</h1>
+  return `<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos</p><h1>Todo el programa</h1>
     <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} de los tres parciales. Toca una academia para verla por materia.</p></div></header>
     <div class="mu-todo">${D.academias.map(x => { const ms = matsAcad(x.id), k = ms.reduce((t, y) => t + total(y.clave), 0);
       return `<a class="mu-a ${k ? '' : 'vacia'}" href="#muro/${x.id}"><span class="mu-an"><b>${esc(x.nombre)}</b><span class="clave">${k ? k + (k === 1 ? ' trabajo' : ' trabajos') : 'Sin trabajos todavía'}</span></span>
@@ -1196,13 +1196,13 @@ function vRevista() {
     const im = trab(m.clave).find(e => ejTipo(e) === 'imagen');
     pg('', `${r(`${String(i + 1).padStart(2, '0')}${m.semestre != null ? ' · Semestre ' + m.semestre : ''}`)}${rvT(...revParte(m.nombre))}
       ${m.objetivo ? `<p class="rv-x corta">${esc(m.objetivo)}</p>` : ''}
-      <div class="rv-img">${im ? `<img src="${esc(ejUrl(im))}" alt="${esc(im.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : '<span>Aún sin trabajos en el muro</span>'}</div>`, a.nombre);
+      <div class="rv-img">${im ? `<img src="${esc(ejUrl(im))}" alt="${esc(im.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : '<span>Aún sin trabajos</span>'}</div>`, a.nombre);
     pg('', `<div class="rv-pars">${[1, 2, 3].map(pa => { const es = dePar(m.clave, pa).slice(0, 4);
-      return `<div class="rv-par"><b>P${pa}</b><div>${es.length ? es.map(e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : '<span>PDF</span>'}</button>`).join('') : '<i>Nada todavía</i>'}</div></div>`; }).join('')}</div>`, 'Del muro de entregables');
+      return `<div class="rv-par"><b>P${pa}</b><div>${es.length ? es.map(e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : '<span>PDF</span>'}</button>`).join('') : '<i>Nada todavía</i>'}</div></div>`; }).join('')}</div>`, 'Trabajos de alumnos');
   });
   /* lo que vimos */
   const resp = j ? revRespuestas(j.minuta) : null, libre = j && !resp ? (j.minuta || '').trim() : '';
-  pg('', `${rvT('Lo que', 'vimos')}<p class="rv-x gris abajo">Tres preguntas que la academia responde en su junta de cierre, mirando el muro.</p>`, a.nombre);
+  pg('', `${rvT('Lo que', 'vimos')}<p class="rv-x gris abajo">Tres preguntas que la academia responde en su junta de cierre, mirando los trabajos de los alumnos.</p>`, a.nombre);
   pg('', resp ? `<div class="rv-qa">${resp.map((t, i) => `<div><b>${REV_PREG[i]}</b><p>${t ? esc(t) : '<span class="gris">Sin respuesta todavía.</span>'}</p></div>`).join('')}</div>`
     : libre ? `<div class="rv-qa"><div><b>De la minuta</b><p class="larga">${esc(libre)}</p></div></div>`
     : `<div class="rv-qa">${REV_PREG.map(q => `<div><b>${q}</b><p class="gris">Se responde en la junta de cierre.</p></div>`).join('')}</div>`, 'De la minuta');
