@@ -1199,6 +1199,13 @@ function vRevista() {
       <div class="rv-img">${im ? `<img src="${esc(ejUrl(im))}" alt="${esc(im.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : '<span>Aún sin trabajos</span>'}</div>`, a.nombre);
     pg('', `<div class="rv-pars">${[1, 2, 3].map(pa => { const es = dePar(m.clave, pa).slice(0, 4);
       return `<div class="rv-par"><b>P${pa}</b><div>${es.length ? es.map(e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : '<span>PDF</span>'}</button>`).join('') : '<i>Nada todavía</i>'}</div></div>`; }).join('')}</div>`, 'Trabajos de alumnos');
+    /* un pliego por parcial que sí tiene trabajos: a la izquierda el rótulo, a la derecha los trabajos completos, sin recortar */
+    const teja = e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="${esc(e.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : '<span>PDF</span>'}</button>`;
+    const rejilla = es => `<div class="rv-full n${es.length}">${es.map(teja).join('')}</div>`;
+    [1, 2, 3].forEach(pa => { const es = dePar(m.clave, pa); if (!es.length) return;
+      const der = es.slice(0, 4), izq = es.slice(4, 8), mas = es.length - der.length - izq.length;
+      pg('', `${r(esc(m.nombre))}${rvT('Parcial', String(pa))}${izq.length ? rejilla(izq) : ''}<p class="rv-x gris ${izq.length ? '' : 'abajo'}">${es.length} ${es.length === 1 ? 'trabajo' : 'trabajos'} en este parcial${mas > 0 ? `. Aquí se ven ${es.length - mas}; el resto está en Trabajos de alumnos` : ''}.</p>`, a.nombre);
+      pg('', rejilla(der), `${m.nombre} · P${pa}`); });
   });
   /* lo que vimos */
   const resp = j ? revRespuestas(j.minuta) : null, libre = j && !resp ? (j.minuta || '').trim() : '';

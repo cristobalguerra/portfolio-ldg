@@ -1968,3 +1968,18 @@ header.acta-firma { justify-content: flex-end; }
 .rv:fullscreen .rv-hojas, .rv.fs .rv-hojas { width: min(100%, calc((100vh - 110px) * 1224 / 792)); }
 .rv:fullscreen .rv-nav, .rv.fs .rv-nav { width: min(100%, calc((100vh - 110px) * 1224 / 792)); }
 @media (max-width: 760px) { .rv:fullscreen, .rv.fs { justify-content: flex-start; padding: 10px; } .rv:fullscreen .rv-hojas, .rv.fs .rv-hojas, .rv:fullscreen .rv-nav, .rv.fs .rv-nav { width: 100%; } .rv-fs { margin-left: auto; } }
+
+/* memoria: trabajos completos por parcial */
+.rv-full { flex: 1; min-height: 0; display: grid; gap: calc(var(--u)*.8); grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); }
+.rv-full.n1 { grid-template-columns: 1fr; }
+.rv-full.n2 { grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.rv-full.n3 button:first-child { grid-column: 1 / -1; }
+.rv-t + .rv-full { margin-top: calc(var(--u)*1.6); }
+.rv-full button { min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0 !important; background: rgba(17,17,17,.05); color: #5F5D57; cursor: zoom-in; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.rv-full button img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.rv-full button span { font-size: max(calc(var(--u)*1.05), 11px); letter-spacing: .08em; }
+.rv-full button { background: none; }
+.rv-full button span { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: rgba(17,17,17,.05); }
+.rv-t + .rv-full { grid-template-columns: 1fr 1fr; grid-template-rows: none; }
+.rv-t + .rv-full.n1 { grid-template-columns: 1fr; }
+.rv-t + .rv-full.n3 button:first-child { grid-column: auto; }
