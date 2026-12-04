@@ -1795,3 +1795,11 @@ i.v, .sa-ind i { display: inline-block; width: 8px; height: 8px; border-radius: 
 @media (max-width: 980px) { .sa-g { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .sa-cab { margin-top: 26px; } .sa-ms { grid-template-columns: minmax(0, 1fr); } .sa-m { min-height: 0; } .sa-j { padding: 16px; } .sa-entrar { flex: 1 1 100%; text-align: center; } .sa-dock { bottom: 10px; } }
 @media print { .sa-dock, .sa-cierre { display: none; } }
+
+/* ---------- ficha de materia en tres pasos ---------- */
+.fp-r { margin: 16px 0 0; padding: 11px 14px; border: 1px solid var(--tinta); border-radius: var(--r-p); background: #fff; font-size: .9rem; }
+.fp-r.ok { border-color: var(--linea); background: var(--campo); }
+h3.fp { display: flex; align-items: center; gap: 9px; }
+h3.fp i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--tinta); font-style: normal; font-size: .72rem; font-weight: 700; flex: none; letter-spacing: 0; }
+h3.fp i.ok { background: var(--tinta); color: #fff; }
+h3.fp .fp-f { margin-left: auto; color: var(--atencion); font-size: .7rem; letter-spacing: .06em; }

@@ -688,14 +688,19 @@ function vMalla() {
 }
 
 /* ---------- ficha ---------- */
-/* Orden pensado para quien llega a impartirla: con quién, para qué, qué temas, con qué ejemplos; después lo curricular. */
+/* Es la guía de quien llega a impartirla: para qué, qué temas, cómo se da, qué se entrega y cómo se ve un buen resultado.
+   Quien la imparte solo llena tres cosas, numeradas. Lo curricular (pestaña Plan de estudios) es del administrador. */
 function pintarFicha() {
   const f = $('ficha');
   document.body.classList.toggle('con-ficha', !!sel);
   f.hidden = !sel;
   if (!sel) return;
   const m = M[sel], ac = A[academiaDe(m)], p = perfil(sel), als = VER_LDVN ? alertas().filter(a => a.clave === sel) : [];
-  const tab = fichaTab || (m.plan === LDG ? 'periodo' : 'plan');   // LDVN aún no se imparte: abre en lo curricular
+  const conTabs = esDireccion() || m.plan !== LDG;
+  const tab = !conTabs ? 'periodo' : fichaTab || (m.plan === LDG ? 'periodo' : 'plan');   // LDVN aún no se imparte: abre en lo curricular
+  const pasos = captura(m).slice(0, 3), faltan = pasos.filter(x => !x[1]).length, llena = puedeCurso(m) || puedeEntregables(m);
+  const paso = (i, t) => `<h3 class="fp"><i class="${pasos[i][1] ? 'ok' : ''}" aria-hidden="true">${pasos[i][1] ? '✓' : i + 1}</i>${t}${pasos[i][1] ? '' : '<span class="fp-f">falta</span>'}</h3>`;
+  const esLiga = t => /^https?:\/\/\S+$/i.test((t || '').trim());
   const eqs = m.plan === LDG ? [eqDe(sel)].filter(Boolean) : eqHacia(sel);
   const cs = candados().filter(c => c.a === sel || c.de === sel), sug = sugeridos(m);
   const edita = puedeMateria(m), edCurso = puedeCurso(m), cu = curso(sel);
@@ -710,31 +715,35 @@ function pintarFicha() {
     <p class="sobre">${cv(m.clave)} · ${m.plan}</p><h2>${esc(m.nombre)}</h2>
     <dl class="datos"><div><dt>Semestre</dt><dd>${m.semestre ?? '—'}</dd></div><div><dt>Créditos</dt><dd>${m.creditos ?? '—'}</dd></div><div><dt>Horas</dt><dd>${m.horas ?? '—'}</dd></div></dl>
     ${notas('decidir')}
-    <div class="segmento pestanas" role="tablist">${[['periodo', 'Este periodo'], ['plan', 'Plan de estudios']].map(([k, r]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" onclick="fichaTab='${k}';pintarFicha()">${r}</button>`).join('')}</div>
+    ${conTabs ? `<div class="segmento pestanas" role="tablist">${[['periodo', 'Este periodo'], ['plan', 'Plan de estudios']].map(([k, r]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" onclick="fichaTab='${k}';pintarFicha()">${r}</button>`).join('')}</div>` : ''}
     ${tab === 'periodo' ? `
-    <h3>Academia</h3>
-    <p>${ac ? ac.id + ' ' + esc(ac.nombre) : '<span class="gris">Sin academia</span>'}</p>
-    ${ac ? `${lideresDe(ac).map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(l)}</b><span class="clave">Líder de academia</span></span></div>`).join('')}` : ''}
-    ${ETQ_OK ? fichaEtq(m, esDireccion()) : ''}
-    <h3>Quién la imparte</h3>
-    ${imparten(sel).length ? `<ul class="filas">${imparten(sel).map((x, i) => `<li><span>${esc(x.nombre || x.correo)}${x.nombre ? `<span class="clave">${esc(x.correo)}</span>` : ''}</span>${quita(edita, `quitarImparte(${i})`)}</li>`).join('')}</ul>` : '<p class="gris">Sin asignar</p>'}
-    ${edita ? `<form class="alta corta" data-f="imparte" onsubmit="addImparte(event)"><input type="text" name="nombre" placeholder="Nombre" aria-label="Nombre"><input type="text" name="correo" required placeholder="Correo con el que entra" aria-label="Correo" inputmode="email" autocapitalize="off"><button class="suave">Agregar</button></form>` : ''}
-    <h3>Objetivo</h3><p>${esc(m.objetivo)}</p>
-    <h3>Temas</h3><ol>${m.unidades.map(u => `<li>${esc(u)}</li>`).join('')}</ol>
-    <h3>Plan de clase</h3>
-    ${area("setCurso('plan',this.value)", edCurso, 'Cómo se trabaja cada tema este periodo')}${esc(cu.plan)}</textarea>
+    ${llena ? `<p class="fp-r ${faltan ? '' : 'ok'}">${faltan ? `Te ${faltan === 1 ? 'falta' : 'faltan'} <b>${faltan} de 3</b>: ${pasos.filter(x => !x[1]).map(x => x[0].toLowerCase()).join(', ')}.` : '<b>Ficha completa.</b> Gracias: esto es lo que verá quien llegue a dar la materia.'}</p>` : ''}
+    <h3>Objetivo</h3>${m.objetivo ? `<p>${esc(m.objetivo)}</p>` : '<p class="gris">Sin capturar</p>'}
+    <h3>Temario</h3>${m.unidades.length ? `<ol>${m.unidades.map(u => `<li>${esc(u)}</li>`).join('')}</ol>` : '<p class="gris">Sin capturar</p>'}
+    ${paso(0, 'Plan de clase')}
+    ${edCurso ? '<p class="ayuda">Pega la liga de tu plan o cuenta en unas líneas cómo trabajas cada tema.</p>' : ''}
+    ${!edCurso && esLiga(cu.plan) ? `<p><a href="${esc(cu.plan.trim())}" target="_blank" rel="noopener">Abrir el plan de clase</a></p>` : `    ${area("setCurso('plan',this.value)", edCurso, 'Liga de Drive o descripción breve')}${esc(cu.plan)}</textarea>${edCurso && esLiga(cu.plan) ? `<p class="chico" style="margin-top:6px"><a href="${esc(cu.plan.trim())}" target="_blank" rel="noopener">Abrir la liga</a></p>` : ''}`}
     <div class="campo"><span>Cliente o colaboración</span><input type="text" ${no(edCurso)} placeholder="${edCurso ? 'Con quién se trabaja este periodo' : 'Ninguno'}" value="${esc(cu.cliente)}" onchange="setCurso('cliente',this.value)"></div>
-    <h3>Ejemplos</h3>
+    ${paso(1, 'Entregables')}
+    ${puedeEntregables(m) ? '<p class="ayuda">Lo que entregan los alumnos en el semestre. Solo el nombre.</p>' : ''}
+    ${entregables(sel).length ? `<ul class="filas">${entregables(sel).map(e => `<li><span>${esc(e.nombre)}${e.competencia ? `<span class="clave">${esc(e.competencia)}</span>` : ''}</span>${quita(puedeEntregables(m), `quitarEntregable(${e.id})`)}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
+    ${puedeEntregables(m) ? `<form class="alta corta" data-f="entregables" onsubmit="addEntregable(event)"><input type="text" name="nombre" required placeholder="Entregable" aria-label="Entregable"><button class="suave">Agregar</button></form>` : ''}
+    ${paso(2, 'Ejemplos')}
+    ${edCurso ? '<p class="ayuda">Trabajos de alumnos que muestren un buen resultado.</p>' : ''}
     ${ejemplos(sel).length ? `<ul class="ejs">${ejemplos(sel).map(e => `<li class="ej">
       <button type="button" class="ej-v" onclick="verEjemplo(${e.id})" aria-label="Ver ${esc(e.titulo || 'ejemplo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : `<span class="ej-doc">${ejTipo(e) === 'pdf' ? 'PDF' : 'Liga'}</span>`}</button>
       <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${edCurso ? `<button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
     ${edCurso ? `<p class="ej-alta"><label class="boton-foto">Subir ejemplos<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this)"></label><span class="ayuda">Imágenes o PDF, hasta 20 MB cada uno. Puedes elegir varios.</span></p>` : ''}
+    <h3>A quién preguntar</h3>
+    <p class="chico gris">${ac ? 'Academia ' + esc(ac.nombre) : 'Sin academia'}</p>
+    ${ac ? `${lideresDe(ac).map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(l)}</b><span class="clave">Líder de academia</span></span></div>`).join('')}` : ''}
+    <h3>Quién la imparte</h3>
+    ${imparten(sel).length ? `<ul class="filas">${imparten(sel).map((x, i) => `<li><span>${esc(x.nombre || x.correo)}${x.nombre ? `<span class="clave">${esc(x.correo)}</span>` : ''}</span>${quita(edita, `quitarImparte(${i})`)}</li>`).join('')}</ul>` : '<p class="gris">Sin asignar</p>'}
+    ${edita ? `<form class="alta corta" data-f="imparte" onsubmit="addImparte(event)"><input type="text" name="nombre" placeholder="Nombre" aria-label="Nombre"><input type="text" name="correo" required placeholder="Correo con el que entra" aria-label="Correo" inputmode="email" autocapitalize="off"><button class="suave">Agregar</button></form>` : ''}
+    ${AGENDA_OK ? fichaAgenda(sel) : ''}
     ${premiosDeMateria(sel).length || edCurso ? `<h3>Premios</h3>${premiosDeMateria(sel).length ? `<ul class="simple">${premiosDeMateria(sel).map(x => `<li><b>${esc([x.distincion, x.premio].filter(Boolean).join(' · '))}</b> <span class="gris">${x.anio}</span>${x.trabajo ? `<span class="clave">${esc(x.trabajo)}${x.alumnos.length ? ' · ' + x.alumnos.map(esc).join(', ') : ''}</span>` : ''}</li>`).join('')}</ul>` : '<p class="gris">Ninguno registrado</p>'}
     ${puedePremioAlta() ? `<p class="chico" style="margin-top:8px"><a href="#premios" onclick="premioNuevo=true;premioEdita=null;premioOrigen='mat:${sel}';sel=null">Registrar un premio de esta materia</a></p>` : ''}` : ''}
-    ${AGENDA_OK ? fichaAgenda(sel) : ''}
-    <h3>Entregables</h3>
-    ${entregables(sel).length ? `<ul class="filas">${entregables(sel).map(e => `<li><span>${esc(e.nombre)}${e.competencia ? `<span class="clave">${esc(e.competencia)}</span>` : ''}</span>${quita(puedeEntregables(m), `quitarEntregable(${e.id})`)}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
-    ${puedeEntregables(m) ? `<form class="alta corta" data-f="entregables" onsubmit="addEntregable(event)"><input type="text" name="nombre" required placeholder="Entregable" aria-label="Entregable"><input type="text" name="competencia" placeholder="Competencia que evidencia" aria-label="Competencia que evidencia"><button class="suave">Agregar</button></form>` : ''}
+    ${ETQ_OK ? fichaEtq(m, esDireccion()) : ''}
     ` : `
     ${m.plan === LDVN && esDireccion() ? `<h3>Academia</h3><select onchange="setAcademia('${sel}',this.value)">${opcionesAcad(academiaDe(m) ?? '', 'Sin academia')}</select>
       ${m.academiaOrigen ? `<p class="chico gris">Propuesta: ${esc(m.academiaOrigen[0].toLowerCase() + m.academiaOrigen.slice(1))}</p>` : ''}` : ''}
@@ -824,7 +833,7 @@ function quitarImparte(i) { setImparte(imparten(sel).filter((_, k) => k !== i));
 async function addEntregable(ev) {
   ev.preventDefault();
   const f = ev.target, c = sel;
-  const fila = await crear('entregables', { materia: c, nombre: f.nombre.value.trim(), competencia: f.competencia.value.trim() });
+  const fila = await crear('entregables', { materia: c, nombre: f.nombre.value.trim(), competencia: f.competencia?.value.trim() || '' });
   if (fila) { (S.entregables[c] = entregables(c)).push({ id: fila.id, nombre: fila.nombre, competencia: fila.competencia }); guardar(); }
   pintar(); seguir('entregables');
 }
