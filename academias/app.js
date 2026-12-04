@@ -1058,45 +1058,60 @@ function vPanorama() {
 }
 
 function vAcademia(a) {
-  const d = datosAcad(a), puede = puedeAcademia(a.id), ahora = new Date().toISOString();
+  const d = datosAcad(a), puede = puedeAcademia(a.id), hoyD = hoyISO();
   if (!VER_LDVN) planAcad = LDG;
-  const ms = planAcad === LDG ? d.m21 : d.mvn;
+  const ms = [...(planAcad === LDG ? d.m21 : d.mvn)].sort((x, y) => (x.semestre ?? 99) - (y.semestre ?? 99) || porNombre(x, y));
   const op = (v, t, n) => `<button class="${planAcad === v ? 'on' : ''}" onclick="planAcad='${v}';pintar()">${t}<b>${n}</b></button>`;
-  const dato = (r, n, nota = '') => `<div><dt>${r}</dt><dd>${n}${nota ? `<span>${nota}</span>` : ''}</dd></div>`;
-  const persona = (nombre, rol, extra = '', boton = '') => `<li class="persona">${retrato(nombre, 'mini')}<span><b>${esc(nombre)}</b><span class="clave">${rol}${extra}</span></span>${boton}</li>`;
+  const persona = (nombre, rol, boton = '') => `<li class="persona">${retrato(nombre, 'mini')}<span><b>${esc(nombre)}</b><span class="clave">${rol}</span></span>${boton}</li>`;
   const fuera = [...profes()].sort(porNombre).filter(p => !d.eq.some(x => x.id === p.id));
   const abiertos = d.js.flatMap(x => x.acuerdos.filter(k => !k.hecho).map(k => ({ ...k, j: x })));
+  const vencidos = abiertos.filter(k => k.fecha_limite && k.fecha_limite < hoyD).length;
+  const completas = ms.filter(completa).length, pl = (n, u, v) => (n === 1 ? u : v);
+  const hora = f => new Date(f).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
   const liga = x => `<a href="javascript:irJunta(${x.id})">${esc(x.titulo)}</a>`;
+  const hoyJ = d.js.find(juntaHoy), prox = d.proximas.find(x => x !== hoyJ);
+  const convoca = puedeConvocar() && (esDireccion() || YO.academia === a.id);
+  const sig = new Date(); sig.setMinutes(0, 0, 0); sig.setHours(sig.getHours() + 1);
+  const tarjeta = m => { const cp = captura(m), ok = cp.every(x => x[1]), ps = imparten(m.clave), f = cp.filter(x => !x[1]).map(x => x[0].toLowerCase());
+    return `<li><a class="sa-m ${ok ? '' : 'pend'}" href="javascript:abrir('${m.clave}')"><span class="sa-m1"><span>${m.clave}${m.semestre != null ? ' · sem. ' + m.semestre : ''}</span><span class="sa-pts" aria-hidden="true">${cp.map(x => `<i class="${x[1] ? 'on' : ''}"></i>`).join('')}</span></span>
+      <b>${esc(m.nombre)}</b>
+      <span class="sa-m3">${ps.length ? retrato(ps[0].nombre || ps[0].correo, 'mini') : '<span class="retrato sin mini"></span>'}<span>${ok ? (ps.length ? esc(ps.map(p => p.nombre || p.correo).join(', ')) : 'Sin profesor asignado') : 'Falta: ' + esc(f.join(', '))}</span></span></a></li>`; };
+  const banda = hoyJ ? `<section class="sa-j"><div class="sa-j1"><p class="sa-r"><i class="v"></i>Junta hoy</p><b>${esc(hoyJ.titulo)}</b><p>${hora(hoyJ.fecha)}${hoyJ.lugar ? ' · ' + esc(hoyJ.lugar) : ''} · ${hoyJ.minuta || hoyJ.acuerdos.length ? 'minuta en borrador' : 'minuta abierta'}</p></div>
+      <div class="sa-vivo" id="sa-vivo" aria-live="polite"></div><a class="sa-entrar" href="javascript:irJunta(${hoyJ.id})">Entrar a la sala</a></section>`
+    : prox ? `<section class="sa-j prox"><div class="sa-j1"><p class="sa-r">Próxima junta</p><b>${esc(prox.titulo)}</b><p>${fecha(prox.fecha)}${prox.lugar ? ' · ' + esc(prox.lugar) : ''}</p></div><a class="sa-entrar" href="javascript:irJunta(${prox.id})">Ver la junta</a></section>` : '';
   return `<p class="volver"><a href="#academias">← Academias</a></p>
-  <div class="encabezado"><h1>${esc(a.nombre)}</h1></div>
+  <header class="sa-cab"><div><p class="sa-r">Sala de academia</p><h1>${esc(a.nombre)}</h1>
+      <p class="sa-lid">${d.ls.length ? d.ls.map(l => `${retrato(l, 'mini')}<b>${esc(l)}</b>`).join('') + `<span>· ${pl(d.ls.length, 'Líder', 'Líderes')} de academia</span>` : '<span class="falta">Sin líder asignado</span>'}<span>· ${ms.length} ${pl(ms.length, 'materia', 'materias')} · ${d.eq.length} en el equipo</span></p></div>
+    <ul class="sa-ind"><li id="sa-con" hidden></li>${ms.length ? `<li>${completas} de ${ms.length} fichas completas</li>` : ''}${abiertos.length ? `<li><i class="${vencidos ? 'r' : ''}"></i>${abiertos.length} ${pl(abiertos.length, 'acuerdo abierto', 'acuerdos abiertos')}${vencidos ? ` · ${vencidos} ${pl(vencidos, 'vencido', 'vencidos')}` : ''}</li>` : ''}</ul></header>
   ${TRANSICION && a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
-  <div class="acad-lid">${d.ls.length ? d.ls.map(l => `<div class="lid grande">${retrato(l)}<span class="lid-t"><span class="at-r">Líder de academia</span><b>${esc(l)}</b></span></div>`).join('') : '<span class="at-0 falta">Sin líder asignado</span>'}</div>
-  <div class="dos acad-pag">
-    <div>
-      <section class="bloque"><h2>Materias</h2>
-        ${VER_LDVN ? `<div class="segmento" style="margin-bottom:14px">${op(LDG, 'Plan 2021', d.m21.length)}${op(LDVN, 'LDVN 2027', d.mvn.length)}</div>` : ''}
-        ${ms.length ? `<table class="mats-a"><thead><tr><th>Sem.</th><th>Materia</th><th>Captura</th></tr></thead><tbody>
-          ${[...ms].sort((x, y) => (x.semestre ?? 99) - (y.semestre ?? 99) || porNombre(x, y)).map(m => { const cp = captura(m);
-            return `<tr><td class="num">${m.semestre ?? '—'}</td><td>${enlaceMat(m.clave)}<span class="clave">${m.clave}</span></td>
-              <td>${cp.every(x => x[1]) ? 'Completa' : cp.some(x => x[1]) ? `<span class="falta">Falta: ${cp.filter(x => !x[1]).map(x => x[0].toLowerCase()).join(', ')}</span>` : '<span class="gris">Sin captura</span>'}</td></tr>`; }).join('')}
-        </tbody></table>` : '<p class="gris">Esta academia no tiene materias en este plan.</p>'}
+  ${banda}
+  <div class="sa-g">
+    <section><div class="sa-h"><h2>Materias</h2>${ms.some(m => !completa(m)) ? '<span class="sa-r">Con borde negro = falta algo</span>' : ''}</div>
+      ${VER_LDVN ? `<div class="segmento" style="margin-bottom:14px">${op(LDG, 'Plan 2021', d.m21.length)}${op(LDVN, 'LDVN 2027', d.mvn.length)}</div>` : ''}
+      ${ms.length ? `<ul class="sa-ms">${ms.map(tarjeta).join('')}</ul>` : '<p class="gris">Esta academia no tiene materias en este plan.</p>'}
+    </section>
+    <aside>
+      <section><div class="sa-h"><h2>Acuerdos abiertos <span class="gris">${abiertos.length || ''}</span></h2></div>
+        ${abiertos.length ? `<ul class="sa-acu">${abiertos.map(k => { const tarde = k.fecha_limite && k.fecha_limite < hoyD;
+          return `<li><a href="javascript:irJunta(${k.j.id})"><b>${esc(k.texto)}</b><span class="${tarde ? 'falta' : ''}">${k.responsable ? esc(k.responsable) : 'Sin responsable'}${k.fecha_limite ? ` · ${tarde ? 'venció el' : 'para el'} ${fecha(k.fecha_limite + 'T12:00', false)}` : ''}</span></a></li>`; }).join('')}</ul>` : '<p class="gris">Ninguno. Los acuerdos de cada junta aparecen aquí hasta que se cumplen.</p>'}
       </section>
-    </div>
-    <div>
+      ${convoca && !d.js.some(x => !x.cerrada && esCierre(x)) ? `<form class="sa-cierre" onsubmit="juntaCierre(event,${a.id})"><p class="sa-r">En un paso</p><b>Convocar junta de cierre</b>
+        <p>Arma la junta con las tres preguntas en la minuta y un máximo de tres acuerdos.</p>
+        <div><input type="datetime-local" name="fecha" required value="${new Date(sig - sig.getTimezoneOffset() * 60000).toISOString().slice(0, 16)}" aria-label="Fecha y hora"><input type="text" name="lugar" placeholder="Lugar" aria-label="Lugar"><button>Convocar</button></div></form>` : ''}
       <section class="bloque"><h2>Equipo <span class="gris">${d.eq.length}</span></h2>
-        <ul class="filas-p">${d.eq.map(p => { return persona(p.nombre, 'Profesor', '', puede ? `<button type="button" class="suave mini" onclick="quitarProfesor(${p.id},${a.id})">Quitar</button>` : ''); }).join('')}</ul>
+        <ul class="filas-p">${d.eq.map(p => persona(p.nombre, 'Profesor', puede ? `<button type="button" class="suave mini" onclick="quitarProfesor(${p.id},${a.id})">Quitar</button>` : '')).join('')}</ul>
         ${!d.eq.length ? '<p class="gris">Aún no hay profesores en el equipo.</p>' : ''}
         ${puede && fuera.length ? `<select class="mas-lider mas-prof" aria-label="Agregar profesor a ${esc(a.nombre)}" onchange="if(this.value)ponerProfesor(+this.value,${a.id})"><option value="">+ Agregar profesor</option>${fuera.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>` : ''}
       </section>
       <section class="bloque"><h2>Juntas <span class="gris">${d.js.length}</span></h2>
-        ${d.proximas.length ? `<h3>Por venir</h3><ul class="lista">${d.proximas.map(x => `<li>${liga(x)}<span class="clave">${fecha(x.fecha)}${x.lugar ? ' · ' + esc(x.lugar) : ''}</span></li>`).join('')}</ul>` : ''}
-        ${d.celebradas.length ? `<h3>Celebradas</h3><ul class="lista">${[...d.celebradas].reverse().slice(0, 5).map(x => `<li>${liga(x)}<span class="clave">${fecha(x.fecha, false)} · ${x.cerrada ? `acta cerrada · ${x.firmas.length} ${x.firmas.length === 1 ? 'firma' : 'firmas'}` : 'minuta sin cerrar'}</span></li>`).join('')}</ul>` : ''}
+        ${d.proximas.length ? `<ul class="lista">${d.proximas.map(x => `<li>${liga(x)}<span class="clave">${fecha(x.fecha)}${x.lugar ? ' · ' + esc(x.lugar) : ''}</span></li>`).join('')}</ul>` : ''}
+        ${d.celebradas.length ? `<ul class="lista">${[...d.celebradas].reverse().slice(0, 4).map(x => `<li>${liga(x)}<span class="clave">${fecha(x.fecha, false)} · ${x.cerrada ? `acta cerrada · ${x.firmas.length} ${x.firmas.length === 1 ? 'firma' : 'firmas'}` : 'minuta sin cerrar'}</span></li>`).join('')}</ul>` : ''}
         ${!d.js.length ? '<p class="gris">Esta academia no ha tenido juntas.</p>' : ''}
-        ${abiertos.length ? `<h3>Acuerdos abiertos</h3><ul class="lista">${abiertos.map(k => `<li>${esc(k.texto)}<span class="clave">${k.responsable ? esc(k.responsable) + ' · ' : ''}${k.fecha_limite ? 'para el ' + fecha(k.fecha_limite + 'T12:00', false) + ' · ' : ''}${liga(k.j)}</span></li>`).join('')}</ul>` : ''}
-        <p class="chico" style="margin-top:14px">${puedeConvocar() && (esDireccion() || YO.academia === a.id) ? `<a href="#juntas" onclick="convocando=true">Convocar una junta</a> · ` : ''}<a href="#juntas" onclick="juntasTab='historial';histAcad='${a.id}'">Historial y reporte</a></p>
+        <p class="chico" style="margin-top:14px">${convoca ? `<a href="#juntas" onclick="convocando=true">Convocar otra junta</a> · ` : ''}<a href="#juntas" onclick="juntasTab='historial';histAcad='${a.id}'">Historial y reporte</a></p>
       </section>
-    </div>
-  </div>`;
+    </aside>
+  </div>
+  <nav class="sa-dock" aria-label="Academias"><div>${D.academias.map(x => `<a href="#academia-${x.id}" ${x.id === a.id ? 'aria-current="page"' : ''}>${esc(x.nombre)}${S.juntas.some(q => q.academia_id === x.id && juntaHoy(q)) ? '<i class="v" title="Junta hoy"></i>' : ''}</a>`).join('')}</div></nav>`;
 }
 
 function vAcademias() {
@@ -2316,7 +2331,6 @@ function salaPinta() {
   el.outerHTML = salaHtml(j);
   for (const li of document.querySelectorAll('[data-conv]')) li.classList.toggle('en-sala', enSala(j, { nombre: li.dataset.conv, correo: li.dataset.correo }));
 }
-function salaSale() { if (sala?.canal) sb.removeChannel(sala.canal); sala = null; salaPend = false; }
 function salaAvisa() { if (sala?.canal && sala.estado === 'lista') sala.canal.send({ type: 'broadcast', event: 'cambio', payload: {} }); }
 function salaAsiste() {
   const j = S.juntas.find(x => x.id === sala?.id), yo = yoSala();
@@ -2326,22 +2340,47 @@ function salaAsiste() {
   if (!sb) return void guardar();
   sb.from('junta_asistencia').insert(fila).then(({ error }) => { if (!error) salaAvisa(); });
 }
-/* se llama al final de cada pintada: entra a la sala de la junta abierta y sale de la anterior */
-function salaSync() {
+/* Se llama al final de cada pintada. Dos canales posibles, nunca los dos sobre la misma junta:
+   sala = la junta que tengo abierta (aparezco conectado); mira = desde la página de una academia, solo veo quién está en su junta de hoy. */
+let mira = null, vivoCola = Promise.resolve();
+const genteDe = canal => Object.values(canal.presenceState()).map(v => v[0]).filter(Boolean).map(x => ({ nombre: x.nombre || '', correo: x.correo || '' })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+function salaSync() { vivoCola = vivoCola.then(salaSync1).catch(() => {}); document.querySelector('.sa-dock [aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+async function salaSync1() {
   const j = vista() === 'juntas' && selActa == null ? juntaSel() : null, id = j && !j.cerrada && !YO_REAL ? j.id : null;
-  if ((sala?.id ?? null) === id) return;
-  salaSale(); if (id == null) return;
+  const ah = vista() === 'academias' ? acadHash() : null, jm = ah != null && sb && !YO_REAL ? S.juntas.find(x => x.academia_id === ah && juntaHoy(x)) : null, idM = jm ? jm.id : null;
+  if (sala && sala.id !== id) { const c = sala.canal; sala = null; salaPend = false; if (c) await sb.removeChannel(c); }
+  if (mira && mira.id !== idM) { const c = mira.canal; mira = null; if (c) await sb.removeChannel(c); }
+  if (idM != null && !mira) {
+    const canal = sb.channel('junta-' + idM, { config: { private: true } });
+    mira = { id: idM, canal, gente: [] };
+    canal.on('presence', { event: 'sync' }, () => { if (mira?.canal !== canal) return; mira.gente = genteDe(canal); miraPinta(); }).subscribe();
+  }
+  miraPinta();
+  if (id == null || sala) return;
   const yo = yoSala();
   if (!sb) { sala = { id, canal: null, gente: [yo], estado: 'lista' }; salaAsiste(); return salaPinta(); }
   const canal = sb.channel('junta-' + id, { config: { private: true, presence: { key: yo.correo || 'sin-correo' } } });
   sala = { id, canal, gente: [], estado: 'entrando' };
-  canal.on('presence', { event: 'sync' }, () => { if (sala?.canal !== canal) return;
-      sala.gente = Object.values(canal.presenceState()).map(v => v[0]).filter(Boolean).map(x => ({ nombre: x.nombre || '', correo: x.correo || '' })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-      salaPinta(); })
+  canal.on('presence', { event: 'sync' }, () => { if (sala?.canal !== canal) return; sala.gente = genteDe(canal); salaPinta(); })
     .on('broadcast', { event: 'cambio' }, salaRecibe)
     .subscribe(st => { if (sala?.canal !== canal) return;
       if (st === 'SUBSCRIBED') { sala.estado = 'lista'; canal.track(yo); salaAsiste(); salaPinta(); }
       else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { sala.estado = 'sin'; salaPinta(); } });
+}
+function miraPinta() {
+  const el = $('sa-vivo'), n = $('sa-con'), g = mira ? mira.gente : [];
+  if (el) el.innerHTML = g.length ? `<span class="sa-caras">${g.slice(0, 5).map(x => retrato(x.nombre || x.correo, 'mini')).join('')}</span><span>${g.length === 1 ? esc(g[0].nombre.split(' ')[0]) + ' está en la sala' : g.length + ' en la sala'}</span>` : '';
+  if (n) { n.hidden = !g.length; n.innerHTML = `<i class="v"></i>${g.length} ${g.length === 1 ? 'conectado' : 'conectados'}`; }
+}
+/* junta de cierre: se arma con las tres preguntas en la minuta y admite tres acuerdos como máximo */
+const esCierre = j => /^cierre de semestre/i.test(j.titulo || '');
+const MINUTA_CIERRE = '1. ¿Qué llegan sin saber los alumnos a nuestras materias?\n\n\n2. ¿Qué estamos repitiendo entre materias?\n\n\n3. ¿Qué entregable ya no tiene sentido?\n\n';
+async function juntaCierre(ev, aid) {
+  ev.preventDefault();
+  const f = ev.target, a = A[aid]; if (!a || !f.fecha.value) return;
+  const fila = { titulo: 'Cierre de semestre · ' + a.nombre, fecha: new Date(f.fecha.value).toISOString(), lugar: f.lugar.value.trim(), academia_id: aid, minuta: MINUTA_CIERRE };
+  const j = await crear('juntas', fila); if (!j) return;
+  S.juntas.push({ minuta_por: null, archivo_url: '', cerrada: false, convocada_por: YO.correo, ...fila, ...j, acuerdos: [], firmas: [], asistencia: [] }); guardar(); irJunta(j.id);
 }
 const escribiendo = () => { const e = document.activeElement; return !!e && $('vista').contains(e) && (e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(e.type))); };
 async function salaRecibe() {
@@ -2550,7 +2589,8 @@ function vJunta(j) {
     ${j.acuerdos.length ? `<table class="compacta"><tbody>${j.acuerdos.map(a => `<tr><td style="width:28px"><input type="checkbox" ${a.hecho ? 'checked' : ''} ${no(abre || puedeReabrir(j) || YO.rol === 'lider')} onchange="setAcuerdo(${a.id},this.checked)" aria-label="Cumplido"></td>
       <td class="${a.hecho ? 'hecho' : ''}">${esc(a.texto)}<span class="clave">${a.responsable ? esc(a.responsable) : 'Sin responsable'}${a.fecha_limite ? ' · para el ' + fecha(a.fecha_limite + 'T12:00', false) : ''}</span></td>
       <td class="num">${abre ? `<button class="suave mini" onclick="quitarAcuerdo(${a.id})">Quitar</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="gris">Ninguno</p>'}
-    ${abre ? `<form class="alta" style="margin-top:14px" onsubmit="addAcuerdo(event)"><input type="text" name="texto" required placeholder="Acuerdo" style="flex:1"><input type="text" name="responsable" placeholder="Responsable"><input type="date" name="limite" aria-label="Fecha límite"><button>Agregar</button></form>` : ''}
+    ${abre && esCierre(j) && j.acuerdos.length >= 3 ? '<p class="chico gris" style="margin-top:14px">Una junta de cierre lleva tres acuerdos como máximo. Quita uno para cambiarlo.</p>' : ''}
+    ${abre && !(esCierre(j) && j.acuerdos.length >= 3) ? `<form class="alta" style="margin-top:14px" onsubmit="addAcuerdo(event)"><input type="text" name="texto" required placeholder="Acuerdo" style="flex:1"><input type="text" name="responsable" placeholder="Responsable"><input type="date" name="limite" aria-label="Fecha límite"><button>Agregar</button></form>` : ''}
     ${j.cerrada ? `<h2 style="margin-top:28px">Firmas <span class="gris">${j.firmas.length}</span></h2>
       ${j.firmas.length ? `<ul class="lista">${j.firmas.map(f => `<li>${esc(f.nombre || f.correo || '')}<span class="clave">${f.nombre ? esc(f.correo || '') + ' · ' : ''}${fecha(f.firmado_en)}</span></li>`).join('')}</ul>` : '<p class="gris">Nadie ha firmado</p>'}
       ${!firme && YO.rol !== 'escolares' ? `<button style="margin-top:14px" onclick="firmar()">Firmar minuta</button>` : ''}` : ''}
