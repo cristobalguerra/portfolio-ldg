@@ -444,7 +444,7 @@ function vInicio() {
   const bEsc = TRANSICION && YO.rol === 'escolares' ? bloque('Equivalencias', null, '<ul class="lista"><li><a href="#equivalencias">Tabla de equivalencias LDG 2021 → LDVN 2027</a></li><li><a href="#exportes">Descargar para trámite</a></li></ul>') : '';
 
   const yo = ETQ_OK ? miProfesor() : null;
-  const bEtq = yo ? bloque('Tus etiquetas', etqDeProf(yo.id).length || null, `<p class="ayuda" style="margin:0 0 12px">Lo que dominas y puedes enseñar. Con esto se ve a qué materias aplicas.</p><div class="etq-p">${chipsProf(yo.id, true)}</div>`) : '';
+  const bEtq = '';   // las etiquetas de cada profesor las asigna el administrador
   const misProy = yo || miProfesor() ? proyectos().filter(p => p.profesores.includes((yo || miProfesor()).id) && p.estado !== 'terminado') : [];
   const bProy = misProy.length ? bloque('Tus proyectos', misProy.length, `<ul class="lista">${misProy.map(p => `<li><a href="#proyectos"><b>${esc(p.titulo)}</b></a><span class="clave">${ESTADOS[p.estado]}${p.entrega ? ' · entrega ' + dia(p.entrega) : ''}</span></li>`).join('')}</ul>`) : '';
   const vienen = actividades().filter(a => (a.fecha_fin || a.fecha) >= hoyISO()).slice(0, 4);
@@ -712,7 +712,7 @@ function pintarFicha() {
     <h3>Academia</h3>
     <p>${ac ? ac.id + ' ' + esc(ac.nombre) : '<span class="gris">Sin academia</span>'}</p>
     ${ac ? `${lideresDe(ac).map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(l)}</b><span class="clave">Líder de academia</span></span></div>`).join('')}` : ''}
-    ${ETQ_OK ? fichaEtq(m, edita) : ''}
+    ${ETQ_OK ? fichaEtq(m, esDireccion()) : ''}
     <h3>Quién la imparte</h3>
     ${imparten(sel).length ? `<ul class="filas">${imparten(sel).map((x, i) => `<li><span>${esc(x.nombre || x.correo)}${x.nombre ? `<span class="clave">${esc(x.correo)}</span>` : ''}</span>${quita(edita, `quitarImparte(${i})`)}</li>`).join('')}</ul>` : '<p class="gris">Sin asignar</p>'}
     ${edita ? `<form class="alta corta" data-f="imparte" onsubmit="addImparte(event)"><input type="text" name="nombre" placeholder="Nombre" aria-label="Nombre"><input type="text" name="correo" required placeholder="Correo con el que entra" aria-label="Correo" inputmode="email" autocapitalize="off"><button class="suave">Agregar</button></form>` : ''}
@@ -1138,7 +1138,7 @@ function vAcademias() {
         <span class="asa" aria-hidden="true"></span>${retrato(p.nombre, 'mini')}
         <button type="button" class="elige" aria-pressed="${p.id === selProf}" onclick="elegirProf(${p.id})"><b>${esc(p.nombre)}</b><span class="clave ${en.length ? '' : 'falta'}">${en.length ? en.map(esc).join(' · ') : 'Sin academia'}</span></button>
         ${dir && p.id === selProf ? `<span class="acciones-p"><label class="boton-foto">${p.foto ? 'Cambiar foto' : 'Subir foto'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="setFoto(${p.id},this)"></label>${p.foto ? `<button type="button" class="suave mini" onclick="quitarFoto(${p.id})">Quitar foto</button>` : ''}<button type="button" class="suave mini" onclick="bajaProfesor(${p.id})">Dar de baja</button></span>` : ''}
-        ${ETQ_OK && (p.id === selProf && puedeEtqProf(p.id) ? true : etqDeProf(p.id).length) ? `<div class="etq-p">${chipsProf(p.id, p.id === selProf)}</div>` : ''}</li>`; }).join('')}</ul>`
+        ${puedeEtqProf(p.id) && (p.id === selProf || etqDeProf(p.id).length) ? `<div class="etq-p">${chipsProf(p.id, p.id === selProf)}</div>` : ''}</li>`; }).join('')}</ul>`
       : `<p class="gris chico">Aún no hay profesores dados de alta.</p>${dir && semilla().length ? `<button type="button" class="suave" onclick="sembrar()">Traer los ${semilla().length} nombres ya capturados</button>` : ''}`}
     <p class="chico pista-p ${elegido ? '' : 'gris'}">${elegido ? `Elegiste a <b>${esc(elegido.nombre)}</b>. Pulsa «Poner aquí» en una academia.` : (profes().length ? 'Arrastra una tarjeta a una academia, o elígela y pulsa «Poner aquí».' : '')}</p>`;
 
@@ -1977,7 +1977,8 @@ async function bajaActividad(id) {
 /* ---------- etiquetas ----------
    Un solo catálogo para dos cosas: lo que el alumno debe ir sabiendo en cada materia (con nivel 1 a 3)
    y lo que cada profesor domina. Cruzarlas dice qué profesores aplican a una materia.
-   Materias: Admin y el líder de su academia. Profesores: Admin y cada quien las suyas. */
+   Es una herramienta interna: solo el administrador crea etiquetas y las asigna, a materias y a profesores.
+   Los demás ven las de cada materia (qué debe ir sabiendo el alumno), sin poder cambiarlas. */
 const NIVELES = ['', 'Introduce', 'Desarrolla', 'Domina'];
 let etqMalla = '', etqAdmin = false;
 const etqs = () => [...(S.etiquetas || [])].sort(porNombre);
@@ -1986,8 +1987,8 @@ const conEtq = xs => xs.map(x => ({ ...x, e: etq(x.etiqueta_id) })).filter(x => 
 const etqDeMat = c => conEtq((S.matEtq || []).filter(x => x.materia === c));
 const etqDeProf = pid => conEtq((S.profEtq || []).filter(x => x.profesor_id === pid));
 const miProfesor = () => (YO.profId ? profes().find(p => p.id === YO.profId) : YO.correo ? profes().find(p => p.correo && p.correo.toLowerCase() === YO.correo.toLowerCase()) : null) || null;
-const puedeEtqAlta = () => ETQ_OK && (esDireccion() || YO.rol === 'lider');
-const puedeEtqProf = pid => ETQ_OK && (esDireccion() || (YO.rol !== 'escolares' && miProfesor()?.id === pid));
+const puedeEtqAlta = () => ETQ_OK && esDireccion();
+const puedeEtqProf = pid => ETQ_OK && esDireccion();
 const puntos = n => `<span class="nv" role="img" aria-label="Nivel ${n} de 3, ${NIVELES[n].toLowerCase()}">${[1, 2, 3].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 const listaEtq = id => `<datalist id="${id}">${etqs().map(e => `<option value="${esc(e.nombre)}">`).join('')}</datalist>`;
 
@@ -1997,14 +1998,14 @@ async function etqAsegura(texto) {
   if (!nombre) return null;
   const ya = (S.etiquetas || []).find(e => norm(e.nombre) === norm(nombre));
   if (ya) return ya;
-  if (!puedeEtqAlta()) { aviso('Esa etiqueta no existe. Elige una de la lista; las nuevas las crea el administrador o un líder.'); return null; }
+  if (!puedeEtqAlta()) { aviso('Esa etiqueta no existe. Elige una de la lista; las nuevas las crea el administrador.'); return null; }
   const n = await crear('etiquetas', { nombre });
   if (!n) return null;
   const e = { id: n.id, nombre: n.nombre }; S.etiquetas.push(e); if (!sb) guardar();
   return e;
 }
 async function setEtqMateria(c, eid, nivel) {
-  if (!M[c] || !puedeMateria(M[c])) return;
+  if (!M[c] || !puedeEtqAlta()) return;
   const ya = S.matEtq.find(x => x.materia === c && x.etiqueta_id === eid);
   if (!nivel) {
     if (await guardar(sb && sb.from('materia_etiquetas').delete().eq('materia', c).eq('etiqueta_id', eid)) === false) return;
@@ -2108,7 +2109,7 @@ async function setAlcance(anio, v) {
   S.alcances[anio] = texto; if (!sb) guardar();
 }
 
-/* catálogo, en la vista de Materias: Admin y líderes agregan; solo Admin renombra o elimina */
+/* catálogo, en la vista de Materias: solo Admin */
 function adminEtq() {
   if (!puedeEtqAlta()) return '';
   const cuenta = id => { const nm = S.matEtq.filter(x => x.etiqueta_id === id).length, np = S.profEtq.filter(x => x.etiqueta_id === id).length; return `${nm} ${nm === 1 ? 'materia' : 'materias'} · ${np} ${np === 1 ? 'profesor' : 'profesores'}`; };
