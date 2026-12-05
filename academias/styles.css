@@ -2030,14 +2030,20 @@ header.acta-firma { justify-content: flex-end; }
     --tinta: #F2F0EA; --gris: #A29F97; --linea: #3A3833;
     --atencion: #E8573A; --sobre-tinta: #0C0C0C;
   }
-  .acta, .rv-hojas, .rv:fullscreen, .rv.fs, .previa, .mat.estudio, .sa-m.pend, .tocas > .toca {
+  .acta, .rv-hojas, .rv:fullscreen, .rv.fs, .previa, .mat.estudio, .sa-m.pend, .tocas > .toca, .prem-cta, .jt-hero,
+  .tarjeta-p.elegida, .arrastrando [data-zona].sobre, .arrastrando .plantel.sobre, .arrastrando .lugar.sobre, .arrastrando .col.sobre,
+  a.cu:hover, a.cu:focus-visible, .sello:not(.sello-p):not(.sello-n), .prog-t tr.sel th, .prog-t tr.sel td, .bj-chip.toca, .premio-i.vacia {
     color-scheme: light;
     --fondo: #F2F0EA; --sutil: #E6E3DA; --campo: #FBFAF6;
     --tinta: #111111; --gris: #5F5D57; --linea: #CFCCC2;
     --atencion: #B3361B; --sobre-tinta: #fff;
   }
   .rv:fullscreen, .rv.fs { color: var(--tinta); }
-  .tocas > .toca.al-dia { box-shadow: inset 0 0 0 1px #3A3833; }
+  /* tableros negros (Premios, junta de hoy, «al día»): siguen negros, con un filo para separarse del fondo */
+  .tocas > .toca.al-dia, .prem-cta, .jt-hero { box-shadow: inset 0 0 0 1px #3A3833; }
+  /* sobre amarillo el texto siempre es tinta oscura */
+  .tarjeta-p.elegida, .arrastrando [data-zona].sobre, .arrastrando .plantel.sobre, .arrastrando .lugar.sobre, .arrastrando .col.sobre,
+  a.cu:hover, a.cu:focus-visible, .sello:not(.sello-p):not(.sello-n), .prog-t tr.sel th, .prog-t tr.sel td, .bj-chip.toca { color: #111; }
   /* campos y tarjetas que eran blanco puro */
   #ficha select, #ficha input, #ficha textarea, .fp-r { background: var(--campo); }
   /* texto sobre el color de atención y sobre tinta clara */
