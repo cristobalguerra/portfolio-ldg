@@ -10,7 +10,7 @@ const ROLES = { direccion: 'Admin', lider: 'Líder de academia', profesor: 'Prof
 let D = null, S = structuredClone(VACIO), M = {}, A = {};
 let sb = null, YO = { rol: 'direccion', academia: null, correo: '', nombre: '' };
 let USUARIOS = [], INVITACIONES = [];
-let PROY_OK = true, AGENDA_OK = true;   // false mientras la base no tenga esas tablas
+let PROY_OK = true, AGENDA_OK = true, ALU_OK = true;   // false mientras la base no tenga esas tablas
 let ALC_OK = true;   // false mientras la base no tenga la tabla de alcances por año
 let ETQ_OK = true;   // false mientras la base no tenga las tablas de etiquetas
 let PREMIOS_OK = true;   // false mientras la base no tenga la tabla de premios
@@ -70,10 +70,10 @@ function traer() {
     t('profesores').order('nombre'), t('academia_profesores'), t('pef_proyectos').order('id'), t('premios').order('anio', { ascending: false }).order('id', { ascending: false }),
     t('etiquetas').order('nombre'), t('materia_etiquetas'), t('profesor_etiquetas'), t('alcances'), t('proyectos').order('id'), t('actividades').order('fecha'),
     t('usuarios').order('correo'), t('invitaciones').order('correo'),
-    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones'), t('junta_asistencia').order('entro'), t('sugerencias').order('id', { ascending: false })]);
+    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones'), t('junta_asistencia').order('entro'), t('sugerencias').order('id', { ascending: false }), t('actividad_alumnos').order('id')]);
 }
 async function cargarRemoto() { armar(await traer()); }
-function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo, asi, sug]) {
+function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo, asi, sug, alu]) {
   const err = [ac, ma, eq, en, ca, re].find(x => x.error);
   if (err) throw err.error;
   S = structuredClone(VACIO);
@@ -112,6 +112,7 @@ function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm,
   ALC_OK = !al.error; S.alcances = {}; if (ALC_OK) for (const r of al.data) S.alcances[r.anio] = r.texto;
   PROY_OK = !py.error; S.proyectos = PROY_OK ? py.data : [];
   AGENDA_OK = !ag.error; S.actividades = AGENDA_OK ? ag.data : [];
+  ALU_OK = AGENDA_OK && !!alu && !alu.error; S.actAlumnos = ALU_OK ? alu.data : [];
   SUG_OK = !!sug && !sug.error; S.sugerencias = SUG_OK ? sug.data : [];
   indexar();
   /* la base solo entrega estas dos listas completas a un administrador */
@@ -2119,6 +2120,7 @@ function tarjetaAct(a) {
       </dl>
       ${a.descripcion ? `<p class="act-t">${esc(a.descripcion)}</p>` : ''}
       ${puedeActEditar(a) ? `<p class="chico pef-ac"><a href="javascript:void 0" onclick="actEdita=${a.id};actNueva='';pintar()">Editar</a></p>` : ''}
+      ${a.tipo === 'viaje' ? alumnosAct(a) : ''}
     </div>
     ${a.flyer ? `<a class="act-fl" href="${esc(flyerUrl(a))}" target="_blank" rel="noopener" aria-label="Ver el flyer de ${esc(a.titulo)}"><img src="${esc(flyerUrl(a))}" alt="" loading="lazy"></a>` : ''}
   </article>`;
@@ -2144,6 +2146,68 @@ function vAgenda() {
   ${vienen.length ? `<section class="acts"><h2 class="acts-r">Por venir <span class="gris">${vienen.length}</span></h2>${vienen.map(tarjetaAct).join('')}</section>` : ''}
   ${pasadas.length ? `<section class="acts pas"><h2 class="acts-r">Ya ocurrieron <span class="gris">${pasadas.length}</span></h2>${pasadas.map(tarjetaAct).join('')}</section>` : ''}
   ${!ver.length ? `<p class="gris">${todas.length ? 'Nada de ese tipo en la agenda.' : 'La agenda está vacía.' + (puedeActAlta() ? ' Empieza con «Nuevo open studio» o «Nuevo viaje».' : '')}</p>` : ''}`;
+}
+/* ---- alumnos de un viaje ----
+   Cualquier profesor, líder o Admin postula a un alumno (nombre, correo, semestre).
+   Gestionan la lista Admin, quien registró el viaje y sus profesores responsables: aceptan, descartan y marcan la revalidación. */
+const ESTADOS_AL = { postulado: 'Postulado', aceptado: 'Aceptado', no_va: 'No va' };
+let actPostula = null;
+const alumnosDeAct = id => (S.actAlumnos || []).filter(x => x.actividad_id === id);
+const puedePostularAl = () => AGENDA_OK && ALU_OK && ['direccion', 'lider', 'profesor'].includes(YO.rol);
+const gestionaAct = a => AGENDA_OK && ALU_OK && (esDireccion() || (['lider', 'profesor'].includes(YO.rol) && ((!!YO.correo && a.creado_por === YO.correo) || (!!miProfesor() && (a.profesores || []).includes(miProfesor().id)))));
+const quienPostuloAl = x => { const c = (x.postulado_por || '').toLowerCase(), p = c && profes().find(q => q.correo && q.correo.toLowerCase() === c); return p ? p.nombre : c; };
+function alumnosAct(a) {
+  if (!ALU_OK) return '';
+  const as = alumnosDeAct(a.id).sort((x, y) => (x.estado === 'no_va') - (y.estado === 'no_va') || porNombre(x, y)), g = gestionaAct(a), rv = !!(a.revalida_materia || a.revalida_nota);
+  if (!as.length && !puedePostularAl()) return '';
+  const n = e => as.filter(x => x.estado === e).length, cuenta = [[n('aceptado'), 'aceptados'], [n('postulado'), 'por revisar'], [n('no_va'), 'no van']].filter(([c]) => c).map(([c, t]) => `${c} ${t}`).join(' · ');
+  const fila = x => {
+    const mio = !g && x.estado === 'postulado' && !!YO.correo && x.postulado_por === YO.correo && ['lider', 'profesor'].includes(YO.rol);
+    return `<li class="al ${x.estado}">
+      <div class="al-q"><b>${esc(x.nombre)}</b><span class="clave">${x.semestre ? x.semestre + '.º · ' : ''}<a href="mailto:${esc(x.correo)}">${esc(x.correo)}</a>${quienPostuloAl(x) ? ' · postuló ' + esc(quienPostuloAl(x)) : ''}</span></div>
+      ${g ? `<select class="al-e" aria-label="Estado de ${esc(x.nombre)}" onchange="alumnoEstado(${x.id},this.value)">${Object.entries(ESTADOS_AL).map(([k, t]) => `<option value="${k}" ${x.estado === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`
+          : `<span class="al-chip">${ESTADOS_AL[x.estado]}</span>`}
+      ${rv && x.estado === 'aceptado' ? (g ? `<label class="al-rv"><input type="checkbox" ${x.revalidada ? 'checked' : ''} onchange="alumnoRevalida(${x.id},this.checked)"> Revalidación hecha</label>` : `<span class="al-rv ${x.revalidada ? '' : 'gris'}">${x.revalidada ? 'Revalidación hecha' : 'Revalidación pendiente'}</span>`) : ''}
+      ${g || mio ? `<button type="button" class="suave al-x" onclick="alumnoQuita(${x.id})" aria-label="Quitar a ${esc(x.nombre)}">Quitar</button>` : ''}
+    </li>`;
+  };
+  const form = actPostula === a.id && puedePostularAl() ? `<form class="pef-form al-form" onsubmit="postularAlViaje(event,${a.id})">
+      <label class="campo"><span>Nombre del alumno</span><input type="text" name="nombre" required minlength="2" maxlength="160" autocomplete="off"></label>
+      <label class="campo"><span>Correo</span><input type="email" name="correo" required maxlength="160" placeholder="nombre.apellido@udem.edu" autocomplete="off"></label>
+      <label class="campo"><span>Semestre</span><select name="semestre" required><option value="">Elige</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `<option value="${i}">${i}.º</option>`).join('')}</select></label>
+      <p class="pef-bot"><button>Postular</button><button type="button" class="suave" onclick="actPostula=null;pintar()">Cancelar</button></p></form>` : '';
+  return `<section class="act-al" aria-label="Alumnos de ${esc(a.titulo)}">
+    <h3>Alumnos${cuenta ? ` <span class="gris">${cuenta}</span>` : ''}</h3>
+    ${as.length ? `<ul class="al-lista">${as.map(fila).join('')}</ul>` : '<p class="gris chico">Nadie postulado todavía</p>'}
+    ${form || (puedePostularAl() ? `<p class="pef-ac chico"><button type="button" class="suave" onclick="actPostula=${a.id};pintar();document.querySelector('.al-form input')?.focus()">Postular a un alumno</button></p>` : '')}
+  </section>`;
+}
+async function postularAlViaje(ev, aid) {
+  ev.preventDefault();
+  const f = ev.target, a = actividades().find(x => x.id === aid);
+  if (!a || !puedePostularAl()) return;
+  const fila = { actividad_id: aid, nombre: f.nombre.value.trim().replace(/\s+/g, ' '), correo: f.correo.value.trim().toLowerCase(), semestre: +f.semestre.value || null };
+  if (fila.nombre.length < 2) return;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fila.correo)) return aviso('Escribe un correo válido');
+  if (alumnosDeAct(aid).some(x => x.correo.toLowerCase() === fila.correo)) return aviso('Ese alumno ya está en la lista de este viaje');
+  const n = await crear('actividad_alumnos', fila);
+  if (!n) return;
+  (S.actAlumnos ||= []).push({ estado: 'postulado', revalidada: false, postulado_por: YO.correo || '', ...fila, ...n });
+  actPostula = null; if (!sb) guardar(); pintar();
+}
+async function alumnoCambia(id, cambio) {
+  const x = (S.actAlumnos || []).find(y => y.id === id), a = x && actividades().find(y => y.id === x.actividad_id);
+  if (!x || !a || !gestionaAct(a)) return pintar();
+  if (await guardar(sb && sb.from('actividad_alumnos').update(cambio).eq('id', id)) === false) return;
+  Object.assign(x, cambio); if (!sb) guardar(); pintar();
+}
+const alumnoEstado = (id, estado) => (ESTADOS_AL[estado] ? alumnoCambia(id, estado === 'aceptado' ? { estado } : { estado, revalidada: false }) : null);
+const alumnoRevalida = (id, si) => alumnoCambia(id, { revalidada: !!si });
+async function alumnoQuita(id) {
+  const x = (S.actAlumnos || []).find(y => y.id === id);
+  if (!x || !confirm(`¿Quitar a ${x.nombre} de este viaje?`)) return;
+  if (await guardar(sb && sb.from('actividad_alumnos').delete().eq('id', id)) === false) return;
+  S.actAlumnos = S.actAlumnos.filter(y => y.id !== id); if (!sb) guardar(); pintar();
 }
 /* en la ficha de la materia: sus open studios y los viajes que organiza o que la revalidan */
 function fichaAgenda(c) {
@@ -2195,7 +2259,7 @@ async function bajaActividad(id) {
   if (!a || !puedeActEditar(a) || !confirm(`¿Eliminar «${a.titulo}» de la agenda?`)) return;
   if (await guardar(sb && sb.from('actividades').delete().eq('id', id)) === false) return;
   if (sb && a.flyer) sb.storage.from('actividades').remove([a.flyer]);
-  S.actividades = S.actividades.filter(x => x.id !== id); actEdita = null; if (!sb) guardar(); pintar();
+  S.actividades = S.actividades.filter(x => x.id !== id); S.actAlumnos = (S.actAlumnos || []).filter(x => x.actividad_id !== id); actEdita = null; if (!sb) guardar(); pintar();
 }
 
 /* ---------- etiquetas ----------

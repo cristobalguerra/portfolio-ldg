@@ -880,6 +880,24 @@ select.est { cursor: pointer; padding-right: 4px; }
 .act-fl img { width: 100%; height: auto; display: block; }
 .act-fl:hover, .act-fl:focus-visible { border-color: var(--tinta); outline: 2px solid var(--amarillo); outline-offset: 1px; }
 .acts.pas .act-f b, .acts.pas .act h2 { color: var(--gris); }
+/* alumnos de un viaje */
+.act-al { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linea); max-width: 760px; }
+.act-al h3 { font-size: .95rem; font-weight: 700; margin-bottom: 8px; }
+.act-al h3 .gris { font-family: var(--mono); font-size: .76rem; font-weight: 400; text-transform: uppercase; margin-left: 8px; }
+.al-lista { list-style: none; margin: 0 0 4px; padding: 0; }
+.al { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 9px 0; border-bottom: 1px solid var(--linea); }
+.al-q { flex: 1 1 240px; min-width: 0; display: grid; gap: 2px; }
+.al-q b { font-size: .95rem; overflow-wrap: anywhere; }
+.al-q .clave { overflow-wrap: anywhere; }
+.al.no_va .al-q b { color: var(--gris); text-decoration: line-through; }
+.al-e { min-height: 36px; }
+.al-chip { font-family: var(--mono); font-size: .76rem; text-transform: uppercase; padding: 4px 8px; border: 1px solid var(--borde-control); border-radius: 6px; }
+.al.aceptado .al-chip { background: var(--amarillo); color: #111; border-color: var(--amarillo); }
+.al-rv { font-size: .86rem; display: inline-flex; align-items: center; gap: 6px; }
+.al-x { min-height: 36px; }
+.al-form { margin-top: 12px; padding: 16px; background: var(--campo); border: 1px solid var(--linea); max-width: 560px; }
+@media (max-width: 700px) { .act-al { grid-column: 1 / -1; } }
+@media print { .al-e, .al-x, .act-al .pef-ac { display: none !important; } }
 @media (max-width: 700px) {
   .act { grid-template-columns: 62px minmax(0, 1fr); gap: 0 14px; }
   .act-f b { font-size: 2.4rem; }
