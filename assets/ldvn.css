@@ -78,7 +78,7 @@ em{font-style:normal;font-weight:700}
 /* ---------- tipografía de tablero ---------- */
 .display,h1.title,h2,.tr-name,.hub-card h3,.work .who b{
   font-family:var(--disp);font-stretch:62%;font-weight:900;
-  text-transform:uppercase;letter-spacing:-.01em;line-height:.86;
+  text-transform:uppercase;letter-spacing:-.01em;line-height:.98;
   text-wrap:balance;
 }
 h3{font-family:var(--sans);font-weight:800;font-stretch:88%;letter-spacing:0}
@@ -106,8 +106,7 @@ b,strong{font-weight:800}
 .menu-btn{border:1px solid rgba(255,255,255,.4);border-radius:0;color:#fff;font-size:12px}
 .menu-btn .tick{border-color:var(--accent)}
 /* Pleca UDEM: esquina superior derecha, al borde, con el alto de la barra (Manual de Marcas, pp. 59–60) */
-.nav:has(.pleca){padding-right:calc(120px + clamp(14px,2.4vw,28px))}
-.nav .pleca{position:absolute;top:0;right:0;height:100%;aspect-ratio:1007/504;line-height:0}
+.nav .pleca{display:none}
 .nav .pleca img{width:100%;height:100%;display:block}
 @media print{.nav .pleca{display:none}}
 /* accesos con sesión (Estudiantes, Profesores): apartados del menú público */
