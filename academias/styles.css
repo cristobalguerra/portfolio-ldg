@@ -2001,11 +2001,12 @@ header.acta-firma { justify-content: flex-end; }
 .rv-x b { font-weight: 700; }
 .rv-x .gris { color: #5F5D57; }
 
-/* materia seleccionada: se rellena de amarillo en lugar de delinearse */
-.mat.sel, .mat.sel:hover { background: var(--amarillo); color: #000; border-color: var(--amarillo); box-shadow: none; }
-.mat.sel .meta { color: #2a2a2a; }
-.mat.sel .etq-m { border-top-color: rgba(0, 0, 0, .3); color: #000; }
-.mat.sel .nv i { border-color: #000; } .mat.sel .nv i.on { background: #000; }
+/* página de una academia: la materia con captura pendiente se rellena de amarillo en lugar de delinearse */
+.sa-m.pend, .sa-m.pend:hover { background: var(--amarillo); border: 1px solid var(--amarillo); color: #111; }
+.sa-m.pend:hover { background: #FFF86B; border-color: #FFF86B; }
+.sa-m.pend .sa-m1 { color: #2a2a2a; }
+.sa-m.pend .sa-pts i { background: rgba(0, 0, 0, .22); } .sa-m.pend .sa-pts i.on { background: #000; }
+.sa-m.pend .sa-m3 { color: #111; }
 
 /* insignia sobre retrato (app.js: insignia): amarilla = firmó; verde (.rt-vivo) = conectado ahora */
 .rt-ok { position: relative; display: inline-flex; flex: none; }
@@ -2029,7 +2030,7 @@ header.acta-firma { justify-content: flex-end; }
     --tinta: #F2F0EA; --gris: #A29F97; --linea: #3A3833;
     --atencion: #E8573A; --sobre-tinta: #0C0C0C;
   }
-  .acta, .rv-hojas, .rv:fullscreen, .rv.fs, .previa, .mat.estudio, .mat.sel, .tocas > .toca {
+  .acta, .rv-hojas, .rv:fullscreen, .rv.fs, .previa, .mat.estudio, .sa-m.pend, .tocas > .toca {
     color-scheme: light;
     --fondo: #F2F0EA; --sutil: #E6E3DA; --campo: #FBFAF6;
     --tinta: #111111; --gris: #5F5D57; --linea: #CFCCC2;
@@ -2038,7 +2039,7 @@ header.acta-firma { justify-content: flex-end; }
   .rv:fullscreen, .rv.fs { color: var(--tinta); }
   .tocas > .toca.al-dia { box-shadow: inset 0 0 0 1px #3A3833; }
   /* campos y tarjetas que eran blanco puro */
-  #ficha select, #ficha input, #ficha textarea, .sa-m.pend, .fp-r { background: var(--campo); }
+  #ficha select, #ficha input, #ficha textarea, .fp-r { background: var(--campo); }
   /* texto sobre el color de atención y sobre tinta clara */
   #aviso, .ev-sn button.no.on, .ev-sn button.no.on:hover, .cola-tab.falta[aria-pressed="true"] { color: #0C0C0C !important; }
   #aviso.ok { color: var(--sobre-tinta) !important; }
