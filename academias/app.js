@@ -993,6 +993,8 @@ const retrato = (nombre, cls = '') => {
   if (p) return `<img class="retrato ${cls}" src="${esc(fotoUrl(p))}" alt="" loading="lazy">`;
   return f ? `<img class="retrato ${cls}" src="${FOTOS}${f[1]}.jpg" alt="" loading="lazy">` : `<span class="retrato sin ${cls}">${esc(nombre.split(/\s+/).slice(0, 2).map(x => x[0]).join(''))}</span>`;
 };
+/* insignia sobre un retrato: 'rt-vivo' = está conectado ahora; sin tipo = firmó. Solo dibujo: el contexto ya lo dice en texto */
+const insignia = (html, tipo = '') => `<span class="rt-ok ${tipo}">${html}<svg class="rt-v" viewBox="0 0 24 24" aria-hidden="true"><path class="h" d="M3.046 8.277A4.402 4.402 0 0 1 8.303 3.03a4.4 4.4 0 0 1 7.411 0 4.397 4.397 0 0 1 5.19 3.068c.207.713.23 1.466.067 2.19a4.4 4.4 0 0 1 0 7.415 4.403 4.403 0 0 1-3.06 5.187 4.398 4.398 0 0 1-2.186.072 4.398 4.398 0 0 1-7.422 0 4.398 4.398 0 0 1-5.257-5.248 4.4 4.4 0 0 1 0-7.437Z"/><path class="c" d="M4.674 8.954a3.602 3.602 0 0 1 4.301-4.293 3.6 3.6 0 0 1 6.064 0 3.598 3.598 0 0 1 4.3 4.302 3.6 3.6 0 0 1 0 6.067 3.6 3.6 0 0 1-4.29 4.302 3.6 3.6 0 0 1-6.074 0 3.598 3.598 0 0 1-4.3-4.293 3.6 3.6 0 0 1 0-6.085Z"/><path class="k" d="M15.707 9.293a1 1 0 0 1 0 1.414l-4 4a1 1 0 0 1-1.414 0l-2-2a1 1 0 1 1 1.414-1.414L11 12.586l3.293-3.293a1 1 0 0 1 1.414 0Z"/></svg></span>`;
 /* lista de personas con su retrato: la usan proyectos y premios para decir quién, no solo cómo se llama */
 const personas = xs => `<ul class="pers-l">${xs.map(x => `<li>${retrato(x.nombre, 'mini')}<span>${esc(x.nombre)}</span></li>`).join('')}</ul>`;
 let planMatriz = LDG;
@@ -2540,7 +2542,7 @@ function salaHtml(j) {
   const texto = est === 'sin' ? 'La sala en vivo todavía no está activada en la base.' : est === 'entrando' ? 'Conectando…'
     : g.length > 1 ? `${g.length} conectados. Lo que se escribe aquí se ve en sus pantallas.` : 'Solo tú por ahora. Quien abra esta junta aparece aquí.';
   return `<section class="sala" id="sala" aria-live="polite"><div class="sala-c"><h2>Sala${est === 'lista' ? ' <span class="vivo">En línea</span>' : ''}</h2><p>${texto}</p></div>
-    ${g.length ? `<ul class="sala-g">${g.map(x => `<li>${retrato(x.nombre || x.correo, 'mini')}<span>${esc((x.nombre || x.correo).split(' ').slice(0, 2).join(' '))}${x.correo === miCorreo() ? ' <i>tú</i>' : ''}</span></li>`).join('')}</ul>` : ''}</section>`;
+    ${g.length ? `<ul class="sala-g">${g.map(x => `<li>${insignia(retrato(x.nombre || x.correo, 'mini'), 'rt-vivo')}<span>${esc((x.nombre || x.correo).split(' ').slice(0, 2).join(' '))}${x.correo === miCorreo() ? ' <i>tú</i>' : ''}</span></li>`).join('')}</ul>` : ''}</section>`;
 }
 function salaPinta() {
   const j = juntaSel(), el = $('sala'); if (!j || !el) return;
@@ -2810,7 +2812,7 @@ function vJunta(j) {
     ${abre && esCierre(j) && j.acuerdos.length >= 3 ? '<p class="chico gris" style="margin-top:14px">Una junta de cierre lleva tres acuerdos como máximo. Quita uno para cambiarlo.</p>' : ''}
     ${abre && !(esCierre(j) && j.acuerdos.length >= 3) ? `<form class="alta" style="margin-top:14px" onsubmit="addAcuerdo(event)"><input type="text" name="texto" required placeholder="Acuerdo" style="flex:1"><input type="text" name="responsable" placeholder="Responsable"><input type="date" name="limite" aria-label="Fecha límite"><button>Agregar</button></form>` : ''}
     ${j.cerrada ? `<h2 style="margin-top:28px">Firmas <span class="gris">${j.firmas.length}</span></h2>
-      ${j.firmas.length ? `<ul class="lista">${j.firmas.map(f => `<li>${esc(f.nombre || f.correo || '')}<span class="clave">${f.nombre ? esc(f.correo || '') + ' · ' : ''}${fecha(f.firmado_en)}</span></li>`).join('')}</ul>` : '<p class="gris">Nadie ha firmado</p>'}
+      ${j.firmas.length ? `<ul class="lista firmas-l">${j.firmas.map(f => `<li>${insignia(retrato(f.nombre || f.correo || '', 'mini'))}<span>${esc(f.nombre || f.correo || '')}<span class="clave">${f.nombre ? esc(f.correo || '') + ' · ' : ''}${fecha(f.firmado_en)}</span></span></li>`).join('')}</ul>` : '<p class="gris">Nadie ha firmado</p>'}
       ${!firme && YO.rol !== 'escolares' ? `<button style="margin-top:14px" onclick="firmar()">Firmar minuta</button>` : ''}` : ''}
     <h2 style="margin-top:28px">Convocados <span class="gris">${cs.length}</span></h2>
     ${cs.length ? `<ul class="filas">${cs.map(c => `<li data-conv="${esc(c.nombre)}" data-correo="${esc(c.correo || '')}" class="${enSala(j, c) ? 'en-sala' : ''}"><span>${esc(c.nombre)}<span class="clave">${esc(c.rol)}${c.correo && c.correo !== c.nombre ? ' · ' + esc(c.correo) : ''}</span></span><span class="chico conv-e"><i class="punto">En la sala</i>${j.cerrada ? `<span class="${firmo(j, c) ? '' : 'gris'}">${firmo(j, c) ? 'Firmó' : 'Sin firmar'}</span>` : asistio(j, c) ? '<span class="gris asis">Asistió</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="gris">Sin líder ni profesores registrados en esta academia</p>'}
