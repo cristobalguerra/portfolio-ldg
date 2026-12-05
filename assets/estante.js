@@ -126,10 +126,7 @@
 
     function pintarFicha() {
       ficha.textContent = '';
-      if (abierto < 0) {
-        ficha.appendChild(el('span', 'est-ficha-vacia', 'Elige un lomo para sacar la tesis · flechas para recorrer'));
-        return;
-      }
+      if (abierto < 0) return;   // sin libro fuera, la franja queda vacía (y oculta por CSS)
       var b = libros[abierto];
       var cab = el('span');
       if (b.cod) { cab.appendChild(el('span', 'est-ficha-cod', b.cod)); cab.appendChild(document.createTextNode('  ')); }

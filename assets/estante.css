@@ -87,12 +87,12 @@
 /* ---- ficha del libro abierto ---- */
 .est-ficha{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:6px 20px;
   margin-top:8px;padding:14px 0;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line);
-  min-height:56px;font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+  min-height:61px;font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
 .est-ficha strong{font-family:var(--disp);font-stretch:62%;font-weight:800;font-size:1.25rem;letter-spacing:.01em;color:var(--ink)}
 .est-ficha .est-ficha-cod{color:var(--accent)}
 .est-ficha a{color:var(--ink);text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
 .est-ficha a:hover{color:var(--accent)}
-.est-ficha-vacia{grid-column:1 / -1}
+.est-ficha:empty{visibility:hidden}   /* conserva el alto: nada salta al cerrar */
 @media (max-width:640px){
   .est-ficha{grid-template-columns:1fr}
 }
