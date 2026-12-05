@@ -2989,7 +2989,7 @@ function accesoCambia(el) {
   const tr = el.closest('tr'), correo = tr.dataset.c, u = [...USUARIOS, ...INVITACIONES].find(x => x.correo === correo);
   return darAcceso(correo, tr.querySelector('.acc-rol')?.value || u.rol, marcadas(tr));
 }
-async function retirar(correo) { if (!esDueno()) return; await guardar(sb.from('invitaciones').delete().eq('correo', correo)); await cargarRemoto(); pintar(); }
+async function retirar(correo) { if (!esDueno() || !confirm(`¿Retirar el acceso de ${correo}? Pierde su rol y sus academias.`)) return; await guardar(sb.from('invitaciones').delete().eq('correo', correo)); await cargarRemoto(); pintar(); }
 
 /* ---------- acceso ---------- */
 function puerta(html) {
