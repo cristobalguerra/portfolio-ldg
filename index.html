@@ -345,6 +345,15 @@ section{padding-block:clamp(60px,9vh,110px)}
 .cta .visit{margin-bottom:20px}
 .cta a.plain{color:var(--ink-soft);font-size:15px;transition:color .2s}
 .cta a.plain:hover{color:var(--ink)}
+.cta .correo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.cta .copiar{
+  font:400 12px/1 'Martian Mono',ui-monospace,monospace;font-stretch:87.5%;letter-spacing:.02em;text-transform:uppercase;
+  min-height:44px;padding:0 16px;background:none;color:var(--ink);border:1px solid var(--ink);border-radius:0;cursor:pointer;
+  transition:background .2s,color .2s;
+}
+.cta .copiar:hover,.cta .copiar.ok{background:var(--ink);color:var(--bg)}
+.cta .copiar:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.sr-solo{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ---------- footer ---------- */
 footer{
@@ -522,7 +531,9 @@ footer nav a:hover{color:var(--ink)}
   <h2 class="display rv">¿Listo para diseñar el futuro<span>?</span></h2>
   <p class="cta-status rv"><span class="dot" aria-hidden="true"></span>Inscripciones abiertas</p>
   <p class="visit rv"><a class="mail" href="mailto:ldg.crgs@udem.edu?subject=Quiero%20agendar%20una%20visita">Agenda una visita</a></p>
-  <p class="rv"><a class="plain" href="mailto:ldg.crgs@udem.edu">ldg.crgs@udem.edu</a></p>
+  <p class="correo rv"><a class="plain" href="mailto:ldg.crgs@udem.edu">ldg.crgs@udem.edu</a>
+    <button class="copiar" type="button" data-copiar="ldg.crgs@udem.edu">Copiar correo</button>
+    <span class="sr-solo" role="status" id="copiado"></span></p>
   </div>
 </section>
 
@@ -651,6 +662,33 @@ footer nav a:hover{color:var(--ink)}
     });
   }, {threshold:.12, rootMargin:'0px 0px -8% 0px'});
   rvs.forEach(function(el){ io.observe(el); });
+})();
+</script>
+<script>
+(function(){
+  var b = document.querySelector('.copiar'); if(!b) return;
+  var aviso = document.getElementById('copiado'), rot = b.textContent, t;
+  var copia = function(txt){
+    if(navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(txt).catch(function(){ return viejo(txt); });
+    return viejo(txt);
+  };
+  var viejo = function(txt){
+    return new Promise(function(ok, no){
+      var ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly','');
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy') ? ok() : no(); }catch(e){ no(e); } document.body.removeChild(ta);
+    });
+  };
+  b.addEventListener('click', function(){
+    copia(b.dataset.copiar).then(function(){
+      b.textContent = 'Copiado'; b.classList.add('ok'); if(aviso) aviso.textContent = 'Correo copiado';
+      clearTimeout(t); t = setTimeout(function(){ b.textContent = rot; b.classList.remove('ok'); if(aviso) aviso.textContent = ''; }, 2200);
+    }).catch(function(){
+      var a = b.parentNode.querySelector('a.plain'); if(!a || !window.getSelection) return;
+      var r = document.createRange(); r.selectNodeContents(a);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    });
+  });
 })();
 </script>
 <script>
