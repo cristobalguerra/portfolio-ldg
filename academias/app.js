@@ -1998,8 +1998,11 @@ const proyectos = () => S.proyectos || [];
 const hoyISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const dia = f => (f ? new Date(f + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '') : '');
 const vencido = p => !!p.entrega && p.estado !== 'terminado' && p.entrega < hoyISO();
+/* proyectos: Dirección asigna y edita todos; el líder da de alta los suyos y edita solo los que él creó */
+const puedeProyAlta = () => PROY_OK && ['direccion', 'lider'].includes(YO.rol);
+const puedeProyEditar = p => PROY_OK && (esDireccion() || (YO.rol === 'lider' && !!YO.correo && (p.creado_por || '').toLowerCase() === YO.correo.toLowerCase()));
 function vProyectos() {
-  const dir = esDireccion() && PROY_OK, todos = [...proyectos()].sort((a, b) => (a.estado === 'terminado') - (b.estado === 'terminado') || (a.entrega || '9999').localeCompare(b.entrega || '9999') || b.id - a.id);
+  const dir = esDireccion() && PROY_OK, alta = puedeProyAlta(), todos = [...proyectos()].sort((a, b) => (a.estado === 'terminado') - (b.estado === 'terminado') || (a.entrega || '9999').localeCompare(b.entrega || '9999') || b.id - a.id);
   const conProf = profes().filter(x => todos.some(p => p.profesores.includes(x.id))).sort(porNombre);
   if (proyProf && !conProf.some(x => x.id === +proyProf)) proyProf = '';
   const cats = proyCats();
@@ -2017,29 +2020,30 @@ function vProyectos() {
     <datalist id="py-cats">${[...new Set([...cats, ...CATS_SUG])].map(c => `<option value="${esc(c)}">`).join('')}</datalist>
     <div class="pef-par"><label class="campo"><span>Entrega</span><input type="date" name="entrega" value="${esc(p.entrega || '')}"></label>
     <label class="campo"><span>Estado</span><select name="estado">${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === (p.estado || 'por_iniciar') ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
-    ${profes().length ? `<fieldset class="campo prem-profs"><legend>Profesores asignados</legend>${[...profes()].sort(porNombre).map(x => `<label><input type="checkbox" name="prof" value="${x.id}" ${(p.profesores || []).includes(x.id) ? 'checked' : ''}> ${esc(x.nombre)}</label>`).join('')}</fieldset>` : '<p class="gris chico">Da de alta profesores en Academias para poder asignarles proyectos.</p>'}`;
-  const fila = p => (proyEdita === p.id && dir
+    ${profes().length ? `<fieldset class="campo prem-profs"><legend>Profesores asignados</legend>${[...profes()].sort(porNombre).map(x => `<label><input type="checkbox" name="prof" value="${x.id}" ${(p.profesores || (!dir && YO.profId ? [YO.profId] : [])).includes(x.id) ? 'checked' : ''}> ${esc(x.nombre)}</label>`).join('')}</fieldset>` : '<p class="gris chico">Da de alta profesores en Academias para poder asignarles proyectos.</p>'}`;
+  const fila = p => { const ed = puedeProyEditar(p); return (proyEdita === p.id && ed
     ? `<li class="edita"><form class="pef-form" onsubmit="guardarProyecto(event,${p.id})">${campos(p)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="proyEdita=null;pintar()">Cancelar</button><button type="button" class="suave" onclick="bajaProyecto(${p.id})">Eliminar proyecto</button></p></form></li>`
     : `<li><article class="py-c ${p.estado === 'terminado' ? 'hecho' : ''} ${vencido(p) ? 'tarde' : ''}">
-      <div class="py-c0">${dir ? `<select class="est est-${p.estado}" aria-label="Estado de ${esc(p.titulo)}" onchange="setEstadoProyecto(${p.id},this.value)">${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === p.estado ? 'selected' : ''}>${t}</option>`).join('')}</select>` : `<span class="est est-${p.estado}">${ESTADOS[p.estado]}</span>`}
-        ${dir ? `<a class="py-ed" href="javascript:void 0" onclick="proyEdita=${p.id};proyNuevo=false;pintar()">Editar</a>` : ''}</div>
+      <div class="py-c0">${ed ? `<select class="est est-${p.estado}" aria-label="Estado de ${esc(p.titulo)}" onchange="setEstadoProyecto(${p.id},this.value)">${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === p.estado ? 'selected' : ''}>${t}</option>`).join('')}</select>` : `<span class="est est-${p.estado}">${ESTADOS[p.estado]}</span>`}
+        ${ed ? `<a class="py-ed" href="javascript:void 0" onclick="proyEdita=${p.id};proyNuevo=false;pintar()">Editar</a>` : ''}</div>
       ${p.categoria ? `<p class="py-cat">${esc(p.categoria)}</p>` : ''}<h2>${esc(p.titulo)}</h2>${p.descripcion ? `<p class="py-d">${esc(p.descripcion)}</p>` : ''}
       <div class="py-p">${nombres(p).length ? personas(nombres(p)) : '<span class="falta">Sin asignar</span>'}</div>
-      <div class="py-pie"><span><small>Entrega</small><b>${p.entrega ? dia(p.entrega) : 'Sin fecha'}</b></span>${falta(p) ? `<i class="${vencido(p) ? 'tarde' : ''}">${falta(p)}</i>` : ''}</div></article></li>`);
+      <div class="py-pie"><span><small>Entrega</small><b>${p.entrega ? dia(p.entrega) : 'Sin fecha'}</b></span>${falta(p) ? `<i class="${vencido(p) ? 'tarde' : ''}">${falta(p)}</i>` : ''}</div></article></li>`); };
   return `<div class="encabezado"><h1>Proyectos</h1><div class="acciones-acad">
-      ${dir && !proyNuevo ? `<button type="button" class="suave" onclick="proyNuevo=true;proyEdita=null;pintar();document.querySelector('.pef-form input')?.focus()">Nuevo proyecto</button>` : ''}
+      ${alta && !proyNuevo ? `<button type="button" class="suave" onclick="proyNuevo=true;proyEdita=null;pintar();document.querySelector('.pef-form input')?.focus()">Nuevo proyecto</button>` : ''}
       ${conProf.length ? `<select aria-label="Profesor" onchange="proyProf=this.value;pintar()"><option value="">Todos los profesores</option>${conProf.map(x => `<option value="${x.id}" ${String(x.id) === String(proyProf) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
       ${cats.length ? `<select aria-label="Categoría" onchange="proyCat=this.value;pintar()"><option value="">Todas las categorías</option>${cats.map(c => `<option value="${esc(c)}" ${c === proyCat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}
     </div></div>
   ${!PROY_OK ? '<p class="nota-p">El apartado de proyectos todavía no está activado en la base.</p>' : ''}
-  ${proyNuevo && dir ? `<form class="pef-form nuevo" onsubmit="guardarProyecto(event,null)"><h2>Nuevo proyecto</h2>${campos()}<p class="pef-bot"><button>Asignar proyecto</button><button type="button" class="suave" onclick="proyNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
+  ${proyNuevo && alta ? `<form class="pef-form nuevo" onsubmit="guardarProyecto(event,null)"><h2>Nuevo proyecto</h2>${campos()}<p class="pef-bot"><button>${dir ? 'Asignar proyecto' : 'Registrar proyecto'}</button><button type="button" class="suave" onclick="proyNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
   ${todos.length ? `<div class="pn-fil" role="group" aria-label="Filtrar por estado">${FIL.map(([k, t, f]) => [k, t, deProf.filter(f).length]).filter(x => !x[0] || x[2] || x[0] === proyEstado).map(([k, t, n]) => `<button class="cola-tab" aria-pressed="${proyEstado === k}" onclick="proyEstado='${k}';pintar()">${t}<span>${n}</span></button>`).join('')}</div>` : ''}
   ${ps.length ? `<ul class="py-ul">${ps.map(fila).join('')}</ul>`
-    : `<p class="jt-vacio">${todos.length ? 'Ningún proyecto con ese filtro.' : 'Aún no hay proyectos asignados.' + (dir ? ' Empieza con «Nuevo proyecto».' : '')}</p>`}`;
+    : `<p class="jt-vacio">${todos.length ? 'Ningún proyecto con ese filtro.' : 'Aún no hay proyectos asignados.' + (alta ? ' Empieza con «Nuevo proyecto».' : '')}</p>`}`;
 }
 async function guardarProyecto(ev, id) {
   ev.preventDefault();
-  if (!esDireccion()) return aviso('Solo el administrador asigna proyectos');
+  const previo = id == null ? null : proyectos().find(x => x.id === id);
+  if (id == null ? !puedeProyAlta() : !(previo && puedeProyEditar(previo))) return aviso(id == null ? 'Solo Dirección y los líderes dan de alta proyectos' : 'Solo puedes editar los proyectos que diste de alta');
   const f = ev.target;
   const fila = { titulo: f.titulo.value.trim().replace(/\s+/g, ' '), descripcion: f.descripcion.value.trim(), categoria: f.categoria.value.trim().replace(/\s+/g, ' ') || null, entrega: f.entrega.value || null, estado: f.estado.value, profesores: [...f.querySelectorAll('input[name=prof]:checked')].map(i => +i.value) };
   if (!fila.titulo) return;
@@ -2056,13 +2060,13 @@ async function guardarProyecto(ev, id) {
 }
 async function setEstadoProyecto(id, v) {
   const p = proyectos().find(x => x.id === id);
-  if (!p || !esDireccion() || !(v in ESTADOS)) return;
+  if (!p || !puedeProyEditar(p) || !(v in ESTADOS)) return;
   if (await guardar(sb && sb.from('proyectos').update({ estado: v }).eq('id', id)) === false) return;
   p.estado = v; if (!sb) guardar(); pintar();
 }
 async function bajaProyecto(id) {
   const p = proyectos().find(x => x.id === id);
-  if (!p || !esDireccion() || !confirm(`¿Eliminar el proyecto «${p.titulo}»?`)) return;
+  if (!p || !puedeProyEditar(p) || !confirm(`¿Eliminar el proyecto «${p.titulo}»?`)) return;
   if (await guardar(sb && sb.from('proyectos').delete().eq('id', id)) === false) return;
   S.proyectos = S.proyectos.filter(x => x.id !== id); proyEdita = null; if (!sb) guardar(); pintar();
 }
