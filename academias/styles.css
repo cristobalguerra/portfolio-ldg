@@ -2054,3 +2054,13 @@ header.acta-firma { justify-content: flex-end; }
   .cola-r:hover .cola-i { color: var(--fondo); }
   .vivo, .punto { color: #3FCB7A; }
 }
+
+/* ---------- usuarios: la lista de acceso se edita en su sitio ---------- */
+.acc td { vertical-align: middle; }
+.acc td:first-child { overflow-wrap: anywhere; }
+.acc-rol { padding: 5px 8px; font-size: .9rem; }
+.acc-ac { display: flex; flex-wrap: wrap; gap: 4px; }
+.acc-ac .clave-op span { padding: 4px 8px; background: transparent; color: var(--gris); }
+.acc-ac .clave-op:hover span { border-color: var(--tinta); color: var(--tinta); }
+.acc-ac .clave-op input:checked + span { background: var(--amarillo); border-color: var(--amarillo); color: #111; }
+.acc-alta .acc-ac { flex-basis: 100%; }

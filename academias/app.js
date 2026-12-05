@@ -42,7 +42,10 @@ function indexar() {
 /* ---------- permisos (la base los vuelve a comprobar) ---------- */
 const esDireccion = () => YO.rol === 'direccion';
 const esDueno = () => esDireccion() && !!YO.dueno;   // quien administra a los usuarios: uno solo, se marca en la base
-const puedeMateria = m => esDireccion() || (YO.rol === 'lider' && m.academia != null && m.academia === YO.academia);
+/* una persona puede tener varias academias; YO.academia es la primera */
+const misAcad = () => YO.academias || (YO.academia != null ? [YO.academia] : []);
+const esMia = id => id != null && misAcad().includes(id);
+const puedeMateria = m => esDireccion() || (YO.rol === 'lider' && esMia(m.academia));
 const puedeEntregables = m => puedeMateria(m) || YO.rol === 'profesor';
 const puedeResponsable = () => esDireccion() || YO.rol === 'lider';
 const no = ok => (ok ? '' : 'disabled');
@@ -327,7 +330,7 @@ function pintar() {
   const ah = acadHash(), abierto = navAcad || ah != null;
   const item = k => { const on = k === v || (k === 'resumen' && v in SUB), a = `<a href="#${k}" class="nav-i ${on ? 'activa' : ''}" title="${VISTAS[k]}" ${on && ah == null ? 'aria-current="page"' : ''}>${ico(k)}<span>${VISTAS[k]}</span>${k === 'resumen' && n ? `<span class="cuenta">${n}</span>` : ''}${k === 'sugerencias' && esDireccion() && sugNuevas() ? `<span class="cuenta">${sugNuevas()}</span>` : ''}</a>`;
     return k !== 'academias' ? a : `<div class="nav-g">${a}<button class="nav-ch" aria-expanded="${abierto}" aria-controls="nav-acad" aria-label="${abierto ? 'Ocultar' : 'Mostrar'} la lista de academias" onclick="abrirNavAcad()">${ico('flecha')}</button></div>
-      <div class="nav-sub" id="nav-acad" ${abierto ? '' : 'hidden'}>${D.academias.map(x => `<a href="#academia-${x.id}" class="${ah === x.id ? 'activa' : ''} ${YO.rol === 'lider' && YO.academia === x.id ? 'mia' : ''}" ${ah === x.id ? 'aria-current="page"' : ''}>${esc(x.nombre)}</a>`).join('')}</div>`; };
+      <div class="nav-sub" id="nav-acad" ${abierto ? '' : 'hidden'}>${D.academias.map(x => `<a href="#academia-${x.id}" class="${ah === x.id ? 'activa' : ''} ${YO.rol === 'lider' && esMia(x.id) ? 'mia' : ''}" ${ah === x.id ? 'aria-current="page"' : ''}>${esc(x.nombre)}</a>`).join('')}</div>`; };
   $('nav').innerHTML = grupos.map(g => `<div class="nav-s">${SEC_T[g[0]] ? `<p class="nav-t">${SEC_T[g[0]]}</p>` : ''}${g.map(item).join('')}</div>`).join('');
   $('ruta').innerHTML = [SEC_T[mio[0]], v in SUB ? SUB[v] : VISTAS[v], ah != null ? esc(A[ah].nombre) : ''].filter(Boolean).map((t, i, l) => (i === l.length - 1 ? `<b>${t}</b>` : `<span>${t}</span>`)).join('<i>/</i>');
   const real = YO_REAL || YO, rn = real.nombre || real.correo || '';
@@ -415,7 +418,7 @@ function irJunta(id) { selJunta = id; selActa = null; scrollTo(0, 0); if (locati
 function vInicio() {
   const lider = YO.rol === 'lider' && A[YO.academia] ? A[YO.academia] : null;
   const ahora = new Date().toISOString();
-  const cabe = j => !lider || j.academia_id == null || j.academia_id === YO.academia;   // un líder ve las generales y las de su academia
+  const cabe = j => !lider || j.academia_id == null || esMia(j.academia_id);   // un líder ve las generales y las de sus academias
   const liga = j => `<a href="javascript:irJunta(${j.id})">${esc(j.titulo)}</a>`;
   const bloque = (titulo, n, cuerpo, extra = '', id = '') => `<section class="bloque" ${id ? `id="${id}"` : ''}><h2>${titulo}${n != null ? ` <span class="gris">${n}</span>` : ''}</h2>${cuerpo}${extra}</section>`;
   const filaMat = m => { const f = faltantes(m);
@@ -424,7 +427,7 @@ function vInicio() {
 
   /* materias: las que imparte y, si es líder, las de su academia */
   const mias = matsVis().filter(m => imparto(m.clave));
-  const deAcad = lider ? matsVis().filter(m => m.academia === lider.id && !imparto(m.clave)) : [];
+  const deAcad = lider ? matsVis().filter(m => esMia(m.academia) && !imparto(m.clave)) : [];
   const lista = ms => `<ul class="lista mats">${ms.map(filaMat).join('')}</ul>`;
   const vacio = YO.rol === 'profesor' ? '<p class="gris">Ninguna materia te tiene como profesor. Tu líder de academia te asigna desde la ficha de la materia.</p>' : '';
   const bMias = mias.length || vacio ? bloque('Tus materias', mias.length || null, mias.length ? lista(mias) : vacio, '', 'b-mat') : '';
@@ -443,7 +446,7 @@ function vInicio() {
   const bAcu = abiertos.length ? bloque('Acuerdos abiertos', abiertos.length, `<ul class="lista">${abiertos.map(a => `<li>${esc(a.texto)}<span class="clave">${a.responsable ? esc(a.responsable) + ' · ' : ''}${a.fecha_limite ? 'para el ' + fecha(a.fecha_limite + 'T12:00', false) + ' · ' : ''}${liga(a.j)}</span></li>`).join('')}</ul>`, '', 'b-acu') : '';
 
   /* decisiones: Dirección ve todas; un líder, las de su academia */
-  const dec = esDireccion() || lider ? alertas().filter(a => a.grupo === 'decidir' && (!lider || a.academia === lider.id)) : [];
+  const dec = esDireccion() || lider ? alertas().filter(a => a.grupo === 'decidir' && (!lider || esMia(a.academia))) : [];
   const bDec = TRANSICION && (esDireccion() || lider) ? bloque('Por decidir', dec.length, dec.length
     ? `<ul class="lista">${dec.slice(0, 6).map(a => `<li><span class="regla">${esc(a.regla)}</span>${a.clave ? `${a.clave} ${enlaceMat(a.clave)} · ` : a.academia != null && !lider ? `${esc(A[a.academia].nombre)} · ` : ''}${esc(a.texto)}</li>`).join('')}</ul>`
     : '<p class="gris">Nada pendiente</p>', dec.length > 6 ? `<p class="chico" style="margin-top:12px"><a href="#alertas" onclick="filtroGrupo='decidir';filtroRegla=''">Ver las ${dec.length}</a></p>` : '') : '';
@@ -1008,7 +1011,7 @@ const porNombre = (x, y) => x.nombre.localeCompare(y.nombre, 'es');
 const profes = () => S.profesores || [];
 const miembros = id => (S.miembros || []).filter(x => x.academia_id === id).map(x => profes().find(p => p.id === x.profesor_id)).filter(Boolean).sort(porNombre);
 const academiasDe = pid => (S.miembros || []).filter(x => x.profesor_id === pid).map(x => x.academia_id).sort((x, y) => x - y);
-const puedeAcademia = id => TABLERO && (esDireccion() || (YO.rol === 'lider' && YO.academia === id));
+const puedeAcademia = id => TABLERO && (esDireccion() || (YO.rol === 'lider' && esMia(id)));
 const puedeAlta = () => TABLERO && (esDireccion() || (YO.rol === 'lider' && YO.academia != null));
 const lideresDe = a => a.lider.split(' y ').map(l => l.trim()).filter(Boolean);
 
@@ -1102,7 +1105,7 @@ function vAcademia(a) {
   const hora = f => new Date(f).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
   const liga = x => `<a href="javascript:irJunta(${x.id})">${esc(x.titulo)}</a>`;
   const hoyJ = d.js.find(juntaHoy), prox = d.proximas.find(x => x !== hoyJ);
-  const convoca = puedeConvocar() && (esDireccion() || YO.academia === a.id);
+  const convoca = puedeConvocar() && (esDireccion() || esMia(a.id));
   const sig = new Date(); sig.setMinutes(0, 0, 0); sig.setHours(sig.getHours() + 1);
   const tarjeta = m => { const cp = captura(m), ok = cp.every(x => x[1]), ps = imparten(m.clave), f = cp.filter(x => !x[1]).map(x => x[0].toLowerCase());
     return `<li><a class="sa-m ${ok ? '' : 'pend'}" href="javascript:abrir('${m.clave}')"><span class="sa-m1"><span>${cv(m.clave)}${m.semestre != null ? ' · sem. ' + m.semestre : ''}</span><span class="sa-pts" aria-hidden="true">${cp.map(x => `<i class="${x[1] ? 'on' : ''}"></i>`).join('')}</span></span>
@@ -2475,7 +2478,7 @@ let selJunta = null, fichaTab = null;   // fichaTab: pestaña elegida en la fich
 const estadoJunta = j => (j.cerrada ? `Cerrada · ${j.firmas.length} ${j.firmas.length === 1 ? 'firma' : 'firmas'}` : j.minuta || j.acuerdos.length ? 'Minuta en borrador' : 'Convocada');
 const puedeConvocar = () => esDireccion() || YO.rol === 'lider';
 const puedeMinuta = j => !j.cerrada && ['direccion', 'lider', 'profesor'].includes(YO.rol);
-const puedeReabrir = j => esDireccion() || (YO.rol === 'lider' && j.academia_id === YO.academia);
+const puedeReabrir = j => esDireccion() || (YO.rol === 'lider' && esMia(j.academia_id));
 const juntaSel = () => S.juntas.find(j => j.id === selJunta);
 
 async function convocar(ev) {
@@ -2651,7 +2654,7 @@ function convocados(j) {
     miembros(a.id).forEach(p => add(p.nombre, p.correo, 'Profesor'));
     for (const m of D.materias) if (m.academia === a.id) imparten(m.clave).forEach(x => add(x.nombre, x.correo, 'Profesor'));
     /* la lista de acceso (solo la ve Dirección) da el correo de líderes y profesores de la academia */
-    const us = USUARIOS.filter(u => u.academia_id === a.id && u.correo), ul = us.filter(u => u.rol === 'lider');
+    const us = USUARIOS.filter(u => acadsDe(u).includes(a.id) && u.correo), ul = us.filter(u => u.rol === 'lider');
     if (lideres.length === 1 && ul.length === 1) { const l = r.find(x => x.nombre === lideres[0]); if (l && !l.correo && !r.some(x => x.correo === ul[0].correo)) l.correo = ul[0].correo; }
     else ul.forEach(u => add('', u.correo, 'Líder de academia'));
     us.filter(u => u.rol === 'profesor').forEach(u => add('', u.correo, 'Profesor'));
@@ -2709,7 +2712,7 @@ function vJuntas() {
     <label class="campo"><span>Asunto</span><input type="text" name="titulo" required></label>
     <label class="campo"><span>Fecha y hora</span><input type="datetime-local" name="fecha" required></label>
     <label class="campo"><span>Lugar o liga</span><input type="text" name="lugar"></label>
-    <label class="campo"><span>Academia</span><select name="academia">${soloMia ? `<option value="${YO.academia}">${YO.academia} ${esc(A[YO.academia]?.nombre || '')}</option>` : opcionesAcad('', 'General: todas las academias')}</select></label>
+    <label class="campo"><span>Academia</span><select name="academia">${soloMia ? misAcad().map(id => `<option value="${id}">${id} ${esc(A[id]?.nombre || '')}</option>`).join('') : opcionesAcad('', 'General: todas las academias')}</select></label>
     <div class="controles" style="margin-top:18px"><button>Convocar</button><button type="button" class="suave" onclick="convocando=false;pintar()">Cancelar</button></div></form>` : ''}
   <section class="jts">
     <div class="pn-datos jt-datos">${dato(proximas.length, 'Convocadas')}${dato(firma.length, 'Por firmar', firma.length ? 'toca' : '')}${dato(abiertos.length, vencidos ? `Acuerdos abiertos · ${vencidos} ${vencidos === 1 ? 'vencido' : 'vencidos'}` : 'Acuerdos abiertos', vencidos ? 'tarde' : '')}${dato(sinCerrar, 'Minutas sin cerrar', sinCerrar ? 'toca' : '')}</div>
@@ -2950,25 +2953,41 @@ function vExportes() {
 }
 
 /* ---------- usuarios (solo Dirección) ---------- */
+const acadsDe = u => (u.academias && u.academias.length ? u.academias : u.academia_id != null ? [u.academia_id] : []);
 function vUsuarios() {
-  const acad = id => (A[id] ? `${id} ${esc(A[id].nombre)}` : '—');
-  const roles = v => Object.entries(ROLES).filter(([k]) => k !== 'pendiente').map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('');
+  const edita = esDueno();
+  const roles = v => Object.entries(ROLES).filter(([k]) => k !== 'pendiente' || v === 'pendiente').map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('');
+  const chips = (sel, cambia) => `<div class="acc-ac">${D.academias.map(a => `<label class="clave-op"><input type="checkbox" name="academia" value="${a.id}" ${sel.includes(a.id) ? 'checked' : ''} ${cambia ? 'onchange="accesoCambia(this)"' : ''}><span>${esc(a.nombre)}</span></label>`).join('')}</div>`;
   const entro = new Set(USUARIOS.map(u => u.correo));
+  const fila = (u, estado) => { const yo = u.correo === YO.correo, ac = acadsDe(u);
+    return `<tr data-c="${esc(u.correo)}"><td>${esc(u.correo)}</td>
+      <td>${edita && !yo && u.rol !== 'pendiente' ? `<select class="acc-rol" aria-label="Rol de ${esc(u.correo)}" onchange="accesoCambia(this)">${roles(u.rol)}</select>` : ROLES[u.rol]}</td>
+      <td>${edita && u.rol !== 'pendiente' ? chips(ac, true) : ac.length ? ac.map(id => esc(A[id]?.nombre || id)).join(' · ') : '—'}</td>
+      <td class="gris chico">${estado}${u.rol !== 'pendiente' && !yo ? ` · <a href="javascript:void 0" data-c="${esc(u.correo)}" onclick="retirar(this.dataset.c)">Retirar</a>` : ''}</td></tr>`; };
   return `<div class="encabezado"><h1>Usuarios</h1></div>
-  <form class="alta" onsubmit="invitar(event)"><input type="email" name="correo" required placeholder="correo@udem.edu">
-    <select name="rol">${roles('profesor')}</select><select name="academia">${opcionesAcad('', 'Sin academia')}</select><button>Dar acceso</button></form>
-  <table><thead><tr><th>Correo</th><th>Rol</th><th>Academia</th><th></th></tr></thead><tbody>
-  ${USUARIOS.map(u => `<tr><td>${esc(u.correo)}</td><td>${ROLES[u.rol]}</td><td>${acad(u.academia_id)}</td><td class="gris chico">${u.rol === 'pendiente' ? 'Sin acceso' : 'Activo'}${u.rol !== 'pendiente' && u.correo !== YO.correo ? ` · <a href="javascript:void 0" data-c="${esc(u.correo)}" onclick="retirar(this.dataset.c)">Retirar</a>` : ''}</td></tr>`).join('')}
-  ${INVITACIONES.filter(i => !entro.has(i.correo)).map(i => `<tr><td>${esc(i.correo)}</td><td>${ROLES[i.rol]}</td><td>${acad(i.academia_id)}</td><td class="gris chico">Aún no entra · <a href="javascript:void 0" data-c="${esc(i.correo)}" onclick="retirar(this.dataset.c)">Retirar</a></td></tr>`).join('')}
+  <form class="alta acc-alta" onsubmit="invitar(event)"><input type="email" name="correo" required placeholder="correo@udem.edu">
+    <select name="rol">${roles('profesor')}</select><button>Dar acceso</button>${chips([], false)}</form>
+  <table class="acc"><thead><tr><th>Correo</th><th>Rol</th><th>Academias</th><th></th></tr></thead><tbody>
+  ${USUARIOS.map(u => fila(u, u.rol === 'pendiente' ? 'Sin acceso' : 'Activo')).join('')}
+  ${INVITACIONES.filter(i => !entro.has(i.correo)).map(i => fila(i, 'Aún no entra')).join('')}
   </tbody></table>`;
 }
-async function invitar(ev) {
-  ev.preventDefault();
+const marcadas = el => [...el.querySelectorAll('input[name=academia]:checked')].map(x => +x.value);
+async function darAcceso(correo, rol, academias) {
   if (!esDueno()) return aviso('Solo el titular de la plataforma administra a los usuarios');
-  const f = ev.target, rol = f.rol.value, academia_id = f.academia.value === '' ? null : +f.academia.value;
-  if (rol === 'lider' && academia_id == null) return aviso('Un líder necesita academia');
-  await guardar(sb.from('invitaciones').upsert({ correo: f.correo.value.trim().toLowerCase(), rol, academia_id }));
+  if (rol === 'lider' && !academias.length) { aviso('Un líder necesita academia'); return pintar(); }
+  await guardar(sb.from('invitaciones').upsert({ correo, rol, academia_id: academias[0] ?? null, academias }));
   await cargarRemoto(); pintar();
+}
+function invitar(ev) {
+  ev.preventDefault();
+  const f = ev.target;
+  return darAcceso(f.correo.value.trim().toLowerCase(), f.rol.value, marcadas(f));
+}
+/* la lista se edita en su sitio: cambiar el rol o marcar una academia guarda al momento */
+function accesoCambia(el) {
+  const tr = el.closest('tr'), correo = tr.dataset.c, u = [...USUARIOS, ...INVITACIONES].find(x => x.correo === correo);
+  return darAcceso(correo, tr.querySelector('.acc-rol')?.value || u.rol, marcadas(tr));
 }
 async function retirar(correo) { if (!esDueno()) return; await guardar(sb.from('invitaciones').delete().eq('correo', correo)); await cargarRemoto(); pintar(); }
 
@@ -2989,9 +3008,10 @@ async function entrar(sesion) {
   if (YO_REAL) { sb = SB_REAL; YO_REAL = SB_REAL = null; }
   if (!sesion) { D = null; sel = null; $('ficha').hidden = true; document.body.classList.remove('con-ficha'); return pedirAcceso(RECHAZO); }
   const datos = traer(); datos.catch(() => {});   // las tablas viajan a la par de la consulta del rol; la base decide qué entrega
-  let { data } = await sb.from('usuarios').select('rol, academia_id, dueno').eq('id', sesion.user.id).maybeSingle();
+  let { data } = await sb.from('usuarios').select('rol, academia_id, academias, dueno').eq('id', sesion.user.id).maybeSingle();
+  if (!data) ({ data } = await sb.from('usuarios').select('rol, academia_id, dueno').eq('id', sesion.user.id).maybeSingle());   // base sin la lista de academias
   if (!data) ({ data } = await sb.from('usuarios').select('rol, academia_id').eq('id', sesion.user.id).maybeSingle());   // base sin la columna de dueño
-  YO = { rol: data?.rol || 'pendiente', dueno: !!data?.dueno, academia: data?.academia_id ?? null, correo: sesion.user.email, nombre: sesion.user.user_metadata?.full_name || '' };
+  YO = { rol: data?.rol || 'pendiente', dueno: !!data?.dueno, academia: data?.academia_id ?? null, academias: data ? acadsDe(data) : [], correo: sesion.user.email, nombre: sesion.user.user_metadata?.full_name || '' };
   if (YO.rol === 'pendiente') return puerta(`<h1>Acceso</h1><p>${esc(YO.correo)} no está en la lista de acceso. Pídelo a la Dirección de programa.</p><button class="suave" onclick="salir()">Salir</button>`);
   try { armar(await datos); pintar(); } catch (e) { puerta(`<h1>Sin conexión con la base</h1><p class="gris">${esc(e.message)}</p>`); }
 }
