@@ -2470,8 +2470,7 @@ function vPremios() {
         <ul class="prem-l">${sueltos.map(renglon).join('')}</ul>
         <p class="chico gris">Líguelos con «Editar» en la tabla.</p>
       </article>` : ''}
-    </section>
-    ${sin.length ? `<p class="chico gris prem-sin"><b>Sin premios ligados${premioAnio ? ' en ' + premioAnio : ''} (${sin.length}):</b> ${sin.map(o => esc(o.x.nombre)).join(' · ')}</p>` : ''}`;
+    </section>`;
   return `<div class="encabezado"><h1>Premios</h1><div class="acciones-acad">
       <span class="prem-v" role="group" aria-label="Vista"><button type="button" class="suave" aria-pressed="${premioVista === 'tabla'}" onclick="premioVista='tabla';pintar()">Tabla</button><button type="button" class="suave" aria-pressed="${premioVista === 'profes'}" onclick="premioVista='profes';premioEdita=null;pintar()">Por profesor</button></span>
       ${puedePremioAlta() && !premioNuevo ? `<button type="button" class="suave" onclick="premioNuevo=true;premioEdita=null;premioOrigen='';pintar();document.querySelector('.pef-form input')?.focus()">Nuevo premio</button>` : ''}
