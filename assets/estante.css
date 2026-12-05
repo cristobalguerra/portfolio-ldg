@@ -1,0 +1,111 @@
+/* ============================================================
+   ESTANTE DE TESIS (prototipo) · markup generado por assets/estante.js
+   Sin JS queda la lista de enlaces tal cual. Usa los tokens de ldvn.css.
+   Cada libro es su propia escena 3D: lomo al frente, portada al costado.
+   Al abrir, el volumen sale del estante y gira 90° para mostrar la portada.
+   ============================================================ */
+
+.estante{--est-h:300px;--est-dur:.5s;--est-pull:.42s;--est-lag:.08s;
+  position:relative;width:100%;margin:0;padding:0;list-style:none}
+
+/* ---- sin JS: lista simple ---- */
+.estante:not(.est-on){display:grid;gap:6px}
+.estante:not(.est-on) a{color:var(--ink);font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase}
+
+/* ---- con JS ---- */
+.estante.est-on{overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.estante.est-fade{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
+.est-stage{position:absolute;top:50%;left:50%;width:0;height:var(--est-h);margin-top:calc(var(--est-h) / -2)}
+.est-row{position:absolute;top:0;left:0;width:0;height:var(--est-h);margin:0;padding:0;list-style:none;
+  perspective:1600px;perspective-origin:0 50%}
+
+.est-book{position:absolute;top:0;left:0;width:var(--t);height:var(--est-h);z-index:1;
+  transform:translateX(calc(var(--x) + var(--pan,0px)));transform-style:preserve-3d;
+  transition:transform var(--est-dur) var(--ease)}
+.estante.is-dragging .est-book{transition:none}
+.est-book.is-open{z-index:3}
+.est-book.is-closing{z-index:2}
+
+/* botón plano que recibe la entrada: ocupa el lomo cerrado o la portada abierta */
+.est-hit{position:absolute;top:0;left:0;z-index:1;width:var(--t);height:var(--est-h);
+  margin:0;padding:0;border:0;background:transparent;cursor:pointer;outline:none}
+.est-book.is-open .est-hit{width:var(--c)}
+
+/* volumen: sale hacia el frente */
+.est-vol,.est-turn{position:absolute;top:0;left:0;display:block;width:var(--t);height:var(--est-h);
+  transform-style:preserve-3d;pointer-events:none}
+.est-vol{transform-origin:50% 100% 0;transition:transform var(--est-pull) var(--ease) var(--est-lag)}
+.est-book.is-open .est-vol{transform:translateZ(40px);transition-delay:0s}
+@media (hover:hover) and (pointer:fine){
+  .est-book:not(.is-open) .est-hit:hover + .est-vol{transform:translateY(-8px) translateZ(10px) rotateX(-5deg);transition-delay:0s}
+}
+
+/* giro: de lomo a portada, alrededor del centro del libro */
+.est-turn{transform-origin:calc(var(--t) / 2) 50% calc(var(--c) / -2);
+  transition:transform var(--est-dur) var(--ease)}
+.est-book.is-open .est-turn{
+  transform:translateX(calc((var(--c) - var(--t)) / 2)) translateZ(calc((var(--c) - var(--t)) / 2)) rotateY(-90deg);
+  transition-delay:var(--est-lag)}
+
+.est-spine,.est-cover{position:absolute;top:0;left:0;height:var(--est-h);overflow:hidden;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  background:var(--est-bg);color:var(--est-fg);box-shadow:inset 0 0 0 1px var(--est-edge)}
+.est-spine{width:var(--t);display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 0}
+.est-cover{width:var(--c);transform-origin:0 50%;transform:translateX(var(--t)) rotateY(90deg);
+  display:flex;flex-direction:column;justify-content:space-between;padding:18px}
+
+/* tonos de lomo: tablero, gris, papel y un solo amarillo */
+.est-book{--est-bg:#191919;--est-fg:#FFFFFF;--est-edge:rgba(255,255,255,.2)}
+.est-book[data-tono="tablero"]{--est-bg:#0C0C0C;--est-edge:rgba(255,255,255,.45)}
+.est-book[data-tono="papel"]{--est-bg:#F2F0EA;--est-fg:#0C0C0C;--est-edge:rgba(0,0,0,.25)}
+.est-book[data-tono="amarillo"]{--est-bg:#FFF500;--est-fg:#000000;--est-edge:rgba(0,0,0,.25)}
+
+.est-code{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+  writing-mode:vertical-rl;white-space:nowrap;opacity:.7;flex:none}
+.est-code::after{content:"";display:block;width:1px;height:14px;margin:10px auto 0;background:currentColor;opacity:.5}
+.est-title{font-family:var(--disp);font-stretch:62%;font-weight:800;font-size:17px;line-height:1;letter-spacing:.01em;
+  text-transform:uppercase;writing-mode:vertical-rl;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  min-height:0;flex:1}
+
+.est-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none}
+.est-cover b{position:relative;font-family:var(--disp);font-stretch:62%;font-weight:800;font-size:26px;line-height:.95;text-transform:uppercase}
+.est-cover i{position:relative;font-family:var(--mono);font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+
+/* sombra por ángulo: la cara de canto se oscurece y se aclara al quedar de frente */
+.est-spine::after,.est-cover::after{content:"";position:absolute;inset:0;background:#000;pointer-events:none;
+  transition:opacity var(--est-dur) var(--ease)}
+.est-spine::after{opacity:0}
+.est-cover::after{opacity:.5}
+.est-book.is-open .est-spine::after{opacity:.5;transition-delay:var(--est-lag)}
+.est-book.is-open .est-cover::after{opacity:0;transition-delay:var(--est-lag)}
+
+/* foco: se dibuja sobre las caras del libro, no sobre el botón plano */
+.est-hit:focus-visible + .est-vol .est-spine,
+.est-hit:focus-visible + .est-vol .est-cover{outline:2px solid var(--accent);outline-offset:3px}
+
+/* ---- ficha del libro abierto ---- */
+.est-ficha{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:6px 20px;
+  margin-top:8px;padding:14px 0;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line);
+  min-height:56px;font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+.est-ficha strong{font-family:var(--disp);font-stretch:62%;font-weight:800;font-size:1.25rem;letter-spacing:.01em;color:var(--ink)}
+.est-ficha .est-ficha-cod{color:var(--accent)}
+.est-ficha a{color:var(--ink);text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+.est-ficha a:hover{color:var(--accent)}
+.est-ficha-vacia{grid-column:1 / -1}
+@media (max-width:640px){
+  .est-ficha{grid-template-columns:1fr}
+}
+
+/* ---- movimiento reducido: el libro no gira; la portada aparece plana sobre el lomo ---- */
+@media (prefers-reduced-motion:reduce){
+  .est-book,.est-vol,.est-turn{transition:none}
+  .est-book .est-vol,.est-book.is-open .est-vol,
+  .est-book .est-turn,.est-book.is-open .est-turn{transform:none}
+  .est-cover{transform:none;opacity:0;transition:opacity .2s}
+  .est-book.is-open .est-cover{opacity:1}
+  .est-spine::after,.est-cover::after{display:none}
+}
+
+/* sección en showcase.html */
+.estante-sec{margin-bottom:clamp(48px,8vw,96px)}
