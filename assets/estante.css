@@ -61,7 +61,7 @@
 .est-book[data-tono="papel"]{--est-bg:#F2F0EA;--est-fg:#0C0C0C;--est-edge:rgba(0,0,0,.25)}
 .est-book[data-tono="amarillo"]{--est-bg:#FFF500;--est-fg:#000000;--est-edge:rgba(0,0,0,.25)}
 
-.est-code{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+.est-code{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
   writing-mode:vertical-rl;white-space:nowrap;opacity:.7;flex:none}
 .est-code::after{content:"";display:block;width:1px;height:14px;margin:10px auto 0;background:currentColor;opacity:.5}
 .est-title{font-family:var(--disp);font-stretch:62%;font-weight:800;font-size:17px;line-height:1;letter-spacing:.01em;
@@ -70,7 +70,7 @@
 
 .est-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none}
 .est-cover b{position:relative;font-family:var(--disp);font-stretch:62%;font-weight:800;font-size:26px;line-height:.95;text-transform:uppercase}
-.est-cover i{position:relative;font-family:var(--mono);font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.est-cover i{position:relative;font-family:var(--mono);font-style:normal;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
 
 /* sombra por ángulo: la cara de canto se oscurece y se aclara al quedar de frente */
 .est-spine::after,.est-cover::after{content:"";position:absolute;inset:0;background:#000;pointer-events:none;
@@ -87,7 +87,7 @@
 /* ---- ficha del libro abierto ---- */
 .est-ficha{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:6px 20px;
   margin-top:8px;padding:14px 0;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line);
-  min-height:61px;font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+  min-height:61px;font-family:var(--mono);font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
 .est-ficha strong{font-family:var(--disp);font-stretch:62%;font-weight:800;font-size:1.25rem;letter-spacing:.01em;color:var(--ink)}
 .est-ficha .est-ficha-cod{color:var(--accent)}
 .est-ficha a{color:var(--ink);text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
