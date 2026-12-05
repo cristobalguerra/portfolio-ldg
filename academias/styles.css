@@ -2001,6 +2001,12 @@ header.acta-firma { justify-content: flex-end; }
 .rv-x b { font-weight: 700; }
 .rv-x .gris { color: #5F5D57; }
 
+/* materia seleccionada: se rellena de amarillo en lugar de delinearse */
+.mat.sel, .mat.sel:hover { background: var(--amarillo); color: #000; border-color: var(--amarillo); box-shadow: none; }
+.mat.sel .meta { color: #2a2a2a; }
+.mat.sel .etq-m { border-top-color: rgba(0, 0, 0, .3); color: #000; }
+.mat.sel .nv i { border-color: #000; } .mat.sel .nv i.on { background: #000; }
+
 /* insignia sobre retrato (app.js: insignia): amarilla = firmó; verde (.rt-vivo) = conectado ahora */
 .rt-ok { position: relative; display: inline-flex; flex: none; }
 .rt-v { position: absolute; top: -5px; right: -6px; width: 18px; height: 18px; pointer-events: none; }
@@ -2023,7 +2029,7 @@ header.acta-firma { justify-content: flex-end; }
     --tinta: #F2F0EA; --gris: #A29F97; --linea: #3A3833;
     --atencion: #E8573A; --sobre-tinta: #0C0C0C;
   }
-  .acta, .rv-hojas, .rv:fullscreen, .rv.fs, .previa, .mat.estudio, .tocas > .toca {
+  .acta, .rv-hojas, .rv:fullscreen, .rv.fs, .previa, .mat.estudio, .mat.sel, .tocas > .toca {
     color-scheme: light;
     --fondo: #F2F0EA; --sutil: #E6E3DA; --campo: #FBFAF6;
     --tinta: #111111; --gris: #5F5D57; --linea: #CFCCC2;
