@@ -1031,7 +1031,8 @@ main:has(> .ats), main:has(> .tablero) { max-width: none; }
 /* ---------- PEF · evaluación ----------
    Un color por cada parte de la calificación (los tres parciales, CENEVAL, Ticket to Fly): el mismo en la barra, en su renglón y en la tabla del periodo.
    El amarillo queda para una sola cosa: lo que le toca llenar a quien mira. */
-:root { --c-p1: #2D5BFF; --c-p2: #7A3FF2; --c-final: #D6249F; --c-ceneval: #0A9B62; --c-ticket: #D9530B; --si: #087A4D; }
+/* los tres parciales son una familia: la misma tinta, cada vez más llena; CENEVAL y Ticket conservan su matiz */
+:root { --c-p1: color-mix(in srgb, var(--tinta) 42%, var(--fondo)); --c-p2: color-mix(in srgb, var(--tinta) 68%, var(--fondo)); --c-final: var(--tinta); --c-ceneval: #0A9B62; --c-ticket: #D9530B; --si: #087A4D; }
 .c-p1 { --c: var(--c-p1); } .c-p2 { --c: var(--c-p2); } .c-final { --c: var(--c-final); } .c-ceneval { --c: var(--c-ceneval); } .c-ticket { --c: var(--c-ticket); }
 .ev-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 8px; flex: none; }
 .ev-estado { background: var(--sutil); padding: 11px 14px; margin: 0 0 10px; font-size: .98rem; }
