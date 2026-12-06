@@ -1,0 +1,135 @@
+/* ============ Hojas de /estudiantes/ con el lenguaje de /academias/ ============
+   Papel #F2F0EA, tinta, una sola familia (SF Pro; fuera de Apple, Archivo), etiquetas chicas en gris,
+   tarjetas de campo claro con radio, botones de tinta. Se carga después de espacio.css y ldvn.css.
+   La barra del sitio y el pie siguen en negro. */
+body.papel{
+  --fondo:#F2F0EA;--sutil:#E6E3DA;--campo:#FBFAF6;--tinta:#111;--gris:#5F5D57;--linea:#CFCCC2;
+  --atencion:#B3361B;--borde-control:#7D7A73;--amarillo:#FFF500;--r-s:10px;--r-m:14px;--r-l:18px;
+  --texto:-apple-system,BlinkMacSystemFont,"SF Pro Text","Archivo","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --titulo:-apple-system,BlinkMacSystemFont,"SF Pro Display","Archivo","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:var(--fondo);
+}
+body.papel footer{background:#0C0C0C}
+body.papel main.hoja{
+  --ink:var(--tinta);--ink-soft:var(--gris);--ink-dim:var(--gris);--line:var(--linea);--accent:var(--tinta);
+  color:var(--tinta);font-family:var(--texto);font-size:15px;line-height:1.5;letter-spacing:-.011em;
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums lining-nums;
+  max-width:1080px;padding-top:clamp(28px,4vw,44px);
+}
+body.papel main.hoja.ancha{max-width:1320px}
+body.papel .hoja b,body.papel .hoja strong{font-weight:600}
+
+/* cabecera */
+body.papel .hoja .volver{font-family:var(--texto);font-size:.86rem;text-transform:none;letter-spacing:-.008em;margin-bottom:18px}
+body.papel .hoja .volver a{color:var(--gris)}
+body.papel .hoja .volver a:hover{color:var(--tinta)}
+body.papel .hoja .cabeza{margin-bottom:clamp(26px,3.5vw,38px);align-items:flex-end}
+body.papel .hoja .cabeza h1{
+  font-family:var(--titulo) !important;font-size:clamp(1.9rem,5vw,2.66rem);font-weight:700;font-stretch:100%;
+  text-transform:none;letter-spacing:-.028em;line-height:1.06;text-wrap:balance;
+}
+body.papel .hoja .bajada{color:var(--gris);margin-top:8px}
+body.papel .hoja .sesion{font-family:var(--texto);font-size:.86rem;color:var(--gris);letter-spacing:-.008em}
+body.papel .hoja .sesion a{color:var(--tinta);text-transform:none;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--linea)}
+body.papel .hoja .sesion a:hover{text-decoration-color:currentColor}
+
+/* bloques: título con filete de tinta, contenido debajo */
+body.papel .hoja section{display:block;border-top:0;padding:0;margin-bottom:44px}
+body.papel .hoja section > h2{
+  position:static;font-family:var(--titulo) !important;font-size:1.12rem;font-weight:600;font-stretch:100%;
+  text-transform:none;letter-spacing:-.018em;line-height:1.25;
+  padding-bottom:9px;border-bottom:1px solid var(--tinta);margin-bottom:18px;
+}
+body.papel .hoja section > * + *{margin-top:14px}
+body.papel .hoja section > h2 + *{margin-top:0}
+body.papel .hoja section p{color:var(--tinta);max-width:68ch}
+body.papel .hoja section a:not(.btn){text-decoration-thickness:1px;text-decoration-color:var(--linea)}
+body.papel .hoja section a:not(.btn):hover{color:inherit;text-decoration-color:currentColor}
+body.papel .hoja h3{font-family:var(--titulo);font-size:1rem;font-weight:600;font-stretch:100%;letter-spacing:-.014em;text-transform:none}
+
+/* botones de tinta */
+body.papel .hoja .btn,
+body.papel .hoja button:not(.adm-fila):not(#salir){
+  display:inline-block;background:var(--tinta);color:#fff;border:1px solid var(--tinta);border-radius:var(--r-s);
+  padding:8px 15px;font-family:var(--texto);font-size:.9rem;font-weight:500;text-transform:none;letter-spacing:-.008em;cursor:pointer;
+}
+body.papel .hoja .btn:hover,
+body.papel .hoja button:not(.adm-fila):not(#salir):hover{background:#333;border-color:#333;color:#fff}
+body.papel .hoja button.suave:not(#salir),
+body.papel .hoja #salir{background:var(--fondo);color:var(--tinta);border:1px solid var(--linea);border-radius:var(--r-s);padding:5px 11px;font-family:var(--texto);font-size:.82rem;font-weight:500;text-transform:none;letter-spacing:-.008em;cursor:pointer}
+body.papel .hoja button.suave:not(#salir):hover,
+body.papel .hoja #salir:hover{background:var(--fondo);border-color:var(--tinta);color:var(--tinta)}
+
+/* etiqueta y valor */
+body.papel .hoja .pares > div{grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:4px 28px;padding:11px 0;border-top:0;border-bottom:1px solid var(--linea)}
+body.papel .hoja .pares > div:first-child{padding-top:11px}
+body.papel .hoja section > :not(h2) + .pares > div:first-child{border-top:1px solid var(--linea)}
+body.papel .hoja .pares dt{font-family:var(--texto);font-size:.86rem;font-weight:400;text-transform:none;letter-spacing:-.008em;color:var(--gris);padding-top:1px}
+body.papel .hoja .pares dd{color:var(--tinta);min-width:0;overflow-wrap:anywhere}
+body.papel .hoja .datos{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:auto;padding-top:14px;border-top:1px solid var(--linea)}
+body.papel .hoja .datos dt{font-family:var(--texto);font-size:.8rem;font-weight:400;text-transform:none;letter-spacing:-.008em;color:var(--gris);margin:0}
+body.papel .hoja .datos > div{min-width:0}
+body.papel .hoja .optativas li{min-width:0}
+body.papel .hoja .datos dd{overflow-wrap:anywhere;font-size:.95rem;font-weight:600;color:var(--tinta)}
+
+/* listas, pasos, tabla, agenda */
+body.papel .hoja .lista{gap:0}
+body.papel .hoja .lista li{padding:9px 0;border-bottom:1px solid var(--linea)}
+body.papel .hoja .lista li::before{display:none}
+body.papel .hoja .pasos{gap:0}
+body.papel .hoja .pasos li{grid-template-columns:30px minmax(0,1fr);padding:14px 0;border-bottom:1px solid var(--linea)}
+body.papel .hoja .pasos li::before{content:counter(p);font-family:var(--texto);font-size:.95rem;font-weight:600;color:var(--gris);padding-top:0}
+body.papel .hoja table{font-size:.95rem}
+body.papel .hoja th{font-family:var(--texto);font-size:.8rem;text-transform:none;letter-spacing:-.008em;color:var(--gris);border-bottom-color:var(--tinta)}
+body.papel .hoja th,body.papel .hoja td{border-bottom-color:var(--linea)}
+body.papel .hoja thead th{border-bottom-color:var(--tinta)}
+body.papel .hoja .agenda li{padding:12px 0;border-top:0;border-bottom:1px solid var(--linea)}
+body.papel .hoja .agenda time,body.papel .hoja .agenda .tipo{font-family:var(--texto);font-size:.86rem;text-transform:none;color:var(--gris);padding-top:0}
+body.papel .hoja .falta{font-family:var(--texto);font-size:.9rem;color:var(--atencion) !important;border:0;padding:0}
+
+/* optativas: tarjetas como las de Academias */
+body.papel .hoja .optativas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;counter-reset:none}
+body.papel .hoja .optativas li{
+  display:flex;flex-direction:column;gap:10px;padding:22px 22px 18px;
+  background:var(--campo);border:1px solid var(--linea);border-radius:var(--r-l);
+}
+body.papel .hoja .optativas li:first-child{border-top:1px solid var(--linea);padding-top:22px}
+body.papel .hoja .optativas li:last-child{padding-bottom:18px}
+body.papel .hoja .optativas li::before{content:none}
+body.papel .hoja .optativas .sobre{font-size:.82rem;color:var(--gris);max-width:none;line-height:1.35}
+body.papel .hoja .optativas h3{font-size:1.3rem;font-weight:600;letter-spacing:-.02em;line-height:1.18;text-wrap:balance;margin-bottom:2px}
+body.papel .hoja .optativas p{font-size:.95rem;color:var(--tinta);max-width:none}
+body.papel .hoja .optativas p.mas{color:var(--gris)}
+body.papel .hoja .optativas .btn{align-self:flex-start;margin-top:2px}
+@media(max-width:820px){body.papel .hoja .optativas{grid-template-columns:1fr}}
+
+/* solicitudes */
+body.papel .demo{font-family:var(--texto);font-size:.86rem;color:var(--tinta);background:var(--sutil);border-radius:var(--r-s);padding:7px 12px}
+body.papel .campo > span{font-family:var(--texto);font-size:.82rem;text-transform:none;letter-spacing:-.008em;color:var(--gris)}
+body.papel .campo input,body.papel .campo select,body.papel .campo textarea{
+  background:var(--fondo);color:var(--tinta);border:1px solid var(--borde-control);border-radius:var(--r-s);padding:8px 10px;font-size:1rem;letter-spacing:-.008em;
+}
+body.papel .campo input:focus,body.papel .campo select:focus,body.papel .campo textarea:focus{outline:2px solid var(--tinta);outline-offset:1px;border-color:var(--borde-control)}
+body.papel .sol-form{max-width:680px}
+body.papel .marca input{accent-color:var(--tinta)}
+body.papel .hoja .nota{font-size:.9rem;color:var(--gris)}
+body.papel .estado{font-family:var(--texto);font-size:.8rem;font-weight:500;text-transform:none;letter-spacing:-.008em;padding:2px 8px;border:0;border-radius:6px;background:var(--sutil);color:var(--tinta)}
+body.papel .e-recibida{background:var(--amarillo);color:#111}
+body.papel .e-revision{background:var(--tinta);color:#fff}
+body.papel .e-falta{background:rgba(179,54,27,.12);color:var(--atencion)}
+body.papel .e-resuelta,body.papel .e-rechazada{background:var(--sutil);color:var(--gris)}
+body.papel .sol-lista li{padding:12px 0;border-top:0;border-bottom:1px solid var(--linea)}
+body.papel .sol-lista li:first-child{padding-top:12px;border-top:1px solid var(--linea)}
+body.papel .sol-c span:not(.estado){color:var(--gris)}
+body.papel .sol-c time,body.papel .adm-fila time{font-family:var(--texto);font-size:.86rem;text-transform:none;color:var(--gris)}
+body.papel .hoja section p.sol-nota{border-left:2px solid var(--tinta)}
+body.papel .hoja .adm-tabs{gap:0}
+body.papel .hoja .adm-tabs button:not(#salir){background:var(--fondo);color:var(--gris);border:1px solid var(--linea);border-radius:0;margin-left:-1px;padding:6px 12px;font-size:.86rem}
+body.papel .hoja .adm-tabs button:not(#salir):first-child{border-radius:var(--r-s) 0 0 var(--r-s);margin-left:0}
+body.papel .hoja .adm-tabs button:not(#salir):last-child{border-radius:0 var(--r-s) var(--r-s) 0}
+body.papel .hoja .adm-tabs button:not(#salir):hover{background:var(--fondo);color:var(--tinta);border-color:var(--linea)}
+body.papel .hoja .adm-tabs button[aria-pressed="true"]:not(#salir){background:var(--tinta);color:#fff;border-color:var(--tinta);position:relative}
+body.papel .adm-fila{color:var(--tinta);padding:12px 0}
+body.papel .adm-fila:hover{background:var(--sutil)}
+body.papel .adm-pie span{font-family:var(--texto);font-size:.82rem;color:var(--gris)}
+body.papel .hoja .adm-tabs button:not(#salir){gap:6px}
