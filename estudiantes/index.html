@@ -9,7 +9,7 @@
 <link rel="icon" href="/assets/favicon.svg?v=5" type="image/svg+xml">
 <link rel="icon" href="/assets/favicon-32.png?v=5" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/assets/favicon-180.png?v=5">
-<link rel="stylesheet" href="/assets/espacio.css?v=20261205c">
+<link rel="stylesheet" href="/assets/espacio.css?v=20261205d">
 <link rel="stylesheet" href="/assets/ldvn.css?v=20261205b">
 <script>document.documentElement.classList.add('js','egel-locked');</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" integrity="sha384-sEVIly94UBRLKWdkYoPpSG7GD/e79YHMrxVyZaOk712Ga7+EAw6w1EFi+xBzBdd+" crossorigin="anonymous"></script>
@@ -59,58 +59,71 @@
     <h1 class="display">Estudiantes</h1>
     <p class="sesion"><span id="quien"></span><button type="button" id="salir">Salir</button></p>
   </div>
-  <ul class="puertas">
-    <li><a href="/avance.html">
-      <h2 class="display">Mi Avance</h2>
-      <span class="ir" aria-hidden="true">Abrir →</span>
-      <p>Los créditos que llevas y los que faltan para egresar.</p>
-    </a></li>
-    <li><a href="/LDVN/">
-      <h2 class="display">Plan LDVN 2027</h2>
-      <span class="ir" aria-hidden="true">Abrir →</span>
-      <p>La malla del nuevo plan, semestre por semestre.</p>
-    </a></li>
-    <li><a href="/pef.html">
-      <h2 class="display">Guía PEF</h2>
-      <span class="ir" aria-hidden="true">Abrir →</span>
-      <p>Entregas, sesiones y rúbrica del Programa de Evaluación Final.</p>
-    </a></li>
-    <li><a href="/egel.html">
-      <h2 class="display">EGEL Plus</h2>
-      <span class="ir" aria-hidden="true">Abrir →</span>
-      <p>Simulador y material de estudio para el examen de egreso.</p>
-    </a></li>
-    <li><a href="/estudiantes/solicitudes/">
-      <h2 class="display">Solicitudes</h2>
-      <span class="ir" aria-hidden="true">Abrir →</span>
-      <p>Prerrequisitos y bajas de materia, con seguimiento.</p>
-    </a></li>
-    <li><a href="/estudiantes/citas/">
-      <h2 class="display">Citas</h2>
-      <span class="ir" aria-hidden="true">Abrir →</span>
-      <p>Reserva 15 minutos con la dirección del programa.</p>
-    </a></li>
-    <li><a href="/estudiantes/calendario/">
-      <h2 class="display">Calendario</h2>
-      <span class="ir" aria-hidden="true">Abrir →</span>
-      <p>Open studios, viajes y eventos.</p>
-    </a></li>
-    <li><a href="/estudiantes/intercambio/">
-      <h2 class="display">Intercambio</h2>
-      <span class="ir" aria-hidden="true">Abrir →</span>
-      <p>Pasos, formato y materias que ya se han revalidado.</p>
-    </a></li>
-    <li><a href="/estudiantes/practicas/">
-      <h2 class="display">Prácticas</h2>
-      <span class="ir" aria-hidden="true">Abrir →</span>
-      <p>Dónde hacerlas y cómo se acreditan.</p>
-    </a></li>
-    <li><a href="/estudiantes/periodo/">
-      <h2 class="display">Este periodo</h2>
-      <span class="ir" aria-hidden="true">Abrir →</span>
-      <p>Fechas, optativas y trámites de Primavera 2027.</p>
-    </a></li>
-  </ul>
+  <section class="grupo" aria-labelledby="g0">
+    <h2 class="rot" id="g0">Trámites</h2>
+    <ul class="puertas">
+      <li><a href="/estudiantes/solicitudes/">
+        <h3 class="display">Solicitudes</h3>
+        <span class="ir" aria-hidden="true">Abrir →</span>
+        <p>Prerrequisitos y bajas de materia, con seguimiento.</p>
+      </a></li>
+      <li><a href="/estudiantes/citas/">
+        <h3 class="display">Citas</h3>
+        <span class="ir" aria-hidden="true">Abrir →</span>
+        <p>Reserva 15 minutos con la dirección del programa.</p>
+      </a></li>
+      <li><a href="/estudiantes/periodo/">
+        <h3 class="display">Este periodo</h3>
+        <span class="ir" aria-hidden="true">Abrir →</span>
+        <p>Fechas, optativas y trámites de Primavera 2027.</p>
+      </a></li>
+    </ul>
+  </section>
+  <section class="grupo" aria-labelledby="g1">
+    <h2 class="rot" id="g1">Tu carrera</h2>
+    <ul class="puertas">
+      <li><a href="/avance.html">
+        <h3 class="display">Mi Avance</h3>
+        <span class="ir" aria-hidden="true">Abrir →</span>
+        <p>Los créditos que llevas y los que faltan para egresar.</p>
+      </a></li>
+      <li><a href="/LDVN/">
+        <h3 class="display">Plan LDVN 2027</h3>
+        <span class="ir" aria-hidden="true">Abrir →</span>
+        <p>La malla del nuevo plan, semestre por semestre.</p>
+      </a></li>
+      <li><a href="/pef.html">
+        <h3 class="display">Guía PEF</h3>
+        <span class="ir" aria-hidden="true">Abrir →</span>
+        <p>Entregas, sesiones y rúbrica del Programa de Evaluación Final.</p>
+      </a></li>
+      <li><a href="/egel.html">
+        <h3 class="display">EGEL Plus</h3>
+        <span class="ir" aria-hidden="true">Abrir →</span>
+        <p>Simulador y material de estudio para el examen de egreso.</p>
+      </a></li>
+    </ul>
+  </section>
+  <section class="grupo" aria-labelledby="g2">
+    <h2 class="rot" id="g2">Vida LDG</h2>
+    <ul class="puertas">
+      <li><a href="/estudiantes/calendario/">
+        <h3 class="display">Calendario</h3>
+        <span class="ir" aria-hidden="true">Abrir →</span>
+        <p>Open studios, viajes y eventos.</p>
+      </a></li>
+      <li><a href="/estudiantes/intercambio/">
+        <h3 class="display">Intercambio</h3>
+        <span class="ir" aria-hidden="true">Abrir →</span>
+        <p>Pasos, formato y materias que ya se han revalidado.</p>
+      </a></li>
+      <li><a href="/estudiantes/practicas/">
+        <h3 class="display">Prácticas</h3>
+        <span class="ir" aria-hidden="true">Abrir →</span>
+        <p>Dónde hacerlas y cómo se acreditan.</p>
+      </a></li>
+    </ul>
+  </section>
 </main>
 
 <footer class="pie">
