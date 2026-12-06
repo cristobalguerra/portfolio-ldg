@@ -210,7 +210,7 @@ html:not(.cerrado) .puerta{display:none}
 .adm-lista li{border-top:1px solid var(--line)}
 .adm-lista li:last-child{border-bottom:1px solid var(--line)}
 .adm-fila{
-  width:100%;display:grid;grid-template-columns:130px minmax(0,1.3fr) 90px minmax(0,2fr) 70px;gap:6px 16px;align-items:center;
+  width:100%;display:grid;grid-template-columns:130px minmax(0,1.3fr) 90px minmax(0,2fr) 130px 70px;gap:6px 16px;align-items:center;
   background:none;border:0;color:var(--ink);font:inherit;text-align:left;padding:16px 0;cursor:pointer;
 }
 .adm-fila:hover b{color:var(--accent)}

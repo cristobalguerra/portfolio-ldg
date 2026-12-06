@@ -222,3 +222,8 @@ body.papel .hoja a:focus-visible,body.papel .hoja button:focus-visible,body.pape
   body.papel .hoja *,body.papel .hoja *::after{transition:none !important}
   body.papel .hoja.portada .puertas a:hover{transform:none}
 }
+
+/* responsable de cada solicitud, en la lista de coordinación */
+body.papel .adm-fila .resp{color:#fff;font-weight:600;font-size:.9rem}
+body.papel .adm-fila .resp.sin{color:var(--atencion);font-weight:500}
+body.papel .adm-barra .campo.en-linea select{background:var(--sup2);border:0;border-radius:980px;padding:7px 12px;font-size:.9rem}

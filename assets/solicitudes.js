@@ -6,6 +6,8 @@
 (function(){
   'use strict';
   var ADMINS = ['cristobal.guerra@udem.edu','rosa.quiroz@udem.edu','elena.degasperin@udem.edu'];
+  /* quién de la coordinación lleva cada solicitud: se guarda el correo, se muestra el nombre */
+  var NOMBRES = { 'cristobal.guerra@udem.edu':'Cristóbal', 'rosa.quiroz@udem.edu':'Rosy', 'elena.degasperin@udem.edu':'Elena' };
   var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
   var ESTADOS = { recibida:'Recibida', revision:'En revisión', falta:'Falta algo', resuelta:'Resuelta', rechazada:'No procede' };
   var ABIERTAS = ['recibida','revision','falta'];
@@ -112,20 +114,23 @@
     $('quien').textContent = u.email;
     var caja = $('adm');
     if(!esAdmin(u)){ caja.innerHTML = '<p class="vacio">Esta vista es de la coordinación del programa.</p>'; return; }
-    var todas = [], fEstado = 'abiertas', fTipo = '', abierta = null;
-    var pasa = function(x){ return (!fTipo || x.tipo === fTipo) && (fEstado === 'todas' || (fEstado === 'abiertas' ? ABIERTAS.indexOf(x.estado) >= 0 : x.estado === fEstado)); };
+    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, yo = (u.email || '').toLowerCase();
+    var pasaResp = function(x){ return !fResp || (fResp === '-' ? !x.responsable : x.responsable === fResp); };
+    var pasa = function(x){ return (!fTipo || x.tipo === fTipo) && pasaResp(x) && (fEstado === 'todas' || (fEstado === 'abiertas' ? ABIERTAS.indexOf(x.estado) >= 0 : x.estado === fEstado)); };
     function pinta(){
-      var n = function(f){ return todas.filter(function(x){ return (!fTipo || x.tipo === fTipo) && f(x); }).length; };
+      var n = function(f){ return todas.filter(function(x){ return (!fTipo || x.tipo === fTipo) && pasaResp(x) && f(x); }).length; };
       var tabs = [['abiertas','Por atender', n(function(x){ return ABIERTAS.indexOf(x.estado) >= 0; })]].concat(Object.keys(ESTADOS).map(function(k){ return [k, ESTADOS[k], n(function(x){ return x.estado === k; })]; })).concat([['todas','Todas', n(function(){ return true; })]]);
       var xs = todas.filter(pasa);
       caja.innerHTML = '<div class="adm-barra"><div class="adm-tabs" role="group" aria-label="Filtrar por estado">' + tabs.map(function(t){ return '<button type="button" data-e="' + t[0] + '" aria-pressed="' + (fEstado === t[0]) + '">' + esc(t[1]) + '<span>' + t[2] + '</span></button>'; }).join('') + '</div>'
         + '<label class="campo en-linea"><span>Tipo</span><select id="adm-tipo"><option value="">Todos</option>' + Object.keys(TIPOS).map(function(k){ return '<option value="' + k + '"' + (fTipo === k ? ' selected' : '') + '>' + esc(TIPOS[k].nombre) + '</option>'; }).join('') + '</select></label>'
+        + '<label class="campo en-linea"><span>Responsable</span><select id="adm-resp"><option value="">Todos</option><option value="' + esc(yo) + '"' + (fResp === yo ? ' selected' : '') + '>Yo</option><option value="-"' + (fResp === '-' ? ' selected' : '') + '>Sin responsable</option>' + ADMINS.filter(function(c){ return c !== yo; }).map(function(c){ return '<option value="' + c + '"' + (fResp === c ? ' selected' : '') + '>' + esc(NOMBRES[c]) + '</option>'; }).join('') + '</select></label>'
         + '<button type="button" class="suave" id="adm-csv">Descargar CSV</button></div>'
         + (xs.length ? '<ul class="adm-lista">' + xs.map(function(x){
             var ab = abierta === x.id;
-            return '<li class="' + (ab ? 'abierta' : '') + '"><button type="button" class="adm-fila" data-id="' + esc(x.id) + '" aria-expanded="' + ab + '">' + chip(x.estado) + '<b>' + esc(x.nombre) + '</b><span>' + esc(x.matricula) + '</span><span>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + ' · ' + esc((x.datos || {}).materia || '') + '</span><time>' + dia(x.creado) + '</time></button>'
+            return '<li class="' + (ab ? 'abierta' : '') + '"><button type="button" class="adm-fila" data-id="' + esc(x.id) + '" aria-expanded="' + ab + '">' + chip(x.estado) + '<b>' + esc(x.nombre) + '</b><span>' + esc(x.matricula) + '</span><span>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + ' · ' + esc((x.datos || {}).materia || '') + '</span><span class="resp' + (x.responsable ? '' : ' sin') + '">' + esc(x.responsable ? (NOMBRES[x.responsable] || x.responsable) : 'Sin responsable') + '</span><time>' + dia(x.creado) + '</time></button>'
               + (ab ? '<div class="adm-det"><dl class="pares"><div><dt>Correo</dt><dd><a href="mailto:' + esc(x.correo) + '">' + esc(x.correo) + '</a></dd></div><div><dt>Semestre</dt><dd>' + esc(x.semestre || '') + '</dd></div></dl>' + datos(x)
                 + '<form class="adm-form" data-id="' + esc(x.id) + '"><label class="campo"><span>Estado</span><select name="estado">' + Object.keys(ESTADOS).map(function(k){ return '<option value="' + k + '"' + (x.estado === k ? ' selected' : '') + '>' + esc(ESTADOS[k]) + '</option>'; }).join('') + '</select></label>'
+                + '<label class="campo"><span>Responsable</span><select name="responsable"><option value="">Sin responsable</option>' + ADMINS.map(function(c){ return '<option value="' + c + '"' + ((x.responsable || yo) === c ? ' selected' : '') + '>' + esc(NOMBRES[c]) + '</option>'; }).join('') + '</select></label>'
                 + '<label class="campo"><span>Nota para el alumno</span><textarea name="nota" rows="3" maxlength="1500">' + esc(x.nota || '') + '</textarea></label>'
                 + '<p class="adm-pie"><button>Guardar</button>' + (x.atendio ? '<span>Última atención: ' + esc(x.atendio) + ' · ' + dia(x.actualizado) + '</span>' : '') + '</p></form></div>' : '') + '</li>'; }).join('') + '</ul>'
           : '<p class="vacio">Ninguna con ese filtro.</p>');
@@ -136,16 +141,16 @@
       else if(t.classList.contains('adm-fila')){ abierta = abierta === t.dataset.id ? null : t.dataset.id; pinta(); }
       else if(t.id === 'adm-csv') csv(todas.filter(pasa));
     });
-    caja.addEventListener('change', function(ev){ if(ev.target.id === 'adm-tipo'){ fTipo = ev.target.value; pinta(); } });
+    caja.addEventListener('change', function(ev){ if(ev.target.id === 'adm-tipo'){ fTipo = ev.target.value; pinta(); } else if(ev.target.id === 'adm-resp'){ fResp = ev.target.value; abierta = null; pinta(); } });
     caja.addEventListener('submit', function(ev){
       ev.preventDefault(); var f = ev.target;
-      store.actualizar(f.dataset.id, { estado: f.estado.value, nota: f.nota.value.trim(), atendio: u.email, actualizado: new Date().toISOString() })
+      store.actualizar(f.dataset.id, { estado: f.estado.value, responsable: f.responsable.value || null, nota: f.nota.value.trim(), atendio: u.email, actualizado: new Date().toISOString() })
         .catch(function(){ alert('No se pudo guardar.'); });
     });
     store.todas(function(xs){ todas = xs; pinta(); }, function(){ caja.innerHTML = '<p class="vacio">No se pudieron cargar las solicitudes. Revisa que las reglas de la base estén publicadas.</p>'; });
   }
   function csv(xs){
-    var cols = ['creado','estado','tipo','nombre','matricula','correo','semestre','motivo','materia','requisito','profesor','clase','beca','detalle','nota','atendio'];
+    var cols = ['creado','estado','tipo','nombre','matricula','correo','semestre','motivo','materia','requisito','profesor','clase','beca','detalle','nota','responsable','atendio'];
     var q = function(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
     var filas = [cols.join(',')].concat(xs.map(function(x){ return cols.map(function(c){ return q(c in x ? x[c] : (x.datos || {})[c]); }).join(','); }));
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + filas.join('\n')], { type: 'text/csv' })); a.download = 'solicitudes-ldg.csv'; a.click();
