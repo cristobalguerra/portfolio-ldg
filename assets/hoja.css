@@ -150,3 +150,30 @@ body.papel .hoja.portada .puertas h3{
 body.papel .hoja.portada .puertas p{color:var(--gris);font-size:.9rem;line-height:1.42;max-width:none}
 body.papel .hoja.portada .puertas .ir{display:none}
 @media (prefers-reduced-motion:reduce){body.papel .hoja.portada .puertas a{transition:none}}
+
+/* acento: el amarillo de la carrera, usado como en Academias (marca, no decora).
+   Pestaña de cada bloque, número de paso, y todo lo que responde al cursor. */
+body.papel .hoja section:has(> h2){border-top:1px solid var(--tinta)}
+body.papel .hoja section > h2{
+  width:fit-content;max-width:100%;background:var(--amarillo);color:#000;
+  padding:6px 11px 7px;border-bottom:0;margin-bottom:20px;
+}
+body.papel .hoja .btn:hover,
+body.papel .hoja button:not(.adm-fila):not(#salir):not(.suave):hover{background:var(--amarillo);border-color:var(--amarillo);color:#000}
+body.papel .hoja .adm-tabs button:not(#salir):hover{background:var(--fondo);color:var(--tinta);border-color:var(--linea)}
+body.papel .hoja .adm-tabs button[aria-pressed="true"]:not(#salir):hover{background:var(--tinta);color:#fff;border-color:var(--tinta)}
+body.papel .hoja section a:not(.btn){text-decoration-color:var(--tinta)}
+body.papel .hoja section a:not(.btn):hover{background:var(--amarillo);color:#000;text-decoration-color:transparent}
+body.papel .hoja .pasos li::before{
+  justify-self:start;align-self:start;min-width:22px;text-align:center;
+  background:var(--amarillo);color:#000;font-size:.86rem;line-height:22px;border-radius:6px;
+}
+body.papel .hoja.portada .puertas a:hover,
+body.papel .hoja.portada .puertas a:focus-visible{background:var(--amarillo);border-color:var(--amarillo);color:#000}
+body.papel .hoja.portada .puertas a:hover p,
+body.papel .hoja.portada .puertas a:focus-visible p{color:#000}
+body.papel .hoja .optativas li{transition:border-color .15s ease}
+body.papel .hoja .optativas li:hover{border-color:var(--tinta)}
+body.papel .hoja a:focus-visible,body.papel .hoja button:focus-visible{outline:2px solid var(--tinta);outline-offset:2px;box-shadow:0 0 0 5px var(--amarillo)}
+body.papel .campo input:focus,body.papel .campo select:focus,body.papel .campo textarea:focus{box-shadow:0 0 0 5px var(--amarillo)}
+body.papel .marca input{accent-color:#000}
