@@ -238,3 +238,7 @@ body.papel .hoja.portada .puertas .ico{
 }
 body.papel .hoja.portada .puertas a:hover .ico,
 body.papel .hoja.portada .puertas a:focus-visible .ico{color:var(--amarillo)}
+
+/* fila curva de portadas de proyectos, a todo el ancho, entre el saludo y los bloques */
+body.papel .hoja.portada .fila-curva{width:100vw;margin-left:calc(50% - 50vw);height:clamp(190px,24vw,320px);margin-bottom:clamp(34px,5vw,56px)}
+body.papel .hoja.portada .cabeza{margin-bottom:clamp(18px,3vw,30px)}
