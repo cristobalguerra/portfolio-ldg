@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="/assets/favicon-180.png?v=5">
 <link rel="stylesheet" href="/assets/espacio.css?v=20261205f">
 <link rel="stylesheet" href="/assets/ldvn.css?v=20261205b">
-<link rel="stylesheet" href="/assets/hoja.css?v=20261205c">
+<link rel="stylesheet" href="/assets/hoja.css?v=20261205d">
 <script>document.documentElement.classList.add('js','egel-locked');</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" integrity="sha384-sEVIly94UBRLKWdkYoPpSG7GD/e79YHMrxVyZaOk712Ga7+EAw6w1EFi+xBzBdd+" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js" integrity="sha384-1/m+A1jVWbD3yiK3/vtFvm1+LjK1WLpSoDY+Kaxppwn/yP9BVSgdHTNQVOjrzUO5" crossorigin="anonymous"></script>
@@ -60,12 +60,10 @@
   <div class="cabeza"><div><h1 class="display">Calendario</h1><p class="bajada">Open studios, viajes y eventos del programa.</p></div>
     <p class="sesion"><span id="quien"></span><button type="button" id="salir">Salir</button></p></div>
 <section><h2>Próximos</h2>
-<ul class="agenda">
-<li><time>— —</time><div><span class="tipo">Open studio</span><h3>Ejemplo de open studio</h3><p>Lugar · hora</p></div></li>
-<li><time>— —</time><div><span class="tipo">Viaje</span><h3>Ejemplo de viaje</h3><p>Destino · responsable · cupo</p></div></li>
-<li><time>— —</time><div><span class="tipo">Evento</span><h3>Ejemplo de evento</h3><p>Lugar · hora</p></div></li>
-</ul><p class="falta">Por capturar · estas tres filas son de muestra; la lista real saldrá de la Agenda de Academias</p></section>
-<section><h2>Viajes</h2><p>Para ir a un viaje te postula un profesor; quien organiza el viaje confirma tu lugar y si revalida una materia.</p></section>
+<ul class="agenda" id="agenda" aria-live="polite"></ul>
+<p class="nota" id="agenda-vacia" hidden>No hay open studios ni viajes publicados por ahora.</p>
+<p class="falta" id="agenda-error" hidden>No se pudo cargar la agenda. Recarga la página.</p></section>
+<section><h2>Viajes</h2><p>Cada viaje aparece aquí cuando el profesor que lo organiza lo publica. Ese profesor confirma tu lugar y si el viaje revalida una materia.</p></section>
 </main>
 
 <footer class="pie">
@@ -105,6 +103,47 @@
   document.addEventListener('click', function(e){ if(bar.classList.contains('open') && !bar.contains(e.target)) close(); });
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
   addEventListener('resize', close);
+})();
+</script>
+<script src="/academias/config.js?v=20261205a"></script>
+<script>
+/* La agenda sale de la base de Academias: lo que un profesor publica ahí aparece aquí.
+   Lectura sola (función agenda_publica); no trae listas de alumnos. */
+(function(){
+  var C = window.SUPABASE, ul = document.getElementById('agenda');
+  var TIPO = { open_studio: 'Open studio', viaje: 'Viaje' };
+  function dia(f, conAnio){ return new Date(f + 'T12:00:00').toLocaleDateString('es-MX', conAnio ? { day:'numeric', month:'short', year:'numeric' } : { day:'numeric', month:'short' }).replace(/\./g, ''); }
+  function el(tag, txt, cls){ var e = document.createElement(tag); if(txt) e.textContent = txt; if(cls) e.className = cls; return e; }
+  function falla(){ document.getElementById('agenda-error').hidden = false; }
+  if(!C || !C.url){ falla(); return; }
+  fetch(C.url + '/rest/v1/rpc/agenda_publica', { method:'POST', headers:{ apikey:C.key, Authorization:'Bearer ' + C.key, 'Content-Type':'application/json' }, body:'{}' })
+    .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(as){
+      if(!as.length){ document.getElementById('agenda-vacia').hidden = false; return; }
+      as.forEach(function(a){
+        var li = el('li'), t = el('time'), d = el('div');
+        t.dateTime = a.fecha;
+        t.textContent = a.fecha_fin && a.fecha_fin !== a.fecha ? dia(a.fecha) + ' – ' + dia(a.fecha_fin, true) : dia(a.fecha, true);
+        d.appendChild(el('span', TIPO[a.tipo] || 'Evento', 'tipo'));
+        d.appendChild(el('h3', a.titulo));
+        var linea = [a.lugar, a.hora ? a.hora + ' h' : '', a.materia].filter(Boolean).join(' · ');
+        if(linea) d.appendChild(el('p', linea));
+        if(a.descripcion) d.appendChild(el('p', a.descripcion, 'mas'));
+        var dl = el('dl', '', 'datos');
+        [['Organiza', a.responsables], ['Revalida', a.revalida]].forEach(function(par){
+          if(!par[1]) return;
+          var w = el('div'); w.appendChild(el('dt', par[0])); w.appendChild(el('dd', par[1])); dl.appendChild(w);
+        });
+        if(dl.children.length) d.appendChild(dl);
+        if(a.flyer && !/^data:/.test(a.flyer)){
+          var img = el('img', '', 'flyer');
+          img.src = C.url + '/storage/v1/object/public/actividades/' + a.flyer.split('/').map(encodeURIComponent).join('/');
+          img.alt = 'Flyer de ' + a.titulo; img.loading = 'lazy';
+          d.appendChild(img);
+        }
+        li.appendChild(t); li.appendChild(d); ul.appendChild(li);
+      });
+    }).catch(falla);
 })();
 </script>
 <script src="/assets/egel-gate.js?v=20261129a"></script>

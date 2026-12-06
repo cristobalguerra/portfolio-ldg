@@ -177,3 +177,14 @@ body.papel .hoja .optativas li:hover{border-color:var(--tinta)}
 body.papel .hoja a:focus-visible,body.papel .hoja button:focus-visible{outline:2px solid var(--tinta);outline-offset:2px;box-shadow:0 0 0 5px var(--amarillo)}
 body.papel .campo input:focus,body.papel .campo select:focus,body.papel .campo textarea:focus{box-shadow:0 0 0 5px var(--amarillo)}
 body.papel .marca input{accent-color:#000}
+
+/* agenda viva del calendario */
+body.papel .hoja .agenda li{grid-template-columns:132px minmax(0,1fr);padding:18px 0}
+body.papel .hoja .agenda time{font-weight:600;color:var(--tinta);font-size:.95rem}
+body.papel .hoja .agenda .tipo{display:inline-block;background:var(--amarillo);color:#000;font-size:.78rem;font-weight:500;padding:1px 7px 2px;border-radius:6px;margin-bottom:6px}
+body.papel .hoja .agenda h3{font-size:1.18rem;letter-spacing:-.02em;line-height:1.2}
+body.papel .hoja .agenda p{margin-top:4px;max-width:62ch}
+body.papel .hoja .agenda p.mas{color:var(--gris);white-space:pre-line}
+body.papel .hoja .agenda .datos{margin-top:12px;max-width:62ch}
+body.papel .hoja .agenda .flyer{display:block;margin-top:14px;width:100%;max-width:300px;height:auto;border:1px solid var(--linea);border-radius:var(--r-m)}
+@media(max-width:560px){body.papel .hoja .agenda li{grid-template-columns:1fr;gap:6px}}
