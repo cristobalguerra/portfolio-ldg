@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="/assets/favicon-180.png?v=5">
 <link rel="stylesheet" href="/assets/espacio.css?v=20261205f">
 <link rel="stylesheet" href="/assets/ldvn.css?v=20261205b">
-<link rel="stylesheet" href="/assets/hoja.css?v=20261205d">
+<link rel="stylesheet" href="/assets/hoja.css?v=20261205e">
 <script>document.documentElement.classList.add('js','egel-locked');</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" integrity="sha384-sEVIly94UBRLKWdkYoPpSG7GD/e79YHMrxVyZaOk712Ga7+EAw6w1EFi+xBzBdd+" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js" integrity="sha384-1/m+A1jVWbD3yiK3/vtFvm1+LjK1WLpSoDY+Kaxppwn/yP9BVSgdHTNQVOjrzUO5" crossorigin="anonymous"></script>
@@ -141,14 +141,70 @@
           img.alt = 'Flyer de ' + a.titulo; img.loading = 'lazy';
           d.appendChild(img);
         }
+        if(a.tipo === 'viaje'){ var ap = el('div', '', 'apunta'); ap.setAttribute('data-viaje', a.id); ap.setAttribute('data-titulo', a.titulo); d.appendChild(ap); }
         li.appendChild(t); li.appendChild(d); ul.appendChild(li);
       });
-    }).catch(falla);
+    }).then(function(){ window.AGENDA_LISTA = true; document.dispatchEvent(new Event('agenda-lista')); }).catch(falla);
 })();
 </script>
 <script src="/assets/egel-gate.js?v=20261129a"></script>
 <script>
   EGEL_ACCESS.listo.then(function(u){ document.getElementById('quien').textContent = u.email; });
+  /* Apuntarse a un viaje: el servicio viaje-alumno verifica la sesión UDEM y escribe en la lista
+     que el profesor organizador revisa en Academias. En localhost con ?demo no se envía nada. */
+  (function(){
+    var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
+    var URL_FN = (window.SUPABASE || {}).url + '/functions/v1/viaje-alumno', mios = {}, demo = {};
+    function el(tag, txt, cls){ var e = document.createElement(tag); if(txt) e.textContent = txt; if(cls) e.className = cls; return e; }
+    function llama(cuerpo){
+      if(DEMO){
+        if(cuerpo.accion === 'apuntar') demo[cuerpo.actividad_id] = { actividad_id: cuerpo.actividad_id, estado: 'postulado' };
+        if(cuerpo.accion === 'quitar') delete demo[cuerpo.actividad_id];
+        return Promise.resolve({ mios: Object.keys(demo).map(function(k){ return demo[k]; }) });
+      }
+      return firebase.auth().currentUser.getIdToken().then(function(tk){
+        return fetch(URL_FN, { method:'POST', headers:{ Authorization:'Bearer ' + tk, 'Content-Type':'application/json' }, body: JSON.stringify(cuerpo) });
+      }).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
+    }
+    function toma(r){ mios = {}; (r.mios || []).forEach(function(x){ mios[x.actividad_id] = x; }); pinta(); }
+    function pinta(aviso, donde){
+      [].forEach.call(document.querySelectorAll('.apunta'), function(c){
+        var id = +c.getAttribute('data-viaje'), x = mios[id], titulo = c.getAttribute('data-titulo');
+        c.textContent = '';
+        if(!x){
+          var f = el('form'), s = el('select'), b = el('button', 'Apuntarme');
+          s.required = true; s.setAttribute('aria-label', 'Tu semestre');
+          s.appendChild(new Option('Tu semestre', ''));
+          for(var i = 1; i <= 9; i++) s.appendChild(new Option(i + '.º', i));
+          f.appendChild(s); f.appendChild(b);
+          f.addEventListener('submit', function(ev){
+            ev.preventDefault(); b.disabled = true;
+            llama({ accion:'apuntar', actividad_id:id, semestre:+s.value }).then(toma).catch(function(){ pinta('No se pudo apuntarte. Intenta de nuevo.', id); });
+          });
+          c.appendChild(f);
+        } else if(x.estado === 'postulado'){
+          c.appendChild(el('span', 'Te apuntaste', 'estado e-recibida'));
+          c.appendChild(el('span', 'Quien organiza confirma tu lugar.', 'nota'));
+          var q = el('button', 'Quitarme', 'suave'); q.type = 'button';
+          q.setAttribute('aria-label', 'Quitarme de ' + titulo);
+          q.addEventListener('click', function(){
+            q.disabled = true;
+            llama({ accion:'quitar', actividad_id:id }).then(toma).catch(function(){ pinta('No se pudo quitarte. Intenta de nuevo.', id); });
+          });
+          c.appendChild(q);
+        } else if(x.estado === 'aceptado'){
+          c.appendChild(el('span', 'Lugar confirmado', 'estado e-revision'));
+          if(x.revalidada) c.appendChild(el('span', 'Revalidación hecha', 'nota'));
+        } else {
+          c.appendChild(el('span', 'No vas en este viaje', 'estado e-resuelta'));
+        }
+        if(aviso && donde === id){ var p = el('p', aviso, 'falta'); p.setAttribute('role', 'alert'); c.appendChild(p); }
+      });
+    }
+    function arranca(){ llama({ accion:'estado' }).then(toma).catch(function(){ /* sin estado no se ofrece apuntarse */ }); }
+    var sesion = DEMO ? Promise.resolve() : EGEL_ACCESS.listo;
+    sesion.then(function(){ if(window.AGENDA_LISTA) arranca(); else document.addEventListener('agenda-lista', arranca, { once:true }); });
+  })();
   document.getElementById('salir').addEventListener('click', function(){ EGEL_ACCESS.salir(); });
 </script>
 </body>

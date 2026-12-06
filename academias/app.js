@@ -2164,7 +2164,7 @@ function alumnosAct(a) {
   const fila = x => {
     const mio = !g && x.estado === 'postulado' && !!YO.correo && x.postulado_por === YO.correo && ['lider', 'profesor'].includes(YO.rol);
     return `<li class="al ${x.estado}">
-      <div class="al-q"><b>${esc(x.nombre)}</b><span class="clave">${x.semestre ? x.semestre + '.º · ' : ''}<a href="mailto:${esc(x.correo)}">${esc(x.correo)}</a>${quienPostuloAl(x) ? ' · postuló ' + esc(quienPostuloAl(x)) : ''}</span></div>
+      <div class="al-q"><b>${esc(x.nombre)}</b><span class="clave">${x.semestre ? x.semestre + '.º · ' : ''}<a href="mailto:${esc(x.correo)}">${esc(x.correo)}</a>${(x.postulado_por || '').toLowerCase() === x.correo.toLowerCase() ? ' · se apuntó desde Estudiantes' : quienPostuloAl(x) ? ' · postuló ' + esc(quienPostuloAl(x)) : ''}</span></div>
       ${g ? `<select class="al-e" aria-label="Estado de ${esc(x.nombre)}" onchange="alumnoEstado(${x.id},this.value)">${Object.entries(ESTADOS_AL).map(([k, t]) => `<option value="${k}" ${x.estado === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`
           : `<span class="al-chip">${ESTADOS_AL[x.estado]}</span>`}
       ${rv && x.estado === 'aceptado' ? (g ? `<label class="al-rv"><input type="checkbox" ${x.revalidada ? 'checked' : ''} onchange="alumnoRevalida(${x.id},this.checked)"> Revalidación hecha</label>` : `<span class="al-rv ${x.revalidada ? '' : 'gris'}">${x.revalidada ? 'Revalidación hecha' : 'Revalidación pendiente'}</span>`) : ''}

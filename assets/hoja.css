@@ -188,3 +188,10 @@ body.papel .hoja .agenda p.mas{color:var(--gris);white-space:pre-line}
 body.papel .hoja .agenda .datos{margin-top:12px;max-width:62ch}
 body.papel .hoja .agenda .flyer{display:block;margin-top:14px;width:100%;max-width:300px;height:auto;border:1px solid var(--linea);border-radius:var(--r-m)}
 @media(max-width:560px){body.papel .hoja .agenda li{grid-template-columns:1fr;gap:6px}}
+body.papel .hoja .agenda .apunta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:16px}
+body.papel .hoja .agenda .apunta:empty{display:none}
+body.papel .hoja .agenda .apunta form{display:flex;flex-wrap:wrap;gap:8px}
+body.papel .hoja .agenda .apunta select{background:var(--fondo);color:var(--tinta);border:1px solid var(--borde-control);border-radius:var(--r-s);padding:7px 10px;font:inherit;font-size:.9rem}
+body.papel .hoja .agenda .apunta .nota{margin:0}
+body.papel .hoja .agenda .apunta .falta{flex-basis:100%;margin:0}
+body.papel .hoja .agenda .apunta button:disabled{opacity:.5;cursor:default}
