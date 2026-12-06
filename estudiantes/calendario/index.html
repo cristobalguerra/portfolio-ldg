@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0C0C0C">
+<title>LDG · UDEM · Calendario</title>
+<link rel="icon" href="/assets/favicon.svg?v=5" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png?v=5" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/assets/favicon-180.png?v=5">
+<link rel="stylesheet" href="/assets/espacio.css?v=20261205c">
+<link rel="stylesheet" href="/assets/ldvn.css?v=20261205b">
+<script>document.documentElement.classList.add('js','egel-locked');</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" integrity="sha384-sEVIly94UBRLKWdkYoPpSG7GD/e79YHMrxVyZaOk712Ga7+EAw6w1EFi+xBzBdd+" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js" integrity="sha384-1/m+A1jVWbD3yiK3/vtFvm1+LjK1WLpSoDY+Kaxppwn/yP9BVSgdHTNQVOjrzUO5" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js" integrity="sha384-EkqK+ezBWJuvO3hfrSx2iVqr3YQbhmnzn8kPhOpBZ+0GMVU5oGSgptwIu8D84HjE" crossorigin="anonymous"></script>
+<script>
+  if (typeof firebase !== 'undefined') {
+    firebase.initializeApp({
+      apiKey: "AIzaSyBfWefsqHW90aqHP9Mz6s8w91eIar_x6j8",
+      authDomain: "portfolioldg-3ca20.firebaseapp.com",
+      databaseURL: "https://portfolioldg-3ca20-default-rtdb.firebaseio.com",
+      projectId: "portfolioldg-3ca20",
+      storageBucket: "portfolioldg-3ca20.firebasestorage.app",
+      messagingSenderId: "563272567632",
+      appId: "1:563272567632:web:85e36244c8f00d5cdf7a55"
+    });
+    window.db = firebase.database();
+  }
+</script>
+<script>
+  /* textos de la puerta de correo UDEM (assets/egel-gate.js) */
+  window.ACCESO = {
+    ceja: 'Estudiantes · Diseño Gráfico',
+    texto: 'Avance de carrera, plan de estudios, PEF y EGEL. Entra con tu cuenta institucional; el navegador la recordará.'
+  };
+</script>
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="/"><img src="/assets/ldg-udem.png" alt="LDG UDEM" width="61" height="36"></a>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menú<span class="tick" aria-hidden="true"></span></button>
+  <nav id="site-menu" aria-label="Principal">
+    <ul>
+      <li><a href="/showcase.html">Showcase</a></li>
+      <li><a href="/trayecto.html">Trayecto</a></li>
+      <li><a href="https://www.tickettofly.org/#/" target="_blank" rel="noopener">Ticket to Fly <span aria-hidden="true">↗</span></a></li>
+      <li class="acc"><a href="/estudiantes/" aria-current="page">Estudiantes</a></li>
+      <li class="acc"><a href="/academias/">Profesores</a></li>
+    </ul>
+  </nav>
+  <span class="pleca"><img src="/assets/udem-tag.png" alt="UDEM" width="120" height="60"></span>
+</header>
+
+<main class="hoja">
+  <p class="volver"><a href="/estudiantes/">← Estudiantes</a></p>
+  <div class="cabeza"><div><h1 class="display">Calendario</h1><p class="bajada">Open studios, viajes y eventos del programa.</p></div>
+    <p class="sesion"><span id="quien"></span><button type="button" id="salir">Salir</button></p></div>
+<section><h2>Próximos</h2>
+<ul class="agenda">
+<li><time>— —</time><div><span class="tipo">Open studio</span><h3>Ejemplo de open studio</h3><p>Lugar · hora</p></div></li>
+<li><time>— —</time><div><span class="tipo">Viaje</span><h3>Ejemplo de viaje</h3><p>Destino · responsable · cupo</p></div></li>
+<li><time>— —</time><div><span class="tipo">Evento</span><h3>Ejemplo de evento</h3><p>Lugar · hora</p></div></li>
+</ul><p class="falta">Por capturar · estas tres filas son de muestra; la lista real saldrá de la Agenda de Academias</p></section>
+<section><h2>Viajes</h2><p>Para ir a un viaje te postula un profesor; quien organiza el viaje confirma tu lugar y si revalida una materia.</p></section>
+</main>
+
+<footer class="pie">
+  <div class="pie-in">
+    <img class="pie-logos" src="/logos-institucionales.svg" alt="Escuela de Arte y Diseño · Centro Roberto Garza Sada de Arte, Arquitectura y Diseño · Universidad de Monterrey" width="330" height="55" loading="lazy">
+    <nav aria-label="Pie">
+      <a href="/showcase.html">Showcase</a>
+      <a href="/trayecto.html">Trayecto</a>
+      <a href="/estudiantes/">Estudiantes</a>
+      <a href="/academias/">Profesores</a>
+    </nav>
+    <nav aria-label="Legal">
+      <a href="/privacidad/">Aviso de privacidad</a>
+      <a href="/uso/">Uso del contenido</a>
+    </nav>
+    <address>
+      Licenciatura en Diseño Gráfico<br>
+      Escuela de Arte y Diseño<br>
+      Av. Ignacio Morones Prieto 4500 Pte.<br>
+      66238 San Pedro Garza García, N.L., México<br>
+      <a href="mailto:ldg.crgs@udem.edu">ldg.crgs@udem.edu</a>
+    </address>
+  </div>
+  <p class="pie-rvoe">Licenciatura en Diseño Gráfico. Reconocimiento de Validez Oficial de Estudios (RVOE) otorgado por la Secretaría de Educación Pública de fecha 01 de marzo de 2021 según Acuerdo 20210415. Vigencia a partir de octubre de 2020.</p>
+  <p class="pie-c">© <span id="yy">2026</span> Universidad de Monterrey</p>
+</footer>
+
+<script>
+(function(){
+  document.getElementById('yy').textContent = new Date().getFullYear();
+  var bar = document.querySelector('.nav'), btn = document.querySelector('.menu-btn');
+  var close = function(){ bar.classList.remove('open'); btn.setAttribute('aria-expanded','false'); };
+  btn.addEventListener('click', function(){
+    var open = bar.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.addEventListener('click', function(e){ if(bar.classList.contains('open') && !bar.contains(e.target)) close(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
+  addEventListener('resize', close);
+})();
+</script>
+<script src="/assets/egel-gate.js?v=20261129a"></script>
+<script>
+  EGEL_ACCESS.listo.then(function(u){ document.getElementById('quien').textContent = u.email; });
+  document.getElementById('salir').addEventListener('click', function(){ EGEL_ACCESS.salir(); });
+</script>
+</body>
+</html>
