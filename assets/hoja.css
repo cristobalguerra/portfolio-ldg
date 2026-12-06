@@ -230,3 +230,11 @@ body.papel .hoja a:focus-visible,body.papel .hoja button:focus-visible,body.pape
 body.papel .adm-fila .resp{color:#fff;font-weight:600;font-size:.9rem}
 body.papel .adm-fila .resp.sin{color:var(--atencion);font-weight:500}
 body.papel .adm-barra .campo.en-linea select{background:var(--sup2);border:0;border-radius:980px;padding:7px 12px;font-size:.9rem}
+
+/* iconos de la portada: de línea, discretos; toman el tinte al pasar el cursor */
+body.papel .hoja.portada .puertas .ico{
+  width:26px;height:26px;flex:none;margin-bottom:10px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;
+  color:var(--gris);transition:color .2s var(--suave);
+}
+body.papel .hoja.portada .puertas a:hover .ico,
+body.papel .hoja.portada .puertas a:focus-visible .ico{color:var(--amarillo)}
