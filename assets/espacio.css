@@ -127,6 +127,12 @@ html:not(.cerrado) .puerta{display:none}
 .hoja .pasos li > *{grid-column:2}
 .hoja h3{font-size:18px}
 .hoja .tabla{overflow-x:auto}
+.hoja .optativas{list-style:none;display:grid;gap:clamp(28px,4vw,44px)}
+.hoja .optativas li{display:grid;gap:10px;padding-top:clamp(22px,3vw,30px);border-top:1px solid var(--line)}
+.hoja .optativas li:first-child{border-top:0;padding-top:0}
+.hoja .optativas h3{font-size:clamp(20px,2.4vw,26px);line-height:1.15}
+.hoja .optativas .meta{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.02em;color:var(--ink-soft)}
+.hoja .optativas .pares{margin-top:6px}
 .hoja table{width:100%;border-collapse:collapse;font-size:15px}
 .hoja th{font-family:var(--mono);font-size:11px;text-transform:uppercase;font-weight:400;color:var(--ink-dim);text-align:left}
 .hoja th,.hoja td{padding:12px 16px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
