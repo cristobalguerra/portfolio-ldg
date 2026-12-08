@@ -749,7 +749,7 @@ function pintarFicha() {
         if (!ps.length || !pa) return `<div class="ej-p">${cab}${edCurso && pa ? sube(pa, -1) : ''}</p>${lista(es)}</div>`;
         const sueltos = es.filter(e => !ps.some(x => ejDe(e, x)));
         return `<div class="ej-p">${cab}</p>${ps.map((x, k) => { const mios = es.filter(e => ejDe(e, x));
-          return `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">${esc(nomProf(x))}</span>${mios.length ? `<span>${mios.length}</span>` : ''}${edCurso && (todos || (x.correo && x.correo === YO.correo)) ? (cupo(sel, pa, x) > 0 ? sube(pa, k) : `<span class="gris">${EJ_TOPE} de ${EJ_TOPE}</span>`) : ''}</p>${lista(mios)}</div>`; }).join('')}
+          return `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">${esc(nomProf(x))}</span>${mios.length ? `<span>${mios.length}</span>` : ''}${edCurso && (todos || esMiCorreo(x.correo)) ? (cupo(sel, pa, x) > 0 ? sube(pa, k) : `<span class="gris">${EJ_TOPE} de ${EJ_TOPE}</span>`) : ''}</p>${lista(mios)}</div>`; }).join('')}
           ${sueltos.length ? `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">Sin profesor</span><span>${sueltos.length}</span></p>${lista(sueltos)}</div>` : ''}</div>`; }).join(''); })()}
     ${edCurso ? '<p class="ayuda" style="margin-top:8px">Imágenes o PDF, hasta 50 MB cada uno. Puedes elegir varios. Si pesa más, súbelo a Drive y usa «Pegar liga»; revisa que cualquiera con la liga pueda verlo.</p>' : ''}
     ${ac ? `<p class="chico" style="margin-top:8px"><a href="#muro/${ac.id}/${sel}" onclick="sel=null">Ver los trabajos de esta materia</a></p>` : ''}
@@ -826,7 +826,10 @@ function quitarCandado(de, a) {
 
 /* ---------- equipo: quién imparte, curso y ejemplos ---------- */
 const imparten = c => S.imparte[c] || [];
-const imparto = c => !!YO.correo && imparten(c).some(p => p.correo === YO.correo);
+/* la UDEM entrega el mismo buzón con y sin punto (nombre.apellido@ y nombreapellido@): los correos se comparan sin puntos */
+const sinPuntos = c => { const [u, d = ''] = String(c || '').trim().toLowerCase().split('@'); return u.replace(/\./g, '') + '@' + d; };
+const esMiCorreo = c => !!c && !!YO.correo && sinPuntos(c) === sinPuntos(YO.correo);
+const imparto = c => imparten(c).some(p => esMiCorreo(p.correo));
 const puedeCurso = m => puedeMateria(m) || (['profesor', 'lider'].includes(YO.rol) && imparto(m.clave));
 const curso = c => S.curso[c] || { cliente: '', plan: '', parciales: 3 };
 /* cuántos parciales tuvo la materia este periodo: 3, o 2 si el líder de academia lo cambió.
@@ -911,7 +914,7 @@ async function subirEjemplos(input, parcial = null, k = -1) {
   const archivos = [...input.files], c = sel; input.value = '';
   if (!archivos.length || !M[c] || !puedeCurso(M[c])) return;
   const de = imparten(c)[k], profesor = de ? nomProf(de) : null;
-  if (de && !puedeMateria(M[c]) && de.correo !== YO.correo) return aviso('Ese espacio es de otro profesor');
+  if (de && !puedeMateria(M[c]) && !esMiCorreo(de.correo)) return aviso('Ese espacio es de otro profesor');
   let hechos = 0; const fallas = [];
   if (de && parcial) { const libres = cupo(c, parcial, de);
     if (libres <= 0) return aviso(`Ya hay ${EJ_TOPE} trabajos en este parcial. Quita uno para subir otro.`);
@@ -944,7 +947,7 @@ async function subirEjemplos(input, parcial = null, k = -1) {
 async function ligaEjemplo(parcial = null, k = -1) {
   const c = sel; if (!M[c] || !puedeCurso(M[c])) return;
   const de = imparten(c)[k], profesor = de ? nomProf(de) : null;
-  if (de && !puedeMateria(M[c]) && de.correo !== YO.correo) return aviso('Ese espacio es de otro profesor');
+  if (de && !puedeMateria(M[c]) && !esMiCorreo(de.correo)) return aviso('Ese espacio es de otro profesor');
   if (de && parcial && cupo(c, parcial, de) <= 0) return aviso(`Ya hay ${EJ_TOPE} trabajos en este parcial. Quita uno para agregar otro.`);
   const url = (prompt('Pega la liga del trabajo (Drive, Behance…)') || '').trim(); if (!url) return;
   if (!/^https:\/\/[^\s]+\.[^\s]+$/i.test(url) || url.length > 600) return aviso('Esa liga no sirve: debe empezar con https://');
@@ -2325,7 +2328,7 @@ const etq = id => (S.etiquetas || []).find(e => e.id === id);
 const conEtq = xs => xs.map(x => ({ ...x, e: etq(x.etiqueta_id) })).filter(x => x.e).sort((a, b) => a.e.nombre.localeCompare(b.e.nombre, 'es'));
 const etqDeMat = c => conEtq((S.matEtq || []).filter(x => x.materia === c));
 const etqDeProf = pid => conEtq((S.profEtq || []).filter(x => x.profesor_id === pid));
-const miProfesor = () => (YO.profId ? profes().find(p => p.id === YO.profId) : YO.correo ? profes().find(p => p.correo && p.correo.toLowerCase() === YO.correo.toLowerCase()) : null) || null;
+const miProfesor = () => (YO.profId ? profes().find(p => p.id === YO.profId) : YO.correo ? profes().find(p => esMiCorreo(p.correo)) : null) || null;
 const puedeEtqAlta = () => ETQ_OK && esDireccion();
 const puedeEtqProf = pid => ETQ_OK && esDireccion();
 const puntos = n => `<span class="nv" role="img" aria-label="Nivel ${n} de 3, ${NIVELES[n].toLowerCase()}">${[1, 2, 3].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`;
