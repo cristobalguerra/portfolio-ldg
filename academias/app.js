@@ -302,14 +302,14 @@ function vWorkshop() {
   const bloques = WS_BLOQUES.map(([h, t, d], i) => { const a = wsHM(h), b = i + 1 < WS_BLOQUES.length ? wsHM(WS_BLOQUES[i + 1][0]) : fin;
     return `<li class="${esHoy && min >= a && min < b ? 'on' : ''}" style="left:${x(a)}%;width:${x(b) - x(a)}%"><b>${h}</b><span>${t}</span><small>${d}</small></li>`; }).join('');
   const cara = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${yo && yo.id === p.id ? 'yo' : ''}" title="${esc(p.nombre)}${a && wsLidera(p, a) ? ' · líder' : ''}">${retrato(p.nombre, 'mini')}<span>${esc(p.nombre.split(' ').slice(0, 2).join(' '))}</span></li>`;
-  const sienta = a => (!dir ? '' : `<select class="ws-sienta" aria-label="Sentar a alguien en ${esc(a.nombre)}" onchange="if(this.value)setMesa(+this.value,${a.id})"><option value="">+ Sentar aquí a…</option>${gente.filter(g => g.mesa !== a.id).map(g => g.p).sort(porNombre).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>`);
+  const sienta = a => (!dir ? '' : `<select class="ws-sienta" aria-label="Añadir profesor a ${esc(a.nombre)}" onchange="if(this.value)setMesa(+this.value,${a.id})"><option value="">+ Añadir profesor</option>${gente.filter(g => g.mesa !== a.id).map(g => g.p).sort(porNombre).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>`);
   const fila = y => `<li class="${y.hechos === y.total ? 'lista' : ''}"><button type="button" class="ws-mat" onclick="abrir('${y.m.clave}')"><span class="ws-mn">${esEstudio(y.m) ? '<i class="ws-est" title="Estudio"></i>' : ''}${esc(y.m.nombre)}</span>
       <span class="ws-cas" role="img" aria-label="${y.hechos} de ${y.total}: plan de clase ${y.plan ? 'listo' : 'falta'}, entregables ${y.ent ? 'listos' : 'faltan'}, ${y.celdas.flat().filter(c => c.ok).length} de ${y.celdas.flat().length} trabajos">
         <span class="ws-g"><i class="${y.plan ? 'on' : ''}" title="Plan de clase"></i><i class="${y.ent ? 'on' : ''}" title="Entregables"></i></span>${y.celdas.map((g, k) => `<span class="ws-g" data-p="P${y.pa[k]}">${g.map(c => `<i class="${c.ok ? 'on' : ''}" title="Parcial ${y.pa[k]}${c.quien ? ' · ' + esc(c.quien) : ''}"></i>`).join('')}</span>`).join('')}</span></button></li>`;
   const mesa = x => `<article class="ws-mesa ${yo && x.gente.some(p => p.id === yo.id) ? 'mia' : ''} ${x.pct === 100 ? 'lista' : ''}">
       <header><div><p class="sa-r">Mesa${yo && x.gente.some(p => p.id === yo.id) ? ' · la tuya' : ''}</p><h2><a href="#academia-${x.a.id}">${esc(x.a.nombre)}</a></h2></div><b class="ws-pct">${x.pct}<small>%</small></b></header>
       <div class="ws-barra" role="img" aria-label="${x.h} de ${x.t} capturas"><i style="width:${x.pct}%"></i></div>
-      <ul class="ws-gente">${x.gente.length ? x.gente.map(p => cara(p, x.a)).join('') : '<li class="vacia">Nadie sentado todavía</li>'}</ul>${sienta(x.a)}
+      <ul class="ws-gente">${x.gente.length ? x.gente.map(p => cara(p, x.a)).join('') : '<li class="vacia">Sin profesores todavía</li>'}</ul>${sienta(x.a)}
       <ul class="ws-mats">${x.ms.length ? x.ms.map(fila).join('') : '<li class="gris chico">Esta academia no tiene materias.</li>'}</ul>
     </article>`;
   return `<header class="mu-cab ws-cab"><div><p class="sa-r">Workshop de academias · ${cuando}</p><h1>${w.fecha ? dia(w.fecha) : 'Workshop'}</h1>
@@ -320,8 +320,8 @@ function vWorkshop() {
     <section class="ws-total"><b class="ws-pct">${PCT}<small>%</small></b><div><p><b>${H}</b> de <b>${T}</b> capturas · ${listas} de ${nMat} materias completas</p><div class="ws-barra g"><i style="width:${PCT}%"></i></div></div></section>
     <p class="ws-ley chico gris"><span class="ws-g"><i class="on"></i><i></i></span> plan de clase y entregables <span class="ws-g" data-p="P1"><i class="on"></i><i></i></span> una casilla por profesor en cada parcial · relleno = ya está · toca una materia para abrirla</p>
     <div class="ws-mesas">${mesas.map(mesa).join('')}</div>
-    ${sinMesa.length ? `<section class="ws-sin"><h2>Sin mesa <span class="gris">${sinMesa.length}</span></h2><p class="chico gris">Dan clase este semestre, pero solo en PEF o Concentración.${dir ? ' Siéntalos con «Sentar aquí a…» en la mesa que quieras.' : ''}</p><ul class="ws-gente">${sinMesa.map(g => cara(g.p, null)).join('')}</ul></section>` : ''}
-    <p class="chico gris ws-pie">Se actualiza sola cada minuto. ${dir ? 'Para regresar a alguien a su mesa automática, siéntalo de nuevo donde le toca.' : ''}</p>`;
+    ${sinMesa.length ? `<section class="ws-sin"><h2>Sin mesa <span class="gris">${sinMesa.length}</span></h2><p class="chico gris">Dan clase este semestre, pero solo en PEF o Concentración.${dir ? ' Agrégalos con «Añadir profesor» en la mesa que quieras.' : ''}</p><ul class="ws-gente">${sinMesa.map(g => cara(g.p, null)).join('')}</ul></section>` : ''}
+    <p class="chico gris ws-pie">Se actualiza sola cada minuto. ${dir ? 'Para regresar a alguien a su mesa automática, añádelo de nuevo donde le toca.' : ''}</p>`;
 }
 async function setWorkshop(campo, v) {
   if (!esDireccion() || !['fecha', 'inicio', 'fin'].includes(campo)) return;
