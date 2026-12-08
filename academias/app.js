@@ -288,41 +288,47 @@ function wsMateria(m) {
   return { m, plan, ent, pa, celdas, hechos: plan + ent + t.filter(x => x.ok).length, total: 2 + t.length };
 }
 const wsHM = t => { const [h, mi] = String(t || '0:0').split(':').map(Number); return h * 60 + (mi || 0); };
+/* lo que le falta a una materia, en palabras: sale al pasar el cursor y lo leen los lectores de pantalla */
+const wsFalta = y => { const f = [];
+  if (!y.plan) f.push('plan de clase'); if (!y.ent) f.push('entregables');
+  y.celdas.forEach((g, k) => { const n = g.filter(c => !c.ok); if (n.length) f.push(`parcial ${y.pa[k]}${n[0].quien ? ' de ' + n.map(c => c.quien.split(' ')[0]).join(', ') : ''}`); });
+  return f.length ? 'Falta: ' + f.join(' · ') : 'Completa'; };
+const WS_AB = new Set();   // mesas abiertas: se recuerdan entre repintados
+const wsAbre = (id, si) => { si ? WS_AB.add(id) : WS_AB.delete(id); };
 function vWorkshop() {
   const w = S.workshop || {}, dir = esDireccion() && WS_OK, as = wsAcads(), yo = miProfesor();
   const gente = profes().map(p => ({ p, mesa: wsMesaDe(p), da: mats(LDG).some(m => wsDa(p, m.clave)) })).filter(x => x.mesa != null || x.da);
   const sinMesa = gente.filter(x => x.mesa == null);
   const mesas = as.map(a => { const ms = matsAcad(a.id).map(wsMateria), h = ms.reduce((s, x) => s + x.hechos, 0), t = ms.reduce((s, x) => s + x.total, 0);
     return { a, ms, h, t, pct: t ? Math.round(100 * h / t) : 0, gente: gente.filter(x => x.mesa === a.id).map(x => x.p).sort((x, y) => wsLidera(y, a) - wsLidera(x, a) || porNombre(x, y)) }; });
-  const H = mesas.reduce((s, x) => s + x.h, 0), T = mesas.reduce((s, x) => s + x.t, 0), PCT = T ? Math.round(100 * H / T) : 0, listas = mesas.reduce((s, x) => s + x.ms.filter(y => y.hechos === y.total).length, 0), nMat = mesas.reduce((s, x) => s + x.ms.length, 0);
-  /* horario: de la hora de inicio a la de fin, con la marca de «ahora» el día del workshop */
-  const ini = wsHM(w.inicio || '10:00'), fin = wsHM(w.fin || '14:00'), ahora = new Date(), hoy = hoyISO(), esHoy = w.fecha === hoy, min = ahora.getHours() * 60 + ahora.getMinutes();
-  const x = t => Math.max(0, Math.min(100, 100 * (t - ini) / (fin - ini)));
+  const H = mesas.reduce((s, x) => s + x.h, 0), T = mesas.reduce((s, x) => s + x.t, 0), PCT = T ? Math.round(100 * H / T) : 0;
+  const fin = wsHM(w.fin || '14:00'), ahora = new Date(), hoy = hoyISO(), esHoy = w.fecha === hoy, min = ahora.getHours() * 60 + ahora.getMinutes();
   const falta = w.fecha ? Math.round((new Date(w.fecha + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 864e5) : null;
-  const cuando = !w.fecha ? 'Sin fecha todavía' : esHoy ? 'Hoy' : falta > 0 ? `Faltan ${falta} ${falta === 1 ? 'día' : 'días'}` : 'Ya pasó';
-  const bloques = WS_BLOQUES.map(([h, t, d], i) => { const a = wsHM(h), b = i + 1 < WS_BLOQUES.length ? wsHM(WS_BLOQUES[i + 1][0]) : fin;
-    return `<li class="${esHoy && min >= a && min < b ? 'on' : ''}" style="left:${x(a)}%;width:${x(b) - x(a)}%"><b>${h}</b><span>${t}</span><small>${d}</small></li>`; }).join('');
-  const cara = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${yo && yo.id === p.id ? 'yo' : ''}" title="${esc(p.nombre)}${a && wsLidera(p, a) ? ' · líder' : ''}">${retrato(p.nombre, 'mini')}<span>${esc(p.nombre.split(' ').slice(0, 2).join(' '))}</span></li>`;
+  const cuando = !w.fecha ? '' : esHoy ? ' · Hoy' : falta > 0 ? ` · Faltan ${falta} ${falta === 1 ? 'día' : 'días'}` : '';
+  const horario = WS_BLOQUES.map(([h, t], i) => { const a = wsHM(h), b = i + 1 < WS_BLOQUES.length ? wsHM(WS_BLOQUES[i + 1][0]) : fin;
+    return `<li class="${esHoy && min >= a && min < b ? 'on' : ''}"><b>${h}</b> ${t}</li>`; }).join('');
+  const cara = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${yo && yo.id === p.id ? 'yo' : ''}" title="${esc(p.nombre)}${a && wsLidera(p, a) ? ' · líder' : ''}">${retrato(p.nombre, 'mini')}</li>`;
+  const nombre = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''}">${esc(p.nombre)}${a && wsLidera(p, a) ? ' <small>líder</small>' : ''}</li>`;
   const sienta = a => (!dir ? '' : `<select class="ws-sienta" aria-label="Añadir profesor a ${esc(a.nombre)}" onchange="if(this.value)setMesa(+this.value,${a.id})"><option value="">+ Añadir profesor</option>${gente.filter(g => g.mesa !== a.id).map(g => g.p).sort(porNombre).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>`);
-  const fila = y => `<li class="${y.hechos === y.total ? 'lista' : ''}"><button type="button" class="ws-mat" onclick="abrir('${y.m.clave}')"><span class="ws-mn">${esEstudio(y.m) ? '<i class="ws-est" title="Estudio"></i>' : ''}${esc(y.m.nombre)}</span>
-      <span class="ws-cas" role="img" aria-label="${y.hechos} de ${y.total}: plan de clase ${y.plan ? 'listo' : 'falta'}, entregables ${y.ent ? 'listos' : 'faltan'}, ${y.celdas.flat().filter(c => c.ok).length} de ${y.celdas.flat().length} trabajos">
-        <span class="ws-g"><i class="${y.plan ? 'on' : ''}" title="Plan de clase"></i><i class="${y.ent ? 'on' : ''}" title="Entregables"></i></span>${y.celdas.map((g, k) => `<span class="ws-g" data-p="P${y.pa[k]}">${g.map(c => `<i class="${c.ok ? 'on' : ''}" title="Parcial ${y.pa[k]}${c.quien ? ' · ' + esc(c.quien) : ''}"></i>`).join('')}</span>`).join('')}</span></button></li>`;
-  const mesa = x => `<article class="ws-mesa ${yo && x.gente.some(p => p.id === yo.id) ? 'mia' : ''} ${x.pct === 100 ? 'lista' : ''}">
-      <header><div><p class="sa-r">Mesa${yo && x.gente.some(p => p.id === yo.id) ? ' · la tuya' : ''}</p><h2><a href="#academia-${x.a.id}">${esc(x.a.nombre)}</a></h2></div><b class="ws-pct">${x.pct}<small>%</small></b></header>
-      <div class="ws-barra" role="img" aria-label="${x.h} de ${x.t} capturas"><i style="width:${x.pct}%"></i></div>
-      <ul class="ws-gente">${x.gente.length ? x.gente.map(p => cara(p, x.a)).join('') : '<li class="vacia">Sin profesores todavía</li>'}</ul>${sienta(x.a)}
-      <ul class="ws-mats">${x.ms.length ? x.ms.map(fila).join('') : '<li class="gris chico">Esta academia no tiene materias.</li>'}</ul>
-    </article>`;
-  return `<header class="mu-cab ws-cab"><div><p class="sa-r">Workshop de academias · ${cuando}</p><h1>${w.fecha ? dia(w.fecha) : 'Workshop'}</h1>
-      <p class="chico gris">${w.inicio || '10:00'} a ${w.fin || '14:00'} h</p></div>
+  const fila = y => { const pc = Math.round(100 * y.hechos / y.total), f = wsFalta(y);
+    return `<li class="${y.hechos === y.total ? 'lista' : ''}"><button type="button" class="ws-mat" onclick="abrir('${y.m.clave}')" title="${esc(f)}"><span class="ws-mn">${esc(y.m.nombre)}</span><span class="ws-mini" role="img" aria-label="${esc(f)}"><i style="width:${pc}%"></i></span></button></li>`; };
+  const mesa = x => { const mia = yo && x.gente.some(p => p.id === yo.id);
+    return `<article class="ws-mesa ${mia ? 'mia' : ''} ${x.pct === 100 ? 'lista' : ''}">
+      <header><h2><a href="#academia-${x.a.id}">${esc(x.a.nombre)}</a></h2><span class="ws-pct">${x.pct}%</span></header>
+      <div class="ws-barra" role="img" aria-label="Avance: ${x.pct} por ciento"><i style="width:${x.pct}%"></i></div>
+      <ul class="ws-caras">${x.gente.length ? x.gente.map(p => cara(p, x.a)).join('') : '<li class="vacia">Sin profesores todavía</li>'}</ul>
+      <details ${WS_AB.has(x.a.id) ? 'open' : ''} ontoggle="wsAbre(${x.a.id},this.open)"><summary>Profesores y materias</summary>
+        <ul class="ws-nombres">${x.gente.map(p => nombre(p, x.a)).join('')}</ul>${sienta(x.a)}
+        <ul class="ws-mats">${x.ms.length ? x.ms.map(fila).join('') : '<li class="gris chico">Esta academia no tiene materias.</li>'}</ul>
+      </details>
+    </article>`; };
+  return `<header class="mu-cab ws-cab"><div><p class="sa-r">Workshop de academias${cuando}</p><h1>${w.fecha ? dia(w.fecha) : 'Workshop'}</h1></div>
       <div class="acciones-acad">${dir ? `<label class="ws-fecha"><span>Fecha</span><input type="date" value="${esc(w.fecha || '')}" onchange="setWorkshop('fecha',this.value)"></label>` : ''}<a class="boton suave" href="#muro">Ver los trabajos</a></div></header>
     ${!WS_OK ? '<p class="nota-p">El workshop todavía no está activado en la base.</p>' : ''}
-    <section class="ws-hora" aria-label="Horario"><ol>${bloques}</ol>${esHoy && min >= ini && min <= fin ? `<i class="ws-ahora" style="left:${x(min)}%"><span>${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}</span></i>` : ''}</section>
-    <section class="ws-total"><b class="ws-pct">${PCT}<small>%</small></b><div><p><b>${H}</b> de <b>${T}</b> capturas · ${listas} de ${nMat} materias completas</p><div class="ws-barra g"><i style="width:${PCT}%"></i></div></div></section>
-    <p class="ws-ley chico gris"><span class="ws-g"><i class="on"></i><i></i></span> plan de clase y entregables <span class="ws-g" data-p="P1"><i class="on"></i><i></i></span> una casilla por profesor en cada parcial · relleno = ya está · toca una materia para abrirla</p>
+    <ol class="ws-hora" aria-label="Horario">${horario}<li><b>${w.fin || '14:00'}</b> Fin</li></ol>
+    <div class="ws-total"><div class="ws-barra g" role="img" aria-label="Avance general: ${PCT} por ciento"><i style="width:${PCT}%"></i></div><span class="ws-pct">${PCT}%</span></div>
     <div class="ws-mesas">${mesas.map(mesa).join('')}</div>
-    ${sinMesa.length ? `<section class="ws-sin"><h2>Sin mesa <span class="gris">${sinMesa.length}</span></h2><p class="chico gris">Dan clase este semestre, pero solo en PEF o Concentración.${dir ? ' Agrégalos con «Añadir profesor» en la mesa que quieras.' : ''}</p><ul class="ws-gente">${sinMesa.map(g => cara(g.p, null)).join('')}</ul></section>` : ''}
-    <p class="chico gris ws-pie">Se actualiza sola cada minuto. ${dir ? 'Para regresar a alguien a su mesa automática, añádelo de nuevo donde le toca.' : ''}</p>`;
+    ${sinMesa.length ? `<section class="ws-sin"><h2>Sin mesa</h2><ul class="ws-nombres">${sinMesa.map(g => nombre(g.p, null)).join('')}</ul></section>` : ''}`;
 }
 async function setWorkshop(campo, v) {
   if (!esDireccion() || !['fecha', 'inicio', 'fin'].includes(campo)) return;
