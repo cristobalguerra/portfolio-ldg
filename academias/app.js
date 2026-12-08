@@ -10,6 +10,7 @@ const ROLES = { direccion: 'Admin', lider: 'Líder de academia', profesor: 'Prof
 let D = null, S = structuredClone(VACIO), M = {}, A = {};
 let sb = null, YO = { rol: 'direccion', academia: null, correo: '', nombre: '' };
 let USUARIOS = [], INVITACIONES = [];
+let WS_OK = true;   // false mientras la base no tenga las tablas del workshop
 let PROY_OK = true, AGENDA_OK = true, ALU_OK = true;   // false mientras la base no tenga esas tablas
 let ALC_OK = true;   // false mientras la base no tenga la tabla de alcances por año
 let ETQ_OK = true;   // false mientras la base no tenga las tablas de etiquetas
@@ -70,10 +71,10 @@ function traer() {
     t('profesores').order('nombre'), t('academia_profesores'), t('pef_proyectos').order('id'), t('premios').order('anio', { ascending: false }).order('id', { ascending: false }),
     t('etiquetas').order('nombre'), t('materia_etiquetas'), t('profesor_etiquetas'), t('alcances'), t('proyectos').order('id'), t('actividades').order('fecha'),
     t('usuarios').order('correo'), t('invitaciones').order('correo'),
-    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones'), t('junta_asistencia').order('entro'), t('sugerencias').order('id', { ascending: false }), t('actividad_alumnos').order('id')]);
+    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones'), t('junta_asistencia').order('entro'), t('sugerencias').order('id', { ascending: false }), t('actividad_alumnos').order('id'), t('workshop'), t('workshop_mesas')]);
 }
 async function cargarRemoto() { armar(await traer()); }
-function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo, asi, sug, alu]) {
+function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo, asi, sug, alu, ws, wsm]) {
   const err = [ac, ma, eq, en, ca, re].find(x => x.error);
   if (err) throw err.error;
   S = structuredClone(VACIO);
@@ -113,6 +114,7 @@ function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm,
   PROY_OK = !py.error; S.proyectos = PROY_OK ? py.data : [];
   AGENDA_OK = !ag.error; S.actividades = AGENDA_OK ? ag.data : [];
   ALU_OK = AGENDA_OK && !!alu && !alu.error; S.actAlumnos = ALU_OK ? alu.data : [];
+  WS_OK = !!ws && !ws.error && !!wsm && !wsm.error; S.workshop = WS_OK && ws.data[0] ? ws.data[0] : { fecha: null, inicio: '10:00', fin: '14:00' }; S.wsMesas = WS_OK ? wsm.data : [];
   SUG_OK = !!sug && !sug.error; S.sugerencias = SUG_OK ? sug.data : [];
   indexar();
   /* la base solo entrega estas dos listas completas a un administrador */
@@ -235,13 +237,14 @@ function alertas() {
 }
 
 /* ---------- navegación ---------- */
-const VISTAS = { inicio: 'Inicio', academias: 'Academias', malla: 'Materias', agenda: 'Agenda', proyectos: 'Proyectos', juntas: 'Juntas', pef: 'Evaluación PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios', sugerencias: 'Sugerencias' };
+const VISTAS = { inicio: 'Inicio', academias: 'Academias', workshop: 'Workshop', malla: 'Materias', agenda: 'Agenda', proyectos: 'Proyectos', juntas: 'Juntas', pef: 'Evaluación PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios', sugerencias: 'Sugerencias' };
 const SUB = { resumen: 'Resumen', dictamen: 'Continuidad y dictamen', equivalencias: 'Equivalencias', alumno: 'Alumno por semestre', alertas: 'Alertas', exportes: 'Exportar' };
 const SOLO_GESTION = ['resumen'];
 const SEC_T = { academias: 'Academia', malla: 'Programa', pef: 'Titulación', resumen: 'Plan nuevo', usuarios: 'Administración' };
 let navAcad = localStorage.getItem('acad-nav') === '1';
 const ICONO = { inicio: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-6h4v6"/>',
   academias: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.3"/><path d="M16.5 14.2c2.6.3 4.5 2.4 4.5 5.8"/>',
+  workshop: '<rect x="3.5" y="4" width="7" height="6.5"/><rect x="13.5" y="4" width="7" height="6.5"/><rect x="3.5" y="13.5" width="7" height="6.5"/><path d="M14 17l2 2 4-4.5"/>',
   juntas: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>', proyectos: '<path d="M3 6h6l2 2.5h10V19H3z"/>',
   malla: '<rect x="3.5" y="4" width="7" height="7"/><rect x="13.5" y="4" width="7" height="7"/><rect x="3.5" y="13" width="7" height="7"/><rect x="13.5" y="13" width="7" height="7"/>',
   agenda: '<rect x="3.5" y="5" width="17" height="15"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -250,13 +253,92 @@ const ICONO = { inicio: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10
   resumen: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', usuarios: '<circle cx="8" cy="14" r="4"/><path d="M11 11.5 20 3M16 7l3 3M14 9l2 2"/>', sugerencias: '<path d="M4 5h16v11h-7l-4 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>', flecha: '<path d="m9 6 6 6-6 6"/>' };
 const ico = k => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONO[k] || ''}</svg>`;
 /* el menú va por secciones: la primera vista de cada grupo da nombre a la sección; las demás salen en el submenú */
-const SECCIONES = [['inicio'], ['academias', 'juntas', 'proyectos'], ['malla', 'agenda'], ['pef', 'premios'], ['resumen'], ['usuarios'], ['sugerencias']];
+const SECCIONES = [['inicio'], ['academias', 'workshop', 'juntas', 'proyectos'], ['malla', 'agenda'], ['pef', 'premios'], ['resumen'], ['usuarios'], ['sugerencias']];
 const VER_LDVN = false;     // el plan LDVN 2027 no se muestra por ahora en ninguna vista; true lo regresa
 const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias, alumno, alertas, exportes) oculta por ahora; true la vuelve a mostrar
 let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = VER_LDVN ? LDVN : LDG;
 const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'resumen') && (k !== 'usuarios' || (sb && esDueno())) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
 const acadHash = () => { const m = /^academia-(\d+)$/.exec(location.hash.slice(1)); return m && A[+m[1]] ? +m[1] : null; };
 const vista = () => { const h = location.hash.slice(1).split('/')[0]; if (acadHash() != null || h === 'muro' || h === 'revista') return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
+
+/* ---------- workshop de academias ----------
+   Un día, de 10 a 2: los profesores se sientan por academia y llenan sus materias. Esta vista es el tablero del día:
+   quién va en cada mesa y cuánto lleva capturado cada una. No se llena aparte: se arma con lo que ya está en las fichas.
+   Una materia está completa cuando tiene plan de clase, entregables y un trabajo de cada profesor en cada parcial.
+   Cada profesor va en una sola mesa: donde es líder o, si no lidera, donde da más materias; el administrador puede moverlo. */
+const WS_FUERA = /^(pef|concentraci[oó]n)$/i;   // estas academias no ponen mesa: PEF se evalúa aparte
+const WS_BLOQUES = [['10:00', 'Cómo funciona', 'Todos juntos: qué se captura y dónde'], ['10:30', 'Trabajo en mesas', 'Cada academia llena sus materias'], ['13:30', 'Cierre', 'Qué quedó pendiente y quién lo termina']];
+const wsAcads = () => D.academias.filter(a => !WS_FUERA.test(a.nombre.trim()));
+const wsDa = (p, c) => imparten(c).some(x => (p.correo && x.correo && sinPuntos(x.correo) === sinPuntos(p.correo)) || (!!x.nombre && x.nombre === p.nombre));
+const wsLidera = (p, a) => lideresDe(a).some(l => l === p.nombre || mismoNombre(l, p.nombre));
+function wsMesaDe(p) {
+  const fija = (S.wsMesas || []).find(x => x.profesor_id === p.id);
+  if (fija) return fija.academia_id;
+  const as = wsAcads(), lid = as.find(a => wsLidera(p, a));
+  if (lid) return lid.id;
+  const cuenta = as.map(a => [a.id, matsAcad(a.id).filter(m => wsDa(p, m.clave)).length]).filter(x => x[1]).sort((x, y) => y[1] - x[1] || x[0] - y[0]);
+  return cuenta.length ? cuenta[0][0] : null;
+}
+/* lo que una materia tiene y lo que le falta: plan, entregables y una casilla por profesor en cada parcial */
+function wsMateria(m) {
+  const c = m.clave, ps = imparten(c), pa = nPar(c) === 2 ? [1, 2] : [1, 2, 3], es = ejemplos(c);
+  const celdas = pa.map(k => (ps.length ? ps.map(x => ({ quien: nomProf(x), ok: es.some(e => (e.parcial || 0) === k && ejDe(e, x)) })) : [{ quien: '', ok: es.some(e => (e.parcial || 0) === k) }]));
+  const plan = !!(curso(c).plan || '').trim(), ent = entregables(c).length > 0, t = celdas.flat();
+  return { m, plan, ent, pa, celdas, hechos: plan + ent + t.filter(x => x.ok).length, total: 2 + t.length };
+}
+const wsHM = t => { const [h, mi] = String(t || '0:0').split(':').map(Number); return h * 60 + (mi || 0); };
+function vWorkshop() {
+  const w = S.workshop || {}, dir = esDireccion() && WS_OK, as = wsAcads(), yo = miProfesor();
+  const gente = profes().map(p => ({ p, mesa: wsMesaDe(p), da: mats(LDG).some(m => wsDa(p, m.clave)) })).filter(x => x.mesa != null || x.da);
+  const sinMesa = gente.filter(x => x.mesa == null);
+  const mesas = as.map(a => { const ms = matsAcad(a.id).map(wsMateria), h = ms.reduce((s, x) => s + x.hechos, 0), t = ms.reduce((s, x) => s + x.total, 0);
+    return { a, ms, h, t, pct: t ? Math.round(100 * h / t) : 0, gente: gente.filter(x => x.mesa === a.id).map(x => x.p).sort((x, y) => wsLidera(y, a) - wsLidera(x, a) || porNombre(x, y)) }; });
+  const H = mesas.reduce((s, x) => s + x.h, 0), T = mesas.reduce((s, x) => s + x.t, 0), PCT = T ? Math.round(100 * H / T) : 0, listas = mesas.reduce((s, x) => s + x.ms.filter(y => y.hechos === y.total).length, 0), nMat = mesas.reduce((s, x) => s + x.ms.length, 0);
+  /* horario: de la hora de inicio a la de fin, con la marca de «ahora» el día del workshop */
+  const ini = wsHM(w.inicio || '10:00'), fin = wsHM(w.fin || '14:00'), ahora = new Date(), hoy = hoyISO(), esHoy = w.fecha === hoy, min = ahora.getHours() * 60 + ahora.getMinutes();
+  const x = t => Math.max(0, Math.min(100, 100 * (t - ini) / (fin - ini)));
+  const falta = w.fecha ? Math.round((new Date(w.fecha + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 864e5) : null;
+  const cuando = !w.fecha ? 'Sin fecha todavía' : esHoy ? 'Hoy' : falta > 0 ? `Faltan ${falta} ${falta === 1 ? 'día' : 'días'}` : 'Ya pasó';
+  const bloques = WS_BLOQUES.map(([h, t, d], i) => { const a = wsHM(h), b = i + 1 < WS_BLOQUES.length ? wsHM(WS_BLOQUES[i + 1][0]) : fin;
+    return `<li class="${esHoy && min >= a && min < b ? 'on' : ''}" style="left:${x(a)}%;width:${x(b) - x(a)}%"><b>${h}</b><span>${t}</span><small>${d}</small></li>`; }).join('');
+  const cara = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${yo && yo.id === p.id ? 'yo' : ''}" title="${esc(p.nombre)}${a && wsLidera(p, a) ? ' · líder' : ''}">${retrato(p.nombre, 'mini')}<span>${esc(p.nombre.split(' ').slice(0, 2).join(' '))}</span></li>`;
+  const sienta = a => (!dir ? '' : `<select class="ws-sienta" aria-label="Sentar a alguien en ${esc(a.nombre)}" onchange="if(this.value)setMesa(+this.value,${a.id})"><option value="">+ Sentar aquí a…</option>${gente.filter(g => g.mesa !== a.id).map(g => g.p).sort(porNombre).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>`);
+  const fila = y => `<li class="${y.hechos === y.total ? 'lista' : ''}"><button type="button" class="ws-mat" onclick="abrir('${y.m.clave}')"><span class="ws-mn">${esEstudio(y.m) ? '<i class="ws-est" title="Estudio"></i>' : ''}${esc(y.m.nombre)}</span>
+      <span class="ws-cas" role="img" aria-label="${y.hechos} de ${y.total}: plan de clase ${y.plan ? 'listo' : 'falta'}, entregables ${y.ent ? 'listos' : 'faltan'}, ${y.celdas.flat().filter(c => c.ok).length} de ${y.celdas.flat().length} trabajos">
+        <span class="ws-g"><i class="${y.plan ? 'on' : ''}" title="Plan de clase"></i><i class="${y.ent ? 'on' : ''}" title="Entregables"></i></span>${y.celdas.map((g, k) => `<span class="ws-g" data-p="P${y.pa[k]}">${g.map(c => `<i class="${c.ok ? 'on' : ''}" title="Parcial ${y.pa[k]}${c.quien ? ' · ' + esc(c.quien) : ''}"></i>`).join('')}</span>`).join('')}</span></button></li>`;
+  const mesa = x => `<article class="ws-mesa ${yo && x.gente.some(p => p.id === yo.id) ? 'mia' : ''} ${x.pct === 100 ? 'lista' : ''}">
+      <header><div><p class="sa-r">Mesa${yo && x.gente.some(p => p.id === yo.id) ? ' · la tuya' : ''}</p><h2><a href="#academia-${x.a.id}">${esc(x.a.nombre)}</a></h2></div><b class="ws-pct">${x.pct}<small>%</small></b></header>
+      <div class="ws-barra" role="img" aria-label="${x.h} de ${x.t} capturas"><i style="width:${x.pct}%"></i></div>
+      <ul class="ws-gente">${x.gente.length ? x.gente.map(p => cara(p, x.a)).join('') : '<li class="vacia">Nadie sentado todavía</li>'}</ul>${sienta(x.a)}
+      <ul class="ws-mats">${x.ms.length ? x.ms.map(fila).join('') : '<li class="gris chico">Esta academia no tiene materias.</li>'}</ul>
+    </article>`;
+  return `<header class="mu-cab ws-cab"><div><p class="sa-r">Workshop de academias · ${cuando}</p><h1>${w.fecha ? dia(w.fecha) : 'Workshop'}</h1>
+      <p class="chico gris">${w.inicio || '10:00'} a ${w.fin || '14:00'} h · ${mesas.length} mesas · ${gente.length - sinMesa.length} profesores sentados</p></div>
+      <div class="acciones-acad">${dir ? `<label class="ws-fecha"><span>Fecha</span><input type="date" value="${esc(w.fecha || '')}" onchange="setWorkshop('fecha',this.value)"></label>` : ''}<a class="boton suave" href="#muro">Ver los trabajos</a></div></header>
+    ${!WS_OK ? '<p class="nota-p">El workshop todavía no está activado en la base.</p>' : ''}
+    <section class="ws-hora" aria-label="Horario"><ol>${bloques}</ol>${esHoy && min >= ini && min <= fin ? `<i class="ws-ahora" style="left:${x(min)}%"><span>${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}</span></i>` : ''}</section>
+    <section class="ws-total"><b class="ws-pct">${PCT}<small>%</small></b><div><p><b>${H}</b> de <b>${T}</b> capturas · ${listas} de ${nMat} materias completas</p><div class="ws-barra g"><i style="width:${PCT}%"></i></div></div></section>
+    <p class="ws-ley chico gris"><span class="ws-g"><i class="on"></i><i></i></span> plan de clase y entregables <span class="ws-g" data-p="P1"><i class="on"></i><i></i></span> una casilla por profesor en cada parcial · relleno = ya está · toca una materia para abrirla</p>
+    <div class="ws-mesas">${mesas.map(mesa).join('')}</div>
+    ${sinMesa.length ? `<section class="ws-sin"><h2>Sin mesa <span class="gris">${sinMesa.length}</span></h2><p class="chico gris">Dan clase este semestre, pero solo en PEF o Concentración.${dir ? ' Siéntalos con «Sentar aquí a…» en la mesa que quieras.' : ''}</p><ul class="ws-gente">${sinMesa.map(g => cara(g.p, null)).join('')}</ul></section>` : ''}
+    <p class="chico gris ws-pie">Se actualiza sola cada minuto. ${dir ? 'Para regresar a alguien a su mesa automática, siéntalo de nuevo donde le toca.' : ''}</p>`;
+}
+async function setWorkshop(campo, v) {
+  if (!esDireccion() || !['fecha', 'inicio', 'fin'].includes(campo)) return;
+  const valor = campo === 'fecha' ? (v || null) : v;
+  if (await guardar(sb && sb.from('workshop').update({ [campo]: valor }).eq('id', 1)) === false) return;
+  S.workshop = { ...(S.workshop || {}), [campo]: valor }; if (!sb) guardar(); pintar();
+}
+async function setMesa(pid, aid) {
+  if (!esDireccion()) return aviso('Solo el administrador acomoda las mesas');
+  if (await guardar(sb && sb.from('workshop_mesas').upsert({ profesor_id: pid, academia_id: aid })) === false) return;
+  S.wsMesas = [...(S.wsMesas || []).filter(x => x.profesor_id !== pid), { profesor_id: pid, academia_id: aid }]; if (!sb) guardar(); pintar();
+}
+/* con el tablero abierto, los datos se vuelven a pedir cada minuto; no interrumpe si hay una ficha abierta o se está escribiendo */
+setInterval(async () => {
+  if (!sb || !D || vista() !== 'workshop' || sel || document.hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+  try { armar(await traer()); pintar(); } catch (e) { /* sin red: se intenta en el siguiente minuto */ }
+}, 60000);
 
 /* ---------- vista previa: el dueño mira la plataforma como otra persona ---------- */
 /* Solo cambia lo que la pantalla enseña. Mientras dura, ninguna escritura sale hacia la base. */
@@ -339,7 +421,7 @@ function pintar() {
     + selectorPrevia() + `<div class="yo-l"><a href="/">← Sitio LDG</a>${sb ? '<button class="suave mini" onclick="salir()">Salir</button>' : ''}</div>`;
   const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>`
     : '';   // las vistas de cada sección ya están a la vista en el menú lateral
-  $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, sugerencias: vSugerencias, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
+  $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, workshop: vWorkshop, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, sugerencias: vSugerencias, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
   if (location.hash !== pintar.ultima) { const vv = $('vista'); pintar.ultima = location.hash; vv.classList.remove('entra'); void vv.offsetWidth; vv.classList.add('entra'); clearTimeout(pintar.t); pintar.t = setTimeout(() => vv.classList.remove('entra'), 1100); contar(vv); }
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
   pintarFicha(); fijarRuta(); salaSync(); revSync();
