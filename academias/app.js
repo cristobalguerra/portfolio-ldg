@@ -313,7 +313,7 @@ function vWorkshop() {
       <ul class="ws-mats">${x.ms.length ? x.ms.map(fila).join('') : '<li class="gris chico">Esta academia no tiene materias.</li>'}</ul>
     </article>`;
   return `<header class="mu-cab ws-cab"><div><p class="sa-r">Workshop de academias · ${cuando}</p><h1>${w.fecha ? dia(w.fecha) : 'Workshop'}</h1>
-      <p class="chico gris">${w.inicio || '10:00'} a ${w.fin || '14:00'} h · ${mesas.length} mesas · ${gente.length - sinMesa.length} profesores sentados</p></div>
+      <p class="chico gris">${w.inicio || '10:00'} a ${w.fin || '14:00'} h</p></div>
       <div class="acciones-acad">${dir ? `<label class="ws-fecha"><span>Fecha</span><input type="date" value="${esc(w.fecha || '')}" onchange="setWorkshop('fecha',this.value)"></label>` : ''}<a class="boton suave" href="#muro">Ver los trabajos</a></div></header>
     ${!WS_OK ? '<p class="nota-p">El workshop todavía no está activado en la base.</p>' : ''}
     <section class="ws-hora" aria-label="Horario"><ol>${bloques}</ol>${esHoy && min >= ini && min <= fin ? `<i class="ws-ahora" style="left:${x(min)}%"><span>${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}</span></i>` : ''}</section>
