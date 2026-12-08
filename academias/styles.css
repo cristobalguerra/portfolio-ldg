@@ -2105,3 +2105,20 @@ header.acta-firma { justify-content: flex-end; }
 .lat-sitio:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 2px; }
 @media screen and (min-width: 961px) { body.con-ficha .lat-sitio { justify-content: center; padding-inline: 0; } body.con-ficha .lat-sitio span { display: none; } }
 @media print { .lat-sitio { display: none; } }
+
+/* candidatos a concurso: la marca en la ficha y el bloque en Premios */
+.ej-c { display: block; font-family: var(--mono); font-size: .72rem; text-transform: uppercase; letter-spacing: .045em; color: var(--tinta); margin: 2px 0 4px; }
+.cand { margin: 0 0 36px; padding: 18px 0 4px; border-top: 1px solid var(--tinta); }
+.cand h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px; font-size: 1.15rem; }
+.cand h2 span { font-family: var(--mono); font-size: .8rem; font-weight: 400; color: var(--gris); }
+.cand-g { margin-top: 16px; }
+.cand-g h3 { margin: 0 0 6px; font-family: var(--mono); font-size: .76rem; font-weight: 400; text-transform: uppercase; letter-spacing: .045em; color: var(--gris); }
+.cand-g ul { list-style: none; margin: 0; padding: 0; }
+.cand-g li { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+.cand-v { flex: none; width: 56px; height: 56px; padding: 0; border: 1px solid var(--linea); border-radius: var(--r-s); background: var(--sutil); overflow: hidden; cursor: pointer; }
+.cand-v img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cand-v span { font-family: var(--mono); font-size: .72rem; color: var(--tinta); }
+.cand-t { flex: 1; min-width: 0; font-size: .92rem; line-height: 1.35; }
+.cand-t b { display: block; }
+.cand-t span { font-size: .82rem; color: var(--gris); }
+@media (max-width: 560px) { .cand-g li { flex-wrap: wrap; } .cand-g li .mini { margin-left: 70px; } }

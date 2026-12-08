@@ -740,7 +740,7 @@ function pintarFicha() {
     ${(() => { const ps = imparten(sel), todos = puedeMateria(m);
       const lista = es => (es.length ? `<ul class="ejs">${es.map(e => `<li class="ej">
       <button type="button" class="ej-v" onclick="verEjemplo(${e.id})" aria-label="Ver ${esc(e.titulo || 'ejemplo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : `<span class="ej-doc">${ejTipo(e) === 'pdf' ? 'PDF' : 'Liga'}</span>`}</button>
-      <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${edCurso ? `<button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : `<p class="gris chico">${edCurso ? 'Nada todavía' : 'Sin trabajos'}</p>`);
+      <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${e.concurso ? `<span class="ej-c">Candidato · ${esc(e.concurso)}</span>` : ''}${edCurso ? `<button type="button" class="suave mini" onclick="candidatoEjemplo(${e.id})">${e.concurso ? 'Cambiar concurso' : 'Candidato a concurso'}</button><button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : `<p class="gris chico">${edCurso ? 'Nada todavía' : 'Sin trabajos'}</p>`);
       const sube = (pa, k) => `<label class="boton-foto">Subir<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this,${pa},${k})"></label><button type="button" class="suave mini" onclick="ligaEjemplo(${pa},${k})">Pegar liga</button>`;
       return [1, 2, 3, 0].map(pa => { const es = ejemplos(sel).filter(e => (e.parcial || 0) === pa); if (!pa && !es.length) return '';
         const cab = `<p class="ej-ph"><b>${pa ? 'Parcial ' + pa : 'Sin parcial'}</b>${es.length ? `<span>${es.length}</span>` : ''}`;
@@ -940,6 +940,20 @@ async function ligaEjemplo(parcial = null, k = -1) {
   if (!sb) guardar();
   pintar(); aviso('Liga guardada', true);
 }
+/* un trabajo que ya está subido se puede señalar como candidato a un concurso; se ven juntos en Premios */
+async function candidatoEjemplo(id) {
+  const c = sel, e = ejemplos(c).find(x => x.id === id);
+  if (!e || !M[c] || !puedeCurso(M[c])) return;
+  const r = prompt('¿A qué concurso podría entrar este trabajo?\nDéjalo vacío para quitar la marca.', e.concurso || '');
+  if (r == null) return;
+  const concurso = r.trim().replace(/\s+/g, ' ').slice(0, 160) || null;
+  if (concurso === (e.concurso || null)) return;
+  if (sb) { const up = await sb.from('ejemplos').update({ concurso }).eq('id', id).select().single();
+    if (up.error) return aviso('No se guardó: ' + up.error.message); }
+  e.concurso = concurso; if (!sb) guardar();
+  pintar(); aviso(concurso ? 'Marcado como candidato' : 'Marca quitada', true);
+}
+const candidatos = () => Object.keys(S.ejemplos || {}).filter(c => M[c]).flatMap(c => ejemplos(c).filter(e => e.concurso).map(e => ({ e, c })));
 function quitarEjemplo(id) {
   const e = ejemplos(sel).find(x => x.id === id);
   S.ejemplos[sel] = ejemplos(sel).filter(x => x.id !== id);
@@ -2428,7 +2442,7 @@ function adminEtq() {
 /* ---------- premios y reconocimientos ----------
    Un premio puede venir de un proyecto de PEF, de un trabajo de una materia, o de ningún lado en particular.
    Lo registran Dirección, líderes y profesores; lo edita Dirección o quien lo registró. */
-let premioNuevo = false, premioEdita = null, premioAnio = '', premioOrigen = '', premioProf = '', premioVista = 'tabla';
+let premioSemilla = null, premioNuevo = false, premioEdita = null, premioAnio = '', premioOrigen = '', premioProf = '', premioVista = 'tabla';
 const premios = () => S.premios || [];
 const puedePremioAlta = () => PREMIOS_OK && ['direccion', 'lider', 'profesor'].includes(YO.rol);
 const puedePremioEditar = p => PREMIOS_OK && (esDireccion() || (!!YO.correo && p.creado_por === YO.correo && YO.rol !== 'escolares'));
@@ -2491,7 +2505,7 @@ function vPremios() {
     </section>`;
   return `<div class="encabezado"><h1>Premios</h1><div class="acciones-acad">
       <span class="prem-v" role="group" aria-label="Vista"><button type="button" class="suave" aria-pressed="${premioVista === 'tabla'}" onclick="premioVista='tabla';pintar()">Tabla</button><button type="button" class="suave" aria-pressed="${premioVista === 'profes'}" onclick="premioVista='profes';premioEdita=null;pintar()">Por profesor</button></span>
-      ${puedePremioAlta() && !premioNuevo ? `<button type="button" class="suave" onclick="premioNuevo=true;premioEdita=null;premioOrigen='';pintar();document.querySelector('.pef-form input')?.focus()">Nuevo premio</button>` : ''}
+      ${puedePremioAlta() && !premioNuevo ? `<button type="button" class="suave" onclick="premioNuevo=true;premioEdita=null;premioOrigen='';premioSemilla=null;pintar();document.querySelector('.pef-form input')?.focus()">Nuevo premio</button>` : ''}
       ${conProf.length && premioVista === 'tabla' ? `<select aria-label="Profesor" onchange="premioProf=this.value;pintar()"><option value="">Todos los profesores</option>${conProf.map(x => `<option value="${x.id}" ${String(x.id) === String(premioProf) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
       ${anios.length > 1 ? `<select aria-label="Año" onchange="premioAnio=this.value;pintar()"><option value="">Todos los años</option>${anios.map(a => `<option ${String(a) === String(premioAnio) ? 'selected' : ''}>${a}</option>`).join('')}</select>` : ''}
     </div></div>
@@ -2499,11 +2513,27 @@ function vPremios() {
   ${todos.length ? (() => { const an = +premioAnio || hoy, n = todos.filter(p => p.anio === an).length, antes = todos.filter(p => p.anio === an - 1).length, dif = n - antes;
     return `<section class="prem-cta" aria-label="Premios en ${an}"><div class="prem-cta-n"><b data-cuenta="${n}">${n}</b><span>${n === 1 ? 'premio' : 'premios'} en ${an}</span></div>
       <dl><div><dt>${an - 1}</dt><dd>${antes}${antes || n ? `<span class="${dif > 0 ? 'sube' : dif < 0 ? 'baja' : ''}">${dif > 0 ? '+' + dif : dif < 0 ? '−' + -dif : 'igual'} este año</span>` : ''}</dd></div><div><dt>En total</dt><dd>${todos.length}<span>${anios.length} ${anios.length === 1 ? 'año' : 'años'} con registro</span></dd></div></dl></section>`; })() : ''}
-  ${premioNuevo && puedePremioAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPremio(event,null)"><h2>Nuevo premio</h2>${campos()}<p class="pef-bot"><button>Registrar premio</button><button type="button" class="suave" onclick="premioNuevo=false;pintar()">Cancelar</button></p></form>` : ''}
+  ${premioNuevo && puedePremioAlta() ? `<form class="pef-form nuevo" onsubmit="guardarPremio(event,null)"><h2>Nuevo premio</h2>${campos(premioSemilla || {})}<p class="pef-bot"><button>Registrar premio</button><button type="button" class="suave" onclick="premioNuevo=false;premioSemilla=null;pintar()">Cancelar</button></p></form>` : ''}
+  ${(() => { const cs = candidatos(); if (!cs.length) return '';
+    const grupos = [...new Set(cs.map(x => x.e.concurso))].sort((a, b) => a.localeCompare(b, 'es'));
+    return `<section class="cand" aria-label="Candidatos a concurso"><h2>Candidatos a concurso<span>${cs.length}</span></h2>
+      <p class="chico gris">Trabajos que un profesor o líder señaló desde la ficha de su materia.</p>
+      ${grupos.map(g => `<div class="cand-g"><h3>${esc(g)}</h3><ul>${cs.filter(x => x.e.concurso === g).map(({ e, c }) => `<li>
+        <button type="button" class="cand-v" onclick="verEjemplo(${e.id},'${c}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : `<span>${ejTipo(e) === 'pdf' ? 'PDF' : 'Liga'}</span>`}</button>
+        <span class="cand-t"><b>${esc(e.titulo || 'Sin título')}</b><span><a href="javascript:abrir('${c}')">${esc(M[c].nombre)}</a>${e.profesor ? ' · ' + esc(e.profesor) : ''}${e.parcial ? ' · P' + e.parcial : ''}</span></span>
+        ${puedePremioAlta() ? `<button type="button" class="suave mini" onclick="premiarCandidato(${e.id},'${c}')">Ya ganó: registrar premio</button>` : ''}</li>`).join('')}</ul></div>`).join('')}</section>`; })()}
   ${premioVista === 'profes' ? panel() : ps.length ? `<div class="prem-caja"><table class="prem-t">
       <thead><tr><th scope="col">Premio</th><th scope="col">Distinción</th><th scope="col">Trabajo</th><th scope="col">Alumnos</th><th scope="col">Profesores</th><th scope="col"><span class="oculto">Acciones</span></th></tr></thead>
       <tbody>${ps.map((p, i) => (i === 0 || ps[i - 1].anio !== p.anio ? `<tr class="prem-anio"><th colspan="6" scope="colgroup"><b>${p.anio}</b><span>${ps.filter(x => x.anio === p.anio).length} ${ps.filter(x => x.anio === p.anio).length === 1 ? 'premio' : 'premios'}</span></th></tr>` : '') + fila(p)).join('')}</tbody></table></div>`
     : `<p class="gris">${todos.length ? 'Ningún premio con ese filtro.' : 'Aún no hay premios registrados.' + (puedePremioAlta() ? ' Empieza con «Nuevo premio».' : '')}</p>`}`;
+}
+/* el candidato que ganó abre el formulario de premio con lo que ya se sabe */
+function premiarCandidato(id, c) {
+  const e = ejemplos(c).find(x => x.id === id); if (!e || !puedePremioAlta()) return;
+  const pr = e.profesor ? profes().find(x => x.nombre === e.profesor) : null;
+  premioSemilla = { premio: e.concurso || '', trabajo: e.titulo || '', profesores: pr ? [pr.id] : [] };
+  premioOrigen = 'mat:' + c; premioNuevo = true; premioEdita = null; pintar();
+  const f = document.querySelector('.pef-form.nuevo'); if (f) { f.scrollIntoView({ block: 'start' }); f.distincion?.focus(); }
 }
 async function guardarPremio(ev, id) {
   ev.preventDefault();
@@ -2529,7 +2559,7 @@ async function guardarPremio(ev, id) {
     const nuevo = await crear('premios', fila);
     if (!nuevo) { if (sb && fila.imagen) sb.storage.from('premios').remove([fila.imagen]); return; }
     S.premios.push({ imagen: null, creado_por: YO.correo || '', ...nuevo }); if (!sb) guardar();
-    premioNuevo = false; premioOrigen = '';
+    premioNuevo = false; premioOrigen = ''; premioSemilla = null;
   } else {
     if (await guardar(sb && sb.from('premios').update(fila).eq('id', id)) === false) return;
     if (sb && file && viejo.imagen) sb.storage.from('premios').remove([viejo.imagen]);
