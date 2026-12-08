@@ -741,7 +741,7 @@ function pintarFicha() {
       const lista = es => (es.length ? `<ul class="ejs">${es.map(e => `<li class="ej">
       <button type="button" class="ej-v" onclick="verEjemplo(${e.id})" aria-label="Ver ${esc(e.titulo || 'ejemplo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : `<span class="ej-doc">${ejTipo(e) === 'pdf' ? 'PDF' : 'Liga'}</span>`}</button>
       <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${edCurso ? `<button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : `<p class="gris chico">${edCurso ? 'Nada todavía' : 'Sin trabajos'}</p>`);
-      const sube = (pa, k) => `<label class="boton-foto">Subir<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this,${pa},${k})"></label>`;
+      const sube = (pa, k) => `<label class="boton-foto">Subir<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this,${pa},${k})"></label><button type="button" class="suave mini" onclick="ligaEjemplo(${pa},${k})">Pegar liga</button>`;
       return [1, 2, 3, 0].map(pa => { const es = ejemplos(sel).filter(e => (e.parcial || 0) === pa); if (!pa && !es.length) return '';
         const cab = `<p class="ej-ph"><b>${pa ? 'Parcial ' + pa : 'Sin parcial'}</b>${es.length ? `<span>${es.length}</span>` : ''}`;
         if (!ps.length || !pa) return `<div class="ej-p">${cab}${edCurso && pa ? sube(pa, -1) : ''}</p>${lista(es)}</div>`;
@@ -749,7 +749,7 @@ function pintarFicha() {
         return `<div class="ej-p">${cab}</p>${ps.map((x, k) => { const mios = es.filter(e => ejDe(e, x));
           return `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">${esc(nomProf(x))}</span>${mios.length ? `<span>${mios.length}</span>` : ''}${edCurso && (todos || (x.correo && x.correo === YO.correo)) ? sube(pa, k) : ''}</p>${lista(mios)}</div>`; }).join('')}
           ${sueltos.length ? `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">Sin profesor</span><span>${sueltos.length}</span></p>${lista(sueltos)}</div>` : ''}</div>`; }).join(''); })()}
-    ${edCurso ? '<p class="ayuda" style="margin-top:8px">Imágenes o PDF, hasta 20 MB cada uno. Puedes elegir varios.</p>' : ''}
+    ${edCurso ? '<p class="ayuda" style="margin-top:8px">Imágenes o PDF, hasta 20 MB cada uno. Puedes elegir varios. Si pesa más, súbelo a Drive y usa «Pegar liga»; revisa que cualquiera con la liga pueda verlo.</p>' : ''}
     ${ac ? `<p class="chico" style="margin-top:8px"><a href="#muro/${ac.id}/${sel}" onclick="sel=null">Ver los trabajos de esta materia</a></p>` : ''}
     <h3>A quién preguntar</h3>
     <p class="chico gris">${ac ? 'Academia ' + esc(ac.nombre) : 'Sin academia'}</p>
@@ -902,7 +902,7 @@ async function subirEjemplos(input, parcial = null, k = -1) {
   for (const [i, file] of archivos.entries()) {
     const pdf = file.type === 'application/pdf', titulo = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Ejemplo';
     if (!pdf && !/^image\/(jpeg|png|webp)$/.test(file.type)) { fallas.push(`${file.name}: usa JPG, PNG o PDF`); continue; }
-    if (file.size > EJ_MAX) { fallas.push(`${file.name}: pesa más de 20 MB`); continue; }
+    if (file.size > EJ_MAX) { fallas.push(`${file.name}: pesa más de 20 MB; súbelo a Drive y usa «Pegar liga»`); continue; }
     aviso(`Subiendo ${i + 1} de ${archivos.length}…`, true);
     let blob = file;
     if (!pdf) { try { blob = await achicarEjemplo(file); } catch (e) { fallas.push(`${file.name}: no se pudo leer`); continue; } }
@@ -921,6 +921,24 @@ async function subirEjemplos(input, parcial = null, k = -1) {
   pintar();
   if (fallas.length) aviso('No se subió: ' + fallas.join(' · '));
   else if (hechos) aviso(hechos === 1 ? 'Trabajo subido' : `${hechos} trabajos subidos`, true);
+}
+/* lo que no cabe se queda en Drive (u otro sitio) y aquí solo se guarda la liga */
+async function ligaEjemplo(parcial = null, k = -1) {
+  const c = sel; if (!M[c] || !puedeCurso(M[c])) return;
+  const de = imparten(c)[k], profesor = de ? nomProf(de) : null;
+  if (de && !puedeMateria(M[c]) && de.correo !== YO.correo) return aviso('Ese espacio es de otro profesor');
+  const url = (prompt('Pega la liga del trabajo (Drive, Behance…)') || '').trim(); if (!url) return;
+  if (!/^https:\/\/[^\s]+\.[^\s]+$/i.test(url) || url.length > 600) return aviso('Esa liga no sirve: debe empezar con https://');
+  const titulo = (prompt('Título del trabajo') || '').trim().slice(0, 120) || 'Trabajo';
+  let fila = { id: Date.now(), materia: c, titulo, url, archivo: null, tipo: 'liga', parcial, profesor };
+  if (sb) {
+    const ins = await sb.from('ejemplos').insert({ materia: c, titulo, url, tipo: 'liga', parcial, ...(EJ_PROF ? { profesor } : {}) }).select().single();
+    if (ins.error) return aviso('No se guardó la liga: ' + ins.error.message);
+    fila = ins.data;
+  }
+  (S.ejemplos[c] = ejemplos(c)).push(fila);
+  if (!sb) guardar();
+  pintar(); aviso('Liga guardada', true);
 }
 function quitarEjemplo(id) {
   const e = ejemplos(sel).find(x => x.id === id);
