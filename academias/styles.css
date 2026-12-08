@@ -2122,3 +2122,7 @@ header.acta-firma { justify-content: flex-end; }
 .cand-t b { display: block; }
 .cand-t span { font-size: .82rem; color: var(--gris); }
 @media (max-width: 560px) { .cand-g li { flex-wrap: wrap; } .cand-g li .mini { margin-left: 70px; } }
+
+/* parciales del periodo: el líder elige 3 o 2 */
+.par-n { margin: 0 0 12px; align-items: center; }
+.par-n .segmento button { min-width: 44px; }

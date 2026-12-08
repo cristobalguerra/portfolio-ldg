@@ -46,7 +46,7 @@ const esDueno = () => esDireccion() && !!YO.dueno;   // quien administra a los u
 const misAcad = () => YO.academias || (YO.academia != null ? [YO.academia] : []);
 const esMia = id => id != null && misAcad().includes(id);
 const puedeMateria = m => esDireccion() || (YO.rol === 'lider' && esMia(m.academia));
-const puedeEntregables = m => puedeMateria(m) || YO.rol === 'profesor';
+const puedeEntregables = m => puedeMateria(m) || YO.rol === 'profesor' || (YO.rol === 'lider' && imparto(m.clave));
 const puedeResponsable = () => esDireccion() || YO.rol === 'lider';
 const no = ok => (ok ? '' : 'disabled');
 
@@ -94,7 +94,7 @@ function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm,
   const err2 = [im, cu, ej, ju, acu, fi].find(x => x.error);
   if (err2) throw err2.error;
   for (const r of im.data) (S.imparte[r.materia] = S.imparte[r.materia] || []).push({ nombre: r.nombre, correo: r.correo });
-  for (const r of cu.data) S.curso[r.materia] = { cliente: r.cliente, plan: r.plan };
+  for (const r of cu.data) S.curso[r.materia] = { cliente: r.cliente, plan: r.plan, parciales: r.parciales === 2 ? 2 : 3 };
   for (const r of ej.data) (S.ejemplos[r.materia] = S.ejemplos[r.materia] || []).push(r);
   ASIS_OK = !!asi && !asi.error;
   S.juntas = ju.data.map(j => ({ ...j, acuerdos: acu.data.filter(a => a.junta === j.id), firmas: fi.data.filter(f => f.junta === j.id), asistencia: ASIS_OK ? asi.data.filter(x => x.junta === j.id) : [] }));
@@ -736,18 +736,20 @@ function pintarFicha() {
     ${entregables(sel).length ? `<ul class="filas">${entregables(sel).map(e => `<li><span>${esc(e.nombre)}${e.competencia ? `<span class="clave">${esc(e.competencia)}</span>` : ''}</span>${quita(puedeEntregables(m), `quitarEntregable(${e.id})`)}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
     ${puedeEntregables(m) ? `<form class="alta corta" data-f="entregables" onsubmit="addEntregable(event)"><input type="text" name="nombre" required placeholder="Entregable" aria-label="Entregable"><button class="suave">Agregar</button></form>` : ''}
     ${paso(2, 'Trabajos por parcial')}
-    ${edCurso ? '<p class="ayuda">Fotos de lo que entregaron los alumnos en cada parcial. Cada profesor de la materia tiene su espacio; con un trabajo basta.</p>' : ''}
+    ${edCurso ? `<p class="ayuda">Fotos de lo que entregaron los alumnos en cada parcial. Cada profesor de la materia tiene su espacio: hasta ${EJ_TOPE} trabajos por parcial, con uno basta.</p>` : ''}
+    ${puedeMateria(m) ? `<div class="campo par-n"><span>Parciales este periodo</span><span class="segmento" role="group" aria-label="Parciales este periodo">${[3, 2].map(n => `<button type="button" class="${nPar(sel) === n ? 'on' : ''}" aria-pressed="${nPar(sel) === n}" onclick="setParciales(${n})">${n}</button>`).join('')}</span></div>`
+      : edCurso ? `<p class="chico gris" style="margin:-4px 0 10px">${nPar(sel) === 2 ? 'Esta materia tuvo 2 parciales.' : '¿Solo fueron 2 parciales? Pídele al líder de la academia que lo cambie.'}</p>` : ''}
     ${(() => { const ps = imparten(sel), todos = puedeMateria(m);
       const lista = es => (es.length ? `<ul class="ejs">${es.map(e => `<li class="ej">
       <button type="button" class="ej-v" onclick="verEjemplo(${e.id})" aria-label="Ver ${esc(e.titulo || 'ejemplo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : `<span class="ej-doc">${ejTipo(e) === 'pdf' ? 'PDF' : 'Liga'}</span>`}</button>
       <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${e.concurso ? `<span class="ej-c">Candidato · ${esc(e.concurso)}</span>` : ''}${edCurso ? `<button type="button" class="suave mini" onclick="candidatoEjemplo(${e.id})">${e.concurso ? 'Cambiar concurso' : 'Candidato a concurso'}</button><button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : `<p class="gris chico">${edCurso ? 'Nada todavía' : 'Sin trabajos'}</p>`);
       const sube = (pa, k) => `<label class="boton-foto">Subir<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this,${pa},${k})"></label><button type="button" class="suave mini" onclick="ligaEjemplo(${pa},${k})">Pegar liga</button>`;
-      return [1, 2, 3, 0].map(pa => { const es = ejemplos(sel).filter(e => (e.parcial || 0) === pa); if (!pa && !es.length) return '';
+      return [...pars(sel), 0].map(pa => { const es = ejemplos(sel).filter(e => (e.parcial || 0) === pa); if (!pa && !es.length) return '';
         const cab = `<p class="ej-ph"><b>${pa ? 'Parcial ' + pa : 'Sin parcial'}</b>${es.length ? `<span>${es.length}</span>` : ''}`;
         if (!ps.length || !pa) return `<div class="ej-p">${cab}${edCurso && pa ? sube(pa, -1) : ''}</p>${lista(es)}</div>`;
         const sueltos = es.filter(e => !ps.some(x => ejDe(e, x)));
         return `<div class="ej-p">${cab}</p>${ps.map((x, k) => { const mios = es.filter(e => ejDe(e, x));
-          return `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">${esc(nomProf(x))}</span>${mios.length ? `<span>${mios.length}</span>` : ''}${edCurso && (todos || (x.correo && x.correo === YO.correo)) ? sube(pa, k) : ''}</p>${lista(mios)}</div>`; }).join('')}
+          return `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">${esc(nomProf(x))}</span>${mios.length ? `<span>${mios.length}</span>` : ''}${edCurso && (todos || (x.correo && x.correo === YO.correo)) ? (cupo(sel, pa, x) > 0 ? sube(pa, k) : `<span class="gris">${EJ_TOPE} de ${EJ_TOPE}</span>`) : ''}</p>${lista(mios)}</div>`; }).join('')}
           ${sueltos.length ? `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">Sin profesor</span><span>${sueltos.length}</span></p>${lista(sueltos)}</div>` : ''}</div>`; }).join(''); })()}
     ${edCurso ? '<p class="ayuda" style="margin-top:8px">Imágenes o PDF, hasta 50 MB cada uno. Puedes elegir varios. Si pesa más, súbelo a Drive y usa «Pegar liga»; revisa que cualquiera con la liga pueda verlo.</p>' : ''}
     ${ac ? `<p class="chico" style="margin-top:8px"><a href="#muro/${ac.id}/${sel}" onclick="sel=null">Ver los trabajos de esta materia</a></p>` : ''}
@@ -825,8 +827,15 @@ function quitarCandado(de, a) {
 /* ---------- equipo: quién imparte, curso y ejemplos ---------- */
 const imparten = c => S.imparte[c] || [];
 const imparto = c => !!YO.correo && imparten(c).some(p => p.correo === YO.correo);
-const puedeCurso = m => puedeMateria(m) || (YO.rol === 'profesor' && imparto(m.clave));
-const curso = c => S.curso[c] || { cliente: '', plan: '' };
+const puedeCurso = m => puedeMateria(m) || (['profesor', 'lider'].includes(YO.rol) && imparto(m.clave));
+const curso = c => S.curso[c] || { cliente: '', plan: '', parciales: 3 };
+/* cuántos parciales tuvo la materia este periodo: 3, o 2 si el líder de academia lo cambió.
+   Si quedaron trabajos en el tercero, se sigue mostrando para no esconderlos. */
+const nPar = c => (curso(c).parciales === 2 ? 2 : 3);
+const pars = c => (nPar(c) === 3 || (S.ejemplos[c] || []).some(e => e.parcial === 3) ? [1, 2, 3] : [1, 2]);
+/* en cada parcial, cada profesor sube hasta tres trabajos */
+const EJ_TOPE = 3;
+const cupo = (c, pa, x) => EJ_TOPE - (S.ejemplos[c] || []).filter(e => (e.parcial || 0) === pa && ejDe(e, x)).length;
 const ejemplos = c => S.ejemplos[c] || [];
 const fecha = (f, hora = true) => new Date(f).toLocaleString('es-MX', hora ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' });
 
@@ -874,6 +883,11 @@ async function setImparte(lista) {
   } else guardar();
   pintar();
 }
+function setParciales(n) {
+  if (!M[sel] || !puedeMateria(M[sel])) return aviso('El número de parciales lo cambia el líder de la academia');
+  S.curso[sel] = { ...curso(sel), parciales: n === 2 ? 2 : 3 };
+  guardar(sb && sb.from('cursos').upsert({ materia: sel, ...S.curso[sel] })); pintar();
+}
 function setCurso(campo, v) {
   S.curso[sel] = { ...curso(sel), [campo]: v.trim() };
   guardar(sb && sb.from('cursos').upsert({ materia: sel, ...S.curso[sel] })); pintar();
@@ -899,6 +913,10 @@ async function subirEjemplos(input, parcial = null, k = -1) {
   const de = imparten(c)[k], profesor = de ? nomProf(de) : null;
   if (de && !puedeMateria(M[c]) && de.correo !== YO.correo) return aviso('Ese espacio es de otro profesor');
   let hechos = 0; const fallas = [];
+  if (de && parcial) { const libres = cupo(c, parcial, de);
+    if (libres <= 0) return aviso(`Ya hay ${EJ_TOPE} trabajos en este parcial. Quita uno para subir otro.`);
+    if (archivos.length > libres) fallas.push(`solo ${libres === 1 ? 'cabía 1 más' : 'cabían ' + libres + ' más'} en este parcial (tope de ${EJ_TOPE})`);
+    archivos.length = Math.min(archivos.length, libres); }
   for (const [i, file] of archivos.entries()) {
     const pdf = file.type === 'application/pdf', titulo = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Ejemplo';
     if (!pdf && !/^image\/(jpeg|png|webp)$/.test(file.type)) { fallas.push(`${file.name}: usa JPG, PNG o PDF`); continue; }
@@ -927,6 +945,7 @@ async function ligaEjemplo(parcial = null, k = -1) {
   const c = sel; if (!M[c] || !puedeCurso(M[c])) return;
   const de = imparten(c)[k], profesor = de ? nomProf(de) : null;
   if (de && !puedeMateria(M[c]) && de.correo !== YO.correo) return aviso('Ese espacio es de otro profesor');
+  if (de && parcial && cupo(c, parcial, de) <= 0) return aviso(`Ya hay ${EJ_TOPE} trabajos en este parcial. Quita uno para agregar otro.`);
   const url = (prompt('Pega la liga del trabajo (Drive, Behance…)') || '').trim(); if (!url) return;
   if (!/^https:\/\/[^\s]+\.[^\s]+$/i.test(url) || url.length > 600) return aviso('Esa liga no sirve: debe empezar con https://');
   const titulo = (prompt('Título del trabajo') || '').trim().slice(0, 120) || 'Trabajo';
@@ -1197,7 +1216,7 @@ function vMuro() {
     const sin = dePar(m.clave, 0);
     return `${miga}<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos · ${esc(a.nombre)}</p><h1>${esc(m.nombre)}</h1></div>
       <div class="acciones-acad"><button type="button" class="suave" onclick="abrir('${m.clave}')">${puedeCurso(m) ? 'Subir trabajos' : 'Abrir la ficha'}</button></div></header>
-      ${[1, 2, 3].map(pa => { const es = dePar(m.clave, pa), ps = imparten(m.clave), fila = l => (l.length ? `<div class="mu-f g">${l.map(e => muTeja(e, m.clave)).join('')}</div>` : '<p class="gris">Nada todavía.</p>'), sueltos = es.filter(e => !ps.some(x => ejDe(e, x)));
+      ${pars(m.clave).map(pa => { const es = dePar(m.clave, pa), ps = imparten(m.clave), fila = l => (l.length ? `<div class="mu-f g">${l.map(e => muTeja(e, m.clave)).join('')}</div>` : '<p class="gris">Nada todavía.</p>'), sueltos = es.filter(e => !ps.some(x => ejDe(e, x)));
         return `<section class="mu-s"><h2>Parcial ${pa}<span class="gris">${es.length || ''}</span></h2>${!ps.length ? fila(es) : ps.map(x => `<div class="mu-prof"><p class="mu-pn">${esc(nomProf(x))}</p>${fila(es.filter(e => ejDe(e, x)))}</div>`).join('') + (sueltos.length ? `<div class="mu-prof"><p class="mu-pn">Sin profesor</p>${fila(sueltos)}</div>` : '')}</section>`; }).join('')}
       ${sin.length ? `<section class="mu-s"><h2>Sin parcial<span class="gris">${sin.length}</span></h2>${muFila(m.clave, 0, 'g')}</section>` : ''}`;
   }
@@ -1207,7 +1226,7 @@ function vMuro() {
       <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} · ${con} de ${ms.length} materias han subido</p></div>
       <div class="acciones-acad"><a class="boton suave" href="#revista/${a.id}">Memoria del semestre</a><a class="boton suave" href="#academia-${a.id}">Sala de la academia</a></div></header>
       ${ms.length ? `<div class="mu-cols">${ms.map(x => `<article class="mu-m ${total(x.clave) ? '' : 'vacia'}"><h2><a href="#muro/${a.id}/${x.clave}">${esc(x.nombre)}</a></h2><p class="clave">${x.semestre != null ? 'Semestre ' + x.semestre : ''}</p>
-        ${[1, 2, 3].map(pa => `<p class="mu-p">P${pa}</p>${muFila(x.clave, pa)}`).join('')}</article>`).join('')}</div>` : '<p class="gris">Esta academia no tiene materias.</p>'}`;
+        ${pars(x.clave).map(pa => `<p class="mu-p">P${pa}</p>${muFila(x.clave, pa)}`).join('')}</article>`).join('')}</div>` : '<p class="gris">Esta academia no tiene materias.</p>'}`;
   }
   const n = mats(LDG).reduce((t, x) => t + total(x.clave), 0);
   return `<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos</p><h1>Todo el programa</h1>
@@ -1250,13 +1269,13 @@ function vRevista() {
     pg('', `${r(`${String(i + 1).padStart(2, '0')}${m.semestre != null ? ' · Semestre ' + m.semestre : ''}`)}${rvT(...revParte(m.nombre))}
       ${m.objetivo ? `<p class="rv-x corta">${esc(m.objetivo)}</p>` : ''}
       <div class="rv-img">${im ? `<img src="${esc(ejUrl(im))}" alt="${esc(im.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : '<span>Aún sin trabajos</span>'}</div>`, a.nombre);
-    pg('', `<div class="rv-pars">${[1, 2, 3].map(pa => { const es = dePar(m.clave, pa).slice(0, 4);
+    pg('', `<div class="rv-pars">${pars(m.clave).map(pa => { const es = dePar(m.clave, pa).slice(0, 4);
       return `<div class="rv-par"><b>P${pa}</b><div>${es.length ? es.map(e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : '<span>PDF</span>'}</button>`).join('') : '<i>Nada todavía</i>'}</div></div>`; }).join('')}</div>`, 'Trabajos de alumnos');
     /* un pliego por parcial que sí tiene trabajos: a la izquierda el rótulo y el primer trabajo, a la derecha los demás; completos, sin recortar */
     const teja = e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="${esc(e.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : '<span>PDF</span>'}</button>`;
     const rejilla = es => `<div class="rv-full n${es.length}">${es.map(teja).join('')}</div>`;
     const ps = imparten(m.clave);
-    [1, 2, 3].forEach(pa => { const todos = dePar(m.clave, pa); if (!todos.length) return;
+    pars(m.clave).forEach(pa => { const todos = dePar(m.clave, pa); if (!todos.length) return;
       const grupos = ps.length ? [...ps.map(x => [nomProf(x), todos.filter(e => ejDe(e, x))]), ['', todos.filter(e => !ps.some(x => ejDe(e, x)))]] : [['', todos]];
       grupos.filter(g => g[1].length).forEach(([quien, es]) => {
         const izq = es.length > 1 ? es.slice(0, 1) : [], der = es.length > 1 ? es.slice(1, 5) : es, mas = es.length - der.length - izq.length;   // con varios, el primero abre el pliego bajo el título
