@@ -749,7 +749,7 @@ function pintarFicha() {
         return `<div class="ej-p">${cab}</p>${ps.map((x, k) => { const mios = es.filter(e => ejDe(e, x));
           return `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">${esc(nomProf(x))}</span>${mios.length ? `<span>${mios.length}</span>` : ''}${edCurso && (todos || (x.correo && x.correo === YO.correo)) ? sube(pa, k) : ''}</p>${lista(mios)}</div>`; }).join('')}
           ${sueltos.length ? `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">Sin profesor</span><span>${sueltos.length}</span></p>${lista(sueltos)}</div>` : ''}</div>`; }).join(''); })()}
-    ${edCurso ? '<p class="ayuda" style="margin-top:8px">Imágenes o PDF, hasta 20 MB cada uno. Puedes elegir varios. Si pesa más, súbelo a Drive y usa «Pegar liga»; revisa que cualquiera con la liga pueda verlo.</p>' : ''}
+    ${edCurso ? '<p class="ayuda" style="margin-top:8px">Imágenes o PDF, hasta 50 MB cada uno. Puedes elegir varios. Si pesa más, súbelo a Drive y usa «Pegar liga»; revisa que cualquiera con la liga pueda verlo.</p>' : ''}
     ${ac ? `<p class="chico" style="margin-top:8px"><a href="#muro/${ac.id}/${sel}" onclick="sel=null">Ver los trabajos de esta materia</a></p>` : ''}
     <h3>A quién preguntar</h3>
     <p class="chico gris">${ac ? 'Academia ' + esc(ac.nombre) : 'Sin academia'}</p>
@@ -881,7 +881,7 @@ function setCurso(campo, v) {
 /* Un ejemplo es un archivo subido (imagen o PDF); los que venían como liga se siguen abriendo. */
 const ejTipo = e => e.tipo && e.tipo !== 'liga' ? e.tipo : (e.archivo ? (/\.pdf$/i.test(e.archivo) ? 'pdf' : 'imagen') : 'liga');
 const ejUrl = e => (!e.archivo ? e.url : /^(data|blob):/.test(e.archivo) ? e.archivo : CFG.url + '/storage/v1/object/public/ejemplos/' + e.archivo);
-const EJ_MAX = 20 * 1024 * 1024;
+const EJ_MAX = 50 * 1024 * 1024;
 /* cada trabajo es de un profesor de la materia: en cada parcial hay un espacio por quien la imparte */
 const nomProf = x => x.nombre || x.correo || '';
 const ejDe = (e, x) => !!e.profesor && e.profesor === nomProf(x);
@@ -902,7 +902,7 @@ async function subirEjemplos(input, parcial = null, k = -1) {
   for (const [i, file] of archivos.entries()) {
     const pdf = file.type === 'application/pdf', titulo = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Ejemplo';
     if (!pdf && !/^image\/(jpeg|png|webp)$/.test(file.type)) { fallas.push(`${file.name}: usa JPG, PNG o PDF`); continue; }
-    if (file.size > EJ_MAX) { fallas.push(`${file.name}: pesa más de 20 MB; súbelo a Drive y usa «Pegar liga»`); continue; }
+    if (file.size > EJ_MAX) { fallas.push(`${file.name}: pesa más de 50 MB; súbelo a Drive y usa «Pegar liga»`); continue; }
     aviso(`Subiendo ${i + 1} de ${archivos.length}…`, true);
     let blob = file;
     if (!pdf) { try { blob = await achicarEjemplo(file); } catch (e) { fallas.push(`${file.name}: no se pudo leer`); continue; } }
