@@ -1562,9 +1562,9 @@ function vRevista() {
   const pl = []; for (let i = 0; i < P.length; i += 2) pl.push(P[i] + P[i + 1]);
   revPag = Math.max(0, Math.min(revPag, pl.length - 1));
   return `${todo ? migas(['Academias', '#academias'], ['Memoria completa del semestre', null]) : migas(['Academias', '#academias'], [una.nombre, '#academia-' + una.id], ['Memoria del semestre', null], ['Memoria completa', '#revista'])}
-    <div class="rv" id="rv" data-n="${pl.length}"><div class="rv-hojas">${pl.map((x, i) => `<section class="rv-pliego ${i === revPag ? 'on' : ''}" aria-hidden="${i !== revPag}">${x}</section>`).join('')}</div>
+    <div class="rv ${revFsOn ? 'fs' : ''}" id="rv" data-n="${pl.length}"><div class="rv-hojas">${pl.map((x, i) => `<section class="rv-pliego ${i === revPag ? 'on' : ''}" aria-hidden="${i !== revPag}">${x}</section>`).join('')}</div>
     <div class="rv-nav"><button type="button" id="rv-a" onclick="revIr(-1)" aria-label="Pliego anterior">←</button><span id="rv-n" aria-live="polite"></span><button type="button" id="rv-s" onclick="revIr(1)" aria-label="Pliego siguiente">→</button>
-      <span class="rv-ay"></span><button type="button" class="suave rv-fs" id="rv-fs" onclick="revPantalla()">Pantalla completa</button></div>
+      <span class="rv-ay"></span><button type="button" class="suave rv-fs" id="rv-fs" onclick="revPantalla()">${revFsOn ? 'Salir de pantalla completa' : 'Pantalla completa'}</button></div>
     <div class="rv-tira" id="rv-tira" aria-label="Todos los pliegos"></div></div>`;
 }
 const revSalta = k => revIr(k - revPag);
@@ -1575,15 +1575,19 @@ function revIr(d) {
   revPag = k; revPie();
 }
 /* pantalla completa: la del navegador; donde no existe (iPhone), la memoria cubre la ventana */
+let revFsOn = false;
+/* se agranda la página entera y la memoria la cubre: así el visor de trabajos y lo demás siguen funcionando al proyectar,
+   y la memoria no se sale de pantalla completa si la página se vuelve a pintar */
 function revPantalla() {
   const rv = $('rv'); if (!rv) return;
-  if (document.fullscreenElement) return void document.exitFullscreen();
-  if (rv.classList.contains('fs')) { rv.classList.remove('fs'); return revFs(); }
-  const pide = rv.requestFullscreen ? rv.requestFullscreen() : Promise.reject();
-  Promise.resolve(pide).catch(() => { rv.classList.add('fs'); revFs(); });
+  revFsOn = !revFsOn; rv.classList.toggle('fs', revFsOn);
+  if (revFsOn) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.();
+  revFs();
 }
-function revFs() { const rv = $('rv'), b = $('rv-fs'); if (!rv || !b) return; b.textContent = document.fullscreenElement === rv || rv.classList.contains('fs') ? 'Salir de pantalla completa' : 'Pantalla completa'; revSync(); }
-document.addEventListener('fullscreenchange', revFs);
+function revFs() { const rv = $('rv'), b = $('rv-fs'); if (!rv || !b) return; b.textContent = rv.classList.contains('fs') ? 'Salir de pantalla completa' : 'Pantalla completa'; revSync(); }
+const revSale = () => { if (!revFsOn) return; revFsOn = false; $('rv')?.classList.remove('fs'); if (document.fullscreenElement) document.exitFullscreen?.(); revFs(); };
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && revFsOn && !WS_PROY) revSale(); });
+window.addEventListener('hashchange', () => { if (location.hash.slice(1).split('/')[0] !== 'revista') revSale(); });
 /* tira de miniaturas: cada pliego en chico para saltar a cualquiera con un clic; cada una se dibuja al asomarse */
 function revTira() {
   const t = $('rv-tira'), rv = $('rv'); if (!t || !rv || t.childElementCount) return;
@@ -1607,7 +1611,7 @@ function revSync() {
 }
 window.addEventListener('resize', () => { clearTimeout(revSync.t); revSync.t = setTimeout(revSync, 120); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => revSync());
-document.addEventListener('keydown', e => { if (!$('rv') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || $('ficha')?.classList.contains('abierta')) return;
+document.addEventListener('keydown', e => { if (!$('rv') || (visorEj && !$('visor')?.hidden) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || $('ficha')?.classList.contains('abierta')) return;
   if (e.key === 'ArrowRight') revIr(1); else if (e.key === 'ArrowLeft') revIr(-1); else if (e.key === 'Escape' && $('rv').classList.contains('fs')) revPantalla(); });
 
 function vAcademias() {
