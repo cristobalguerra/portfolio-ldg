@@ -2424,3 +2424,5 @@ form.alta select[name="competencia"] { max-width: 240px; }
 .pd { padding: 18mm 18mm 0; }
 .pd-udem { position: absolute; top: -18mm; right: -18mm; width: 30mm; height: auto; }
 .pd h1 { max-width: 12.5cm; }
+
+textarea.minuta.choque { border-color: #C0392B; box-shadow: 0 0 0 2px rgba(192,57,43,.25); }

@@ -29,7 +29,7 @@ const AREAS_SC = { ESP: 'Diseño de Espacios', INT: 'Diseño Interactivo', EST: 
 const cv = c => (/^SC-/.test(c) ? AREAS_SC[c.slice(3, 6)] || 'Concentración' : c);
 const mats = plan => D.materias.filter(m => m.plan === plan);
 const matsVis = () => (VER_LDVN ? D.materias : D.materias.filter(m => m.plan === 'LDG 2021'));   // las materias que se muestran
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 const lineas = t => t.split('\n').map(x => x.trim()).filter(Boolean);
 const pct = e => e.total ? Math.round(100 * e.cubiertas / e.total) : null;
@@ -128,7 +128,7 @@ async function guardar(op) {
   if (!sb) { localStorage.setItem(LS, JSON.stringify(S)); return guardado(); }
   if (!op) return;
   const { error } = await op;
-  if (error) { aviso('No se guardó: ' + error.message); await cargarRemoto(); pintar(); return false; }
+  if (error) { aviso('No se guardó: ' + error.message); try { await cargarRemoto(); pintar(); } catch (e) { aviso('No se guardó y no hay conexión con la base. Recarga la página antes de seguir.'); } return false; }
   guardado(); return true;
 }
 function aviso(texto, ok = false) {
@@ -891,7 +891,7 @@ function vMalla() {
 /* Es la guía de quien llega a impartirla: para qué, qué temas, cómo se da, qué se entrega y cómo se ve un buen resultado.
    Quien la imparte solo llena tres cosas, numeradas. Lo curricular (pestaña Plan de estudios) es del administrador. */
 /* ---------- plan analítico: temario con sus niveles, actividades, evaluación y el documento que se descarga ---------- */
-const paTemas = m => (m.temario.length ? m.temario : m.unidades.map(t => ({ t })));
+const paTemas = m => (m.temario.length ? m.temario : (m.unidades || []).map(t => ({ t })));
 const paCuenta = ns => (ns || []).reduce((n, x) => n + 1 + paCuenta(x.s), 0);
 const paSub = ns => (ns && ns.length ? `<ul>${ns.map(x => `<li>${esc(x.t)}${paSub(x.s)}</li>`).join('')}</ul>` : '');
 function paTemario(m) {
@@ -939,6 +939,7 @@ function pintarFicha() {
   document.body.classList.toggle('con-ficha', !!sel);
   f.hidden = !sel;
   if (!sel) return;
+  if (!M[sel]) { sel = null; f.hidden = true; document.body.classList.remove('con-ficha'); return; }
   const m = M[sel], ac = A[academiaDe(m)], p = perfil(sel), als = VER_LDVN ? alertas().filter(a => a.clave === sel) : [];
   const conTabs = esDireccion() || m.plan !== LDG;
   const tab = !conTabs ? 'periodo' : fichaTab || (m.plan === LDG ? 'periodo' : 'plan');   // LDVN aún no se imparte: abre en lo curricular
@@ -1127,19 +1128,19 @@ async function setImparte(lista) {
   const c = sel;
   S.imparte[c] = lista;
   if (sb) {
-    await guardar(sb.from('imparte').delete().eq('materia', c));
-    if (lista.length) await guardar(sb.from('imparte').insert(lista.map(p => ({ materia: c, ...p }))));
+    const ok = await guardar(sb.from('imparte').delete().eq('materia', c));
+    if (ok && lista.length) await guardar(sb.from('imparte').insert(lista.map(p => ({ materia: c, ...p }))));
   } else guardar();
   pintar();
 }
 function setParciales(n) {
   if (!M[sel] || !puedeMateria(M[sel])) return aviso('El número de parciales lo cambia el líder de la academia');
   S.curso[sel] = { ...curso(sel), parciales: n === 2 ? 2 : 3 };
-  guardar(sb && sb.from('cursos').upsert({ materia: sel, ...S.curso[sel] })); pintar();
+  guardar(sb && sb.from('cursos').upsert({ materia: sel, parciales: S.curso[sel].parciales })); pintar();
 }
 function setCurso(campo, v) {
   S.curso[sel] = { ...curso(sel), [campo]: v.trim() };
-  guardar(sb && sb.from('cursos').upsert({ materia: sel, ...S.curso[sel] })); pintar();
+  guardar(sb && sb.from('cursos').upsert({ materia: sel, [campo]: v.trim() })); pintar();
 }
 /* Un ejemplo es un archivo subido (imagen o PDF); los que venían como liga se siguen abriendo. */
 const ejTipo = e => e.tipo && e.tipo !== 'liga' ? e.tipo : (e.archivo ? (/\.pdf$/i.test(e.archivo) ? 'pdf' : 'imagen') : 'liga');
@@ -2492,7 +2493,7 @@ function camposAct(tipo, a = {}) {
 }
 const profesDeAct = a => (a.profesores || []).map(id => profes().find(x => x.id === id)).filter(Boolean);
 function tarjetaAct(a) {
-  if (actEdita === a.id && puedeActEditar(a)) return `<article class="act edita"><form class="pef-form" onsubmit="guardarActividad(event,${a.id},'${a.tipo}')">${camposAct(a.tipo, a)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="actEdita=null;pintar()">Cancelar</button>${a.flyer ? `<button type="button" class="suave" onclick="quitarFlyer(${a.id})">Quitar flyer</button>` : ''}<button type="button" class="suave" onclick="bajaActividad(${a.id})">Eliminar</button></p></form></article>`;
+  if (actEdita === a.id && puedeActEditar(a)) return `<article class="act edita"><form class="pef-form" data-t="${esc(a.tipo)}" onsubmit="guardarActividad(event,${a.id},this.dataset.t)">${camposAct(a.tipo, a)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="actEdita=null;pintar()">Cancelar</button>${a.flyer ? `<button type="button" class="suave" onclick="quitarFlyer(${a.id})">Quitar flyer</button>` : ''}<button type="button" class="suave" onclick="bajaActividad(${a.id})">Eliminar</button></p></form></article>`;
   const d = new Date(a.fecha + 'T12:00:00'), m = a.materia && M[a.materia] ? M[a.materia] : null, rv = revalida(a);
   return `<article class="act ${a.tipo}">
     <div class="act-f" aria-hidden="true"><b>${d.getDate()}</b><span>${d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '')}</span><span>${d.getFullYear()}</span></div>
@@ -2830,7 +2831,7 @@ function vPremios() {
       <label class="campo"><span>Liga (opcional)</span><input type="url" name="liga" placeholder="https://" value="${esc(p.liga || '')}" autocomplete="off"></label>
       <label class="campo"><span>Imagen del trabajo (opcional)</span><input type="file" name="imagen" accept="image/jpeg,image/png,image/webp"></label>`; };
   const origen = p => { const x = p.pef_id ? pefs().find(q => q.id === p.pef_id) : null, m = p.materia ? M[p.materia] : null;
-    return x ? `<a href="#pef" onclick="pefPeriodo='${esc(x.periodo)}'">PEF · ${esc(x.periodo)}</a>` : m ? `<a href="javascript:abrir('${m.clave}')">${esc(m.nombre)}</a>` : ''; };
+    return x ? `<a href="#pef" data-p="${esc(x.periodo)}" onclick="pefPeriodo=this.dataset.p">PEF · ${esc(x.periodo)}</a>` : m ? `<a href="javascript:abrir('${m.clave}')">${esc(m.nombre)}</a>` : ''; };
   const fila = p => (premioEdita === p.id && puedePremioEditar(p)
     ? `<tr class="edita"><td colspan="6"><form class="pef-form" onsubmit="guardarPremio(event,${p.id})">${campos(p)}<p class="pef-bot"><button>Guardar</button><button type="button" class="suave" onclick="premioEdita=null;pintar()">Cancelar</button>${p.imagen ? `<button type="button" class="suave" onclick="quitarImagenPremio(${p.id})">Quitar imagen</button>` : ''}<button type="button" class="suave" onclick="bajaPremio(${p.id})">Eliminar premio</button></p></form></td></tr>`
     : `<tr>
@@ -3053,7 +3054,7 @@ async function salaSync1() {
   const canal = sb.channel('junta-' + id, { config: { private: true, presence: { key: yo.correo || 'sin-correo' } } });
   sala = { id, canal, gente: [], estado: 'entrando' };
   canal.on('presence', { event: 'sync' }, () => { if (sala?.canal !== canal) return; sala.gente = genteDe(canal); salaPinta(); })
-    .on('broadcast', { event: 'cambio' }, salaRecibe)
+    .on('broadcast', { event: 'cambio' }, salaPronto)
     .subscribe(st => { if (sala?.canal !== canal) return;
       if (st === 'SUBSCRIBED') { sala.estado = 'lista'; canal.track(yo); salaAsiste(); salaPinta(); }
       else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { sala.estado = 'sin'; salaPinta(); } });
@@ -3073,8 +3074,11 @@ async function juntaCierre(ev, aid) {
   const j = await crear('juntas', fila); if (!j) return;
   S.juntas.push({ minuta_por: null, archivo_url: '', cerrada: false, convocada_por: YO.correo, ...fila, ...j, acuerdos: [], firmas: [], asistencia: [] }); guardar(); irJunta(j.id);
 }
-const escribiendo = () => { const e = document.activeElement; return !!e && $('vista').contains(e) && (e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(e.type))); };
+const escribiendo = () => { const e = document.activeElement; return !!e && $('vista').contains(e) && (e.tagName === 'TEXTAREA' || e.tagName === 'SELECT' || (e.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(e.type))); };
+/* muchos avisos seguidos (alguien escribe la minuta) se atienden de una vez: una consulta cada 2.5 s como mucho */
+function salaPronto() { if (salaPronto.t) return; salaPronto.t = setTimeout(() => { salaPronto.t = null; salaRecibe(); }, Math.max(0, 2500 - (Date.now() - (salaPronto.u || 0)))); }
 async function salaRecibe() {
+  salaPronto.u = Date.now();
   const id = sala?.id; if (id == null || !sb) return;
   const [ju, acu, fi, asi] = await Promise.all([sb.from('juntas').select('*').eq('id', id).maybeSingle(), sb.from('acuerdos').select('*').eq('junta', id).order('id'),
     sb.from('firmas').select('*').eq('junta', id).order('firmado_en'), sb.from('junta_asistencia').select('*').eq('junta', id).order('entro')]);
@@ -3086,15 +3090,36 @@ async function salaRecibe() {
   if (!escribiendo()) return pintar();
   /* quien está escribiendo no pierde su texto: se le actualiza la minuta si no es lo que edita, y lo demás al salir del campo */
   salaPend = true;
-  const m = document.querySelector('textarea.minuta'); if (m && m !== document.activeElement) m.value = nueva.minuta || '';
+  const m = document.querySelector('textarea.minuta'); if (m && m !== document.activeElement) { m.value = m.defaultValue = nueva.minuta || ''; m.dataset.rev = nueva.minuta_rev || 0; delete m.dataset.guardado; }
 }
 addEventListener('focusout', () => setTimeout(() => { if (salaPend && !escribiendo()) { salaPend = false; pintar(); } }, 0));
 /* la minuta se guarda sola mientras se escribe, para que los demás la vean avanzar */
 function minutaVivo(el) {
   clearTimeout(minutaVivo.t);
-  minutaVivo.t = setTimeout(() => { const j = juntaSel(); if (!j || j.cerrada || j.minuta === el.value) return;
-    const cambio = { minuta: el.value, minuta_por: YO.correo || null }; Object.assign(j, cambio);
-    guardar(sb && sb.from('juntas').update(cambio).eq('id', j.id)).then(salaAvisa); }, 1200);
+  minutaVivo.t = setTimeout(() => guardarMinuta(el), 2000);
+}
+/* Dos personas pueden tener abierta la misma minuta. Cada guardado dice sobre qué versión escribió (minuta_rev);
+   si otra persona guardó antes, la base no cambia nada y a quien llegó tarde se le avisa en vez de borrar lo ajeno. */
+async function guardarMinuta(el, alSalir) {
+  clearTimeout(minutaVivo.t);
+  const j = juntaSel(); if (!j || j.cerrada) return;
+  if (el.dataset.choque) { if (alSalir) aviso('Tu texto de la minuta no se guardó: otra persona la cambió. Vuelve a escribirlo sobre la versión actual.'); return alSalir && pintar(); }
+  const texto = el.value, rev = +el.dataset.rev || 0;
+  if (!sb) { if (texto !== j.minuta) { Object.assign(j, { minuta: texto, minuta_por: YO.correo || null }); guardar(); } return alSalir && pintar(); }
+  if (texto !== (el.dataset.guardado ?? el.defaultValue)) {
+    const { data, error } = await sb.from('juntas').update({ minuta: texto, minuta_por: YO.correo || null, minuta_rev: rev + 1 }).eq('id', j.id).eq('minuta_rev', rev).select('id');
+    if (error) aviso('No se guardó: ' + error.message);
+    else if (!data.length) {
+      el.dataset.choque = '1'; el.classList.add('choque');
+      try { await navigator.clipboard.writeText(texto); } catch (e) { /* sin permiso de portapapeles: el texto sigue en pantalla */ }
+      aviso('Otra persona cambió la minuta mientras escribías. Tu texto NO se guardó: sigue aquí, cópialo antes de salir del campo.');
+    } else {
+      el.dataset.rev = rev + 1; el.dataset.guardado = texto;
+      const k = juntaSel(); if (k && k.id === j.id) Object.assign(k, { minuta: texto, minuta_por: YO.correo || null, minuta_rev: rev + 1 });
+      guardado(); salaAvisa();
+    }
+  }
+  if (alSalir && !el.dataset.choque) pintar();
 }
 
 /* A quién le toca una junta. No hay lista capturada: sale de la academia (líder, apoyo y quienes imparten
@@ -3269,7 +3294,7 @@ function vJunta(j) {
   ${salaHtml(j)}
   <div class="dos" style="margin-top:28px">
   <section class="bloque"><h2>Minuta ${j.minuta_por ? `<span class="gris">${esc(j.minuta_por)}</span>` : ''}</h2>
-    <textarea class="minuta" ${no(abre)} placeholder="${abre ? 'Lo que se trató' : 'Sin minuta'}" oninput="minutaVivo(this)" onchange="clearTimeout(minutaVivo.t);setJunta('minuta',this.value)">${esc(j.minuta)}</textarea>
+    <textarea class="minuta" ${no(abre)} placeholder="${abre ? 'Lo que se trató' : 'Sin minuta'}" data-rev="${j.minuta_rev || 0}" oninput="minutaVivo(this)" onchange="guardarMinuta(this,true)">${esc(j.minuta)}</textarea>
     ${j.academia_id != null && A[j.academia_id] ? `<div class="campo ju-arch"><span>Archivo de la academia</span><div class="ju-ligas"><a class="boton suave" href="#muro/${j.academia_id}">Trabajos subidos${juTrab(j.academia_id)}</a><a class="boton suave" href="#revista/${j.academia_id}">Memoria del semestre</a></div></div>` : ''}
     <div class="campo"><span>${j.academia_id != null ? 'Anexo, si hace falta' : 'Archivo o acta'}</span>${abre ? `<input type="text" placeholder="Liga a Drive" value="${esc(j.archivo_url)}" onchange="setJunta('archivo_url',this.value.trim())">` : /^https?:\/\//i.test(j.archivo_url) ? `<a href="${esc(j.archivo_url)}" target="_blank" rel="noopener">Abrir</a>` : '<span class="gris">—</span>'}</div>
     <div class="controles" style="margin-top:18px">
@@ -3476,12 +3501,14 @@ async function entrar(sesion) {
   if (YO_REAL) { sb = SB_REAL; YO_REAL = SB_REAL = null; }
   if (!sesion) { D = null; sel = null; $('ficha').hidden = true; document.body.classList.remove('con-ficha'); return pedirAcceso(RECHAZO); }
   const datos = traer(); datos.catch(() => {});   // las tablas viajan a la par de la consulta del rol; la base decide qué entrega
-  let { data } = await sb.from('usuarios').select('rol, academia_id, academias, dueno').eq('id', sesion.user.id).maybeSingle();
+  const REINTENTAR = '<button onclick="location.reload()">Reintentar</button>';
+  let { data, error: errRol } = await sb.from('usuarios').select('rol, academia_id, academias, dueno').eq('id', sesion.user.id).maybeSingle();
+  if (errRol && !/^(42703|PGRST204)$/.test(errRol.code || '')) return puerta(`<h1>Sin conexión con la base</h1><p class="gris">No se pudo comprobar tu acceso. Revisa tu conexión.</p>${REINTENTAR}`);
   if (!data) ({ data } = await sb.from('usuarios').select('rol, academia_id, dueno').eq('id', sesion.user.id).maybeSingle());   // base sin la lista de academias
   if (!data) ({ data } = await sb.from('usuarios').select('rol, academia_id').eq('id', sesion.user.id).maybeSingle());   // base sin la columna de dueño
   YO = { rol: data?.rol || 'pendiente', dueno: !!data?.dueno, academia: data?.academia_id ?? null, academias: data ? acadsDe(data) : [], correo: sesion.user.email, nombre: sesion.user.user_metadata?.full_name || '' };
   if (YO.rol === 'pendiente') return puerta(`<h1>Acceso</h1><p>${esc(YO.correo)} no está en la lista de acceso. Pídelo a la Dirección de programa.</p><button class="suave" onclick="salir()">Salir</button>`);
-  try { armar(await datos); pintar(); } catch (e) { puerta(`<h1>Sin conexión con la base</h1><p class="gris">${esc(e.message)}</p>`); }
+  try { armar(await datos); pintar(); } catch (e) { puerta(`<h1>Sin conexión con la base</h1><p class="gris">${esc(e.message)}</p>${REINTENTAR}`); }
 }
 /* si Google devolvió un error (correo fuera de la lista), se explica en la puerta */
 const VUELTA = new URLSearchParams(location.hash.slice(1) || location.search);
