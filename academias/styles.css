@@ -2457,3 +2457,7 @@ textarea.minuta.choque { border-color: #C0392B; box-shadow: 0 0 0 2px rgba(192,5
 /* acuerdo que pide revisión a otra academia */
 .acu-et i.rev { color: var(--tinta); } .acu-et i.rev.pend { color: var(--atencion); } .acu-et i.rev.tomada { color: #1F9D4D; }
 .rv-f { margin-top: 16px; }
+
+/* muro de la academia: dentro de cada parcial, una fila por profesor */
+.mu-q { margin: 8px 0 4px; font-size: .74rem; font-weight: 600; color: var(--gris); }
+.mu-p + .mu-q { margin-top: 2px; }

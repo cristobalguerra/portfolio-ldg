@@ -1048,7 +1048,7 @@ function pintarFicha() {
         if (!ps.length || !pa) return `<div class="ej-p">${cab}${edCurso && pa ? sube(pa, -1) : ''}</p>${lista(es)}</div>`;
         const sueltos = es.filter(e => !ps.some(x => ejDe(e, x)));
         return `<div class="ej-p">${cab}</p>${ps.map((x, k) => { const mios = es.filter(e => ejDe(e, x));
-          return `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">${esc(nomProf(x))}</span>${mios.length ? `<span>${mios.length}</span>` : ''}${edCurso && (todos || esMiCorreo(x.correo)) ? (cupo(sel, pa, x) > 0 ? sube(pa, k) : `<span class="gris">${EJ_TOPE} de ${EJ_TOPE}</span>`) : ''}</p>${lista(mios)}</div>`; }).join('')}
+          return `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">${esc(x.nombre ? nc(x.nombre) : nomProf(x))}</span>${mios.length ? `<span>${mios.length}</span>` : ''}${edCurso && (todos || esMiCorreo(x.correo)) ? (cupo(sel, pa, x) > 0 ? sube(pa, k) : `<span class="gris">${EJ_TOPE} de ${EJ_TOPE}</span>`) : ''}</p>${lista(mios)}</div>`; }).join('')}
           ${sueltos.length ? `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">Sin profesor</span><span>${sueltos.length}</span></p>${lista(sueltos)}</div>` : ''}</div>`; }).join(''); })()}
     ${edCurso ? '<p class="ayuda" style="margin-top:8px">Imágenes o PDF, hasta 50 MB cada uno. Puedes elegir varios. Si pesa más, súbelo a Drive y usa «Pegar liga»; revisa que cualquiera con la liga pueda verlo.</p>' : ''}
     ${ac ? `<p class="chico" style="margin-top:8px"><a href="#muro/${ac.id}/${sel}" onclick="sel=null">Ver los trabajos de esta materia</a></p>` : ''}
@@ -1551,6 +1551,11 @@ const matsAcad = id => mats(LDG).filter(m => academiaDe(m) === id && seAbre(m.cl
 const dePar = (c, pa) => ejemplos(c).filter(e => ejTipo(e) !== 'liga' && (e.parcial || 0) === pa);
 const muTeja = (e, c) => `<button type="button" class="mu-t" onclick="verEjemplo(${e.id},'${c}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : pdfMini(e)}</button>`;
 const muFila = (c, pa, cls = '') => { const es = dePar(c, pa); return `<div class="mu-f ${cls}">${es.length ? es.map(e => muTeja(e, c)).join('') : '<i class="mu-v" aria-hidden="true"></i>'}</div>`; };
+/* los trabajos de un parcial, repartidos por quien imparte: primero el profesor 1, luego el 2… y al final los que nadie firmó */
+const muGrupos = (c, pa) => { const es = dePar(c, pa), ps = imparten(c).filter((x, i, xs) => xs.findIndex(y => nomProf(y) === nomProf(x)) === i);
+  if (!ps.length) return [['', es]];
+  const s = es.filter(e => !ps.some(x => ejDe(e, x)));
+  return [...ps.map(x => [x.nombre ? nc(x.nombre) : nomProf(x), es.filter(e => ejDe(e, x))]), ...(s.length ? [['Sin profesor', s]] : [])]; };
 function vMuro() {
   const [, ida, clave] = location.hash.slice(1).split('/'), a = /^\d+$/.test(ida || '') ? A[+ida] : null, m = a && clave && M[clave] && academiaDe(M[clave]) === a.id ? M[clave] : null;
   const total = c => ejemplos(c).filter(e => ejTipo(e) !== 'liga').length;
@@ -1560,7 +1565,7 @@ function vMuro() {
     return `${miga}<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos · ${esc(a.nombre)}</p><h1>${esc(m.nombre)}</h1></div>
       <div class="acciones-acad"><button type="button" class="suave" onclick="abrir('${m.clave}')">${puedeCurso(m) ? 'Subir trabajos' : 'Abrir la ficha'}</button></div></header>
       ${pars(m.clave).map(pa => { const es = dePar(m.clave, pa), ps = imparten(m.clave), fila = l => (l.length ? `<div class="mu-f g">${l.map(e => muTeja(e, m.clave)).join('')}</div>` : '<p class="gris">Nada todavía.</p>'), sueltos = es.filter(e => !ps.some(x => ejDe(e, x)));
-        return `<section class="mu-s"><h2>Parcial ${pa}<span class="gris">${es.length || ''}</span></h2>${!ps.length ? fila(es) : ps.map(x => `<div class="mu-prof"><p class="mu-pn">${esc(nomProf(x))}</p>${fila(es.filter(e => ejDe(e, x)))}</div>`).join('') + (sueltos.length ? `<div class="mu-prof"><p class="mu-pn">Sin profesor</p>${fila(sueltos)}</div>` : '')}</section>`; }).join('')}
+        return `<section class="mu-s"><h2>Parcial ${pa}<span class="gris">${es.length || ''}</span></h2>${!ps.length ? fila(es) : ps.map(x => `<div class="mu-prof"><p class="mu-pn">${esc(x.nombre ? nc(x.nombre) : nomProf(x))}</p>${fila(es.filter(e => ejDe(e, x)))}</div>`).join('') + (sueltos.length ? `<div class="mu-prof"><p class="mu-pn">Sin profesor</p>${fila(sueltos)}</div>` : '')}</section>`; }).join('')}
       ${sin.length ? `<section class="mu-s"><h2>Sin parcial<span class="gris">${sin.length}</span></h2>${muFila(m.clave, 0, 'g')}</section>` : ''}`;
   }
   if (a) {
@@ -1569,7 +1574,7 @@ function vMuro() {
       <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} · ${con} de ${ms.length} materias han subido</p></div>
       <div class="acciones-acad"><a class="boton suave" href="#revista/${a.id}">Memoria del semestre</a><a class="boton suave" href="#academia-${a.id}">Sala de la academia</a></div></header>
       ${ms.length ? `<div class="mu-cols">${ms.map(x => `<article class="mu-m ${total(x.clave) ? '' : 'vacia'}"><h2><a href="#muro/${a.id}/${x.clave}">${esc(temaDe(x.clave) || x.nombre)}</a></h2><p class="clave">${x.semestre != null ? 'Semestre ' + x.semestre : ''}</p>
-        ${pars(x.clave).map(pa => `<p class="mu-p">P${pa}</p>${muFila(x.clave, pa)}`).join('')}</article>`).join('')}</div>` : '<p class="gris">Esta academia no tiene materias.</p>'}`;
+        ${pars(x.clave).map(pa => `<p class="mu-p">P${pa}</p>${muGrupos(x.clave, pa).map(([q, es]) => `${q ? `<p class="mu-q">${esc(q)}</p>` : ''}<div class="mu-f">${es.length ? es.map(e => muTeja(e, x.clave)).join('') : '<i class="mu-v" aria-hidden="true"></i>'}</div>`).join('')}`).join('')}</article>`).join('')}</div>` : '<p class="gris">Esta academia no tiene materias.</p>'}`;
   }
   const n = mats(LDG).reduce((t, x) => t + total(x.clave), 0);
   return `${miga}<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos</p><h1>Todo el programa</h1>
