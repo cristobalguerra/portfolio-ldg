@@ -311,6 +311,9 @@ function copiaAssessment() {
   navigator.clipboard.writeText(['Competencia\tAcademia\tTipo de modificación\tAcción a implementar\tResponsable\tFecha límite\tEstado', ...f].join('\n')).then(() => aviso('Tabla copiada'), () => aviso('No se pudo copiar'));
 }
 
+/* cuántos trabajos lleva subidos una academia: va junto a la liga de su archivo en la junta */
+const juTrab = id => { const n = matsAcad(id).reduce((s, m) => s + ejemplos(m.clave).length, 0); return n ? ` <small>${n}</small>` : ''; };
+
 /* ---------- workshop de academias ----------
    Un día, de 10 a 2: los profesores se sientan por academia y llenan sus materias. Esta vista es el tablero del día:
    quién va en cada mesa y cuánto lleva capturado cada una. No se llena aparte: se arma con lo que ya está en las fichas.
@@ -3050,6 +3053,7 @@ function vActa(j) {
       ${j.convocada_por ? `<div><dt>Convoca</dt><dd>${esc(j.convocada_por)}</dd></div>` : ''}<div><dt>Folio</dt><dd>${folio(j)}</dd></div></dl>
     <h2>Minuta</h2>
     ${j.minuta ? `<p class="texto">${esc(j.minuta)}</p>` : '<p class="gris">Sin minuta</p>'}
+    ${j.academia_id != null && A[j.academia_id] ? `<p class="chico">Archivo de la academia: <a href="#muro/${j.academia_id}">trabajos subidos${juTrab(j.academia_id)}</a> · <a href="#revista/${j.academia_id}">memoria del semestre</a></p>` : ''}
     ${/^https?:\/\//i.test(j.archivo_url || '') ? `<p class="chico">Anexo: <a href="${esc(j.archivo_url)}" target="_blank" rel="noopener">${esc(j.archivo_url)}</a></p>` : ''}
     <h2>Acuerdos</h2>
     ${j.acuerdos.length ? `<table class="compacta"><thead><tr><th>Acuerdo</th><th>Responsable</th><th>Fecha límite</th><th>Estado</th></tr></thead><tbody>${j.acuerdos.map(a => `<tr><td>${esc(a.texto)}</td><td>${esc(a.responsable || '—')}</td><td>${a.fecha_limite ? fecha(a.fecha_limite + 'T12:00', false) : '—'}</td><td>${a.hecho ? 'Cumplido' : 'Abierto'}</td></tr>`).join('')}</tbody></table>` : '<p class="gris">Ninguno</p>'}
@@ -3112,7 +3116,8 @@ function vJunta(j) {
   <div class="dos" style="margin-top:28px">
   <section class="bloque"><h2>Minuta ${j.minuta_por ? `<span class="gris">${esc(j.minuta_por)}</span>` : ''}</h2>
     <textarea class="minuta" ${no(abre)} placeholder="${abre ? 'Lo que se trató' : 'Sin minuta'}" oninput="minutaVivo(this)" onchange="clearTimeout(minutaVivo.t);setJunta('minuta',this.value)">${esc(j.minuta)}</textarea>
-    <div class="campo"><span>Archivo o acta</span>${abre ? `<input type="text" placeholder="Liga a Drive" value="${esc(j.archivo_url)}" onchange="setJunta('archivo_url',this.value.trim())">` : /^https?:\/\//i.test(j.archivo_url) ? `<a href="${esc(j.archivo_url)}" target="_blank" rel="noopener">Abrir</a>` : '<span class="gris">—</span>'}</div>
+    ${j.academia_id != null && A[j.academia_id] ? `<div class="campo ju-arch"><span>Archivo de la academia</span><div class="ju-ligas"><a class="boton suave" href="#muro/${j.academia_id}">Trabajos subidos${juTrab(j.academia_id)}</a><a class="boton suave" href="#revista/${j.academia_id}">Memoria del semestre</a></div></div>` : ''}
+    <div class="campo"><span>${j.academia_id != null ? 'Anexo, si hace falta' : 'Archivo o acta'}</span>${abre ? `<input type="text" placeholder="Liga a Drive" value="${esc(j.archivo_url)}" onchange="setJunta('archivo_url',this.value.trim())">` : /^https?:\/\//i.test(j.archivo_url) ? `<a href="${esc(j.archivo_url)}" target="_blank" rel="noopener">Abrir</a>` : '<span class="gris">—</span>'}</div>
     <div class="controles" style="margin-top:18px">
       ${abre ? `<button onclick="cerrarMinuta()">Cerrar minuta para firma</button>` : ''}
       <button class="suave" onclick="selActa=${j.id};scrollTo(0,0);pintar()">${j.cerrada ? 'Ver acta' : 'Ver borrador del acta'}</button>

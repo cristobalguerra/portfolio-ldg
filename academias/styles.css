@@ -2248,3 +2248,7 @@ form.alta select[name="competencia"] { max-width: 240px; }
 .as-t th { text-align: left; font-family: var(--mono); font-size: .66rem; font-weight: 500; text-transform: uppercase; color: var(--gris); }
 .as-t tr.hecho td:nth-child(2) { color: var(--gris); }
 @media (max-width: 700px) { .as-ev { grid-template-columns: 1fr auto; } .as-ev > span:first-child { grid-column: 1 / -1; } .as-n { font-size: 2.2rem; } }
+
+/* la junta de una academia lleva a su archivo: los trabajos subidos y la memoria del semestre */
+.ju-ligas { display: flex; flex-wrap: wrap; gap: 8px; }
+.ju-ligas small { font-family: var(--mono); font-size: .7rem; margin-left: 4px; opacity: .7; }
