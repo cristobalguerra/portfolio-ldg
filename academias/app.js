@@ -373,6 +373,17 @@ document.addEventListener('dragover', e => { if (wsArr == null) return; const m 
 document.addEventListener('drop', e => { if (wsArr == null) return; const m = e.target.closest?.('[data-wsm]'), pid = wsArr, de = wsDe; wsLimpia();
   if (!m || +m.dataset.wsm === de) return; e.preventDefault(); setMesa(pid, +m.dataset.wsm); });
 document.addEventListener('dragend', wsLimpia);
+/* el horario lo escribe el administrador; mientras no lo haga, vale el de fábrica */
+let WS_EDITA = false;
+const wsBloques = () => { const b = (S.workshop || {}).bloques; return Array.isArray(b) && b.length ? b.map(x => [x.h, x.t]) : WS_BLOQUES.map(([h, t]) => [h, t]); };
+async function setBloques(lista) {
+  if (!esDireccion()) return;
+  const bloques = lista.filter(([h]) => /^\d{1,2}:\d{2}$/.test(h)).sort((a, b) => wsHM(a[0]) - wsHM(b[0])).map(([h, t]) => ({ h, t: String(t || '').trim().slice(0, 80) }));
+  if (await guardar(sb && sb.from('workshop').update({ bloques }).eq('id', 1)) === false) return;
+  S.workshop = { ...(S.workshop || {}), bloques }; if (!sb) guardar(); pintar();
+}
+const wsLee = () => [...document.querySelectorAll('.ws-ed li[data-b]')].map(li => [li.querySelector('input[type=time]').value, li.querySelector('input[type=text]').value]);
+function wsBloque(accion, i) { const l = wsLee(); if (accion === 'quita') l.splice(i, 1); else { const u = l.length ? wsHM(l[l.length - 1][0]) + 30 : 600; l.push([String(Math.floor(u / 60) % 24).padStart(2, '0') + ':' + String(u % 60).padStart(2, '0'), '']); } setBloques(l); }
 function vWorkshop() {
   const w = S.workshop || {}, dir = esDireccion() && WS_OK, as = wsAcads(), yo = miProfesor();
   const gente = profes().map(p => ({ p, mesa: wsMesaDe(p), da: mats(LDG).some(m => wsDa(p, m.clave)) })).filter(x => x.mesa != null || x.da);
@@ -383,8 +394,11 @@ function vWorkshop() {
   const fin = wsHM(w.fin || '14:00'), ahora = new Date(), hoy = hoyISO(), esHoy = w.fecha === hoy, min = ahora.getHours() * 60 + ahora.getMinutes();
   const falta = w.fecha ? Math.round((new Date(w.fecha + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 864e5) : null;
   const cuando = !w.fecha ? '' : esHoy ? ' · Hoy' : falta > 0 ? ` · Faltan ${falta} ${falta === 1 ? 'día' : 'días'}` : '';
-  const horario = `<ol class="ws-hora" aria-label="Horario">${WS_BLOQUES.map(([h, t], i) => { const a = wsHM(h), b = i + 1 < WS_BLOQUES.length ? wsHM(WS_BLOQUES[i + 1][0]) : fin;
-    return `<li class="${esHoy && min >= a && min < b ? 'on' : ''}"><b>${h}</b> ${t}</li>`; }).join('')}<li><b>${w.fin || '14:00'}</b> Fin</li></ol>`;
+  const BL = wsBloques();
+  const horario = `<ol class="ws-hora" aria-label="Horario">${BL.map(([h, t], i) => { const a = wsHM(h), b = i + 1 < BL.length ? wsHM(BL[i + 1][0]) : fin;
+    return `<li class="${esHoy && min >= a && min < b ? 'on' : ''}"><b>${esc(h)}</b> ${esc(t)}</li>`; }).join('')}<li><b>${esc(w.fin || '14:00')}</b> Fin</li>${dir && !WS_PROY ? `<li><button type="button" class="suave mini" onclick="WS_EDITA=!WS_EDITA;pintar()">${WS_EDITA ? 'Listo' : 'Editar horario'}</button></li>` : ''}</ol>` +
+    (dir && WS_EDITA && !WS_PROY ? `<section class="ws-ed" aria-label="Editar horario"><ol>${BL.map(([h, t], i) => `<li data-b><input type="time" value="${esc(h)}" aria-label="Hora" onchange="setBloques(wsLee())"><input type="text" value="${esc(t)}" maxlength="80" placeholder="Qué pasa en este bloque" aria-label="Actividad" onchange="setBloques(wsLee())"><button type="button" class="suave mini" onclick="wsBloque('quita',${i})">Quitar</button></li>`).join('')}
+      <li class="fin"><input type="time" value="${esc(w.fin || '14:00')}" aria-label="Hora de fin" onchange="setWorkshop('fin',this.value)"><span>Fin</span><button type="button" class="suave mini" onclick="wsBloque('agrega')">+ Añadir bloque</button></li></ol></section>` : '');
   const total = `<div class="ws-total"><div class="ws-barra g" role="img" aria-label="Avance general: ${PCT} por ciento"><i style="width:${PCT}%"></i></div><span class="ws-pct">${PCT}%</span></div>`;
   const toma = (p, a) => (dir && !WS_PROY ? `draggable="true" data-wsp="${p.id}" data-de="${a ? a.id : ''}"` : '');
   const cara = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${yo && yo.id === p.id ? 'yo' : ''}" ${toma(p, a)} title="${esc(p.nombre)}${a && wsLidera(p, a) ? ' · líder' : ''}">${retrato(p.nombre, 'mini')}</li>`;
@@ -1458,7 +1472,7 @@ function vAcademia(a) {
           return `<li><a href="javascript:irJunta(${k.j.id})"><b>${esc(k.texto)}</b><span class="${tarde ? 'falta' : ''}">${k.responsable ? esc(k.responsable) : 'Sin responsable'}${k.fecha_limite ? ` · ${tarde ? 'venció el' : 'para el'} ${fecha(k.fecha_limite + 'T12:00', false)}` : ''}</span></a></li>`; }).join('')}</ul>` : '<p class="gris">Ninguno. Los acuerdos de cada junta aparecen aquí hasta que se cumplen.</p>'}
       </section>
       ${convoca && !d.js.some(x => !x.cerrada && esCierre(x)) ? `<form class="sa-cierre" onsubmit="juntaCierre(event,${a.id})"><p class="sa-r">En un paso</p><b>Convocar junta de cierre</b>
-        <p>Arma la junta con las tres preguntas en la minuta y un máximo de tres acuerdos.</p>
+        <p>Arma la junta con las tres preguntas en la minuta y sus acuerdos.</p>
         <div><input type="datetime-local" name="fecha" required value="${new Date(sig - sig.getTimezoneOffset() * 60000).toISOString().slice(0, 16)}" aria-label="Fecha y hora"><input type="text" name="lugar" placeholder="Lugar" aria-label="Lugar"><button>Convocar</button></div></form>` : ''}
       <section class="bloque"><h2>Equipo <span class="gris">${d.eq.length}</span></h2>
         <ul class="filas-p">${d.eq.map(p => persona(p.nombre, 'Profesor', puede ? `<button type="button" class="suave mini" onclick="quitarProfesor(${p.id},${a.id})">Quitar</button>` : '')).join('')}</ul>
@@ -1597,9 +1611,10 @@ function vRevista() {
     : libre ? `<div class="rv-qa"><div><b>De la minuta</b><p class="larga">${esc(libre)}</p></div></div>`
     : `<div class="rv-qa">${REV_PREG.map(q => `<div><b>${q}</b><p class="gris">Se responde en la junta de cierre.</p></div>`).join('')}</div>`, 'De la minuta');
   /* acuerdos */
-  const acs = j ? j.acuerdos.slice(0, 3) : [], nom = ['Sin', 'Un', 'Dos', 'Tres'][acs.length];
+  const acs = j ? j.acuerdos : [], nom = ['Sin', 'Un', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis', 'Siete', 'Ocho', 'Nueve', 'Diez'][acs.length] || String(acs.length);
   pg('', `${rvT(nom, acs.length === 1 ? 'acuerdo' : 'acuerdos')}<p class="rv-x gris abajo">Con responsable y fecha. Es lo primero que se revisa al abrir el siguiente semestre.</p>`, a.nombre);
-  pg('', acs.length ? `<ol class="rv-acs">${acs.map((k, i) => `<li><b>${i + 1}</b><div><p>${esc(k.texto)}</p><span>${[k.responsable ? esc(k.responsable) : 'Sin responsable', k.fecha_limite ? fecha(k.fecha_limite + 'T12:00', false) : 'Sin fecha'].join(' · ')}${k.hecho ? ' · cumplido' : ''}</span></div></li>`).join('')}</ol>`
+  /* tres acuerdos por página, para que ninguna se desborde */
+  for (let n = 0; n < Math.max(acs.length, 1); n += 3) pg('', acs.length ? `<ol class="rv-acs">${acs.slice(n, n + 3).map((k, i) => `<li><b>${n + i + 1}</b><div><p>${esc(k.texto)}</p><span>${[k.responsable ? esc(k.responsable) : 'Sin responsable', k.fecha_limite ? fecha(k.fecha_limite + 'T12:00', false) : 'Sin fecha'].join(' · ')}${k.hecho ? ' · cumplido' : ''}</span></div></li>`).join('')}</ol>`
     : `<p class="rv-x gris">${j ? 'La junta de cierre todavía no tiene acuerdos.' : 'Todavía no hay junta de cierre. Se convoca desde la sala de la academia.'}</p>`, 'De la junta de cierre');
   /* cierre: la última diapositiva son las firmas de todos, avalando lo que quedó en la memoria.
      En la memoria completa van juntas al final, por academia. */
@@ -3064,7 +3079,7 @@ function miraPinta() {
   if (el) el.innerHTML = g.length ? `<span class="sa-caras">${g.slice(0, 5).map(x => retrato(x.nombre || x.correo, 'mini')).join('')}</span><span>${g.length === 1 ? esc(g[0].nombre.split(' ')[0]) + ' está en la sala' : g.length + ' en la sala'}</span>` : '';
   if (n) { n.hidden = !g.length; n.innerHTML = `<i class="v"></i>${g.length} ${g.length === 1 ? 'conectado' : 'conectados'}`; }
 }
-/* junta de cierre: se arma con las tres preguntas en la minuta y admite tres acuerdos como máximo */
+/* junta de cierre: se arma con las tres preguntas en la minuta; los acuerdos no tienen tope */
 const esCierre = j => /^cierre de semestre/i.test(j.titulo || '');
 const MINUTA_CIERRE = '1. ¿Qué llegan sin saber los alumnos a nuestras materias?\n\n\n2. ¿Qué estamos repitiendo entre materias?\n\n\n3. ¿Qué entregable ya no tiene sentido?\n\n';
 async function juntaCierre(ev, aid) {
@@ -3309,8 +3324,7 @@ function vJunta(j) {
     ${j.acuerdos.length ? `<table class="compacta"><tbody>${j.acuerdos.map(a => `<tr><td style="width:28px"><input type="checkbox" ${a.hecho ? 'checked' : ''} ${no(abre || puedeReabrir(j) || YO.rol === 'lider')} onchange="setAcuerdo(${a.id},this.checked)" aria-label="Cumplido"></td>
       <td class="${a.hecho ? 'hecho' : ''}">${esc(a.texto)}<span class="clave">${a.responsable ? esc(a.responsable) : 'Sin responsable'}${a.fecha_limite ? ' · para el ' + fecha(a.fecha_limite + 'T12:00', false) : ''}</span>${acuEtiq(a)}</td>
       <td class="num">${abre ? `<button class="suave mini" onclick="quitarAcuerdo(${a.id})">Quitar</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="gris">Ninguno</p>'}
-    ${abre && esCierre(j) && j.acuerdos.length >= 3 ? '<p class="chico gris" style="margin-top:14px">Una junta de cierre lleva tres acuerdos como máximo. Quita uno para cambiarlo.</p>' : ''}
-    ${abre && !(esCierre(j) && j.acuerdos.length >= 3) ? `<form class="alta" style="margin-top:14px" onsubmit="addAcuerdo(event)"><input type="text" name="texto" required placeholder="Acuerdo" style="flex:1"><input type="text" name="responsable" placeholder="Responsable"><input type="date" name="limite" aria-label="Fecha límite">${acuCampos(j)}<button>Agregar</button></form>` : ''}
+    ${abre ? `<form class="alta" style="margin-top:14px" onsubmit="addAcuerdo(event)"><input type="text" name="texto" required placeholder="Acuerdo" style="flex:1"><input type="text" name="responsable" placeholder="Responsable"><input type="date" name="limite" aria-label="Fecha límite">${acuCampos(j)}<button>Agregar</button></form>` : ''}
     ${j.cerrada ? `<h2 style="margin-top:28px">Firmas <span class="gris">${j.firmas.length}</span></h2>
       ${j.firmas.length ? `<ul class="lista firmas-l">${j.firmas.map(f => `<li>${insignia(retrato(f.nombre || f.correo || '', 'mini'))}<span>${esc(f.nombre || f.correo || '')}<span class="clave">${f.nombre ? esc(f.correo || '') + ' · ' : ''}${fecha(f.firmado_en)}</span></span></li>`).join('')}</ul>` : '<p class="gris">Nadie ha firmado</p>'}
       ${!firme && YO.rol !== 'escolares' ? `<button style="margin-top:14px" onclick="firmar()">Firmar minuta</button>` : ''}` : ''}

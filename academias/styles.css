@@ -2426,3 +2426,13 @@ form.alta select[name="competencia"] { max-width: 240px; }
 .pd h1 { max-width: 12.5cm; }
 
 textarea.minuta.choque { border-color: #C0392B; box-shadow: 0 0 0 2px rgba(192,57,43,.25); }
+
+/* editor del horario del workshop (solo el administrador) */
+.ws-hora li button { vertical-align: baseline; }
+.ws-ed { margin: -6px 0 20px; padding: 14px; border: 1px solid var(--linea); border-radius: var(--r-s, 8px); background: var(--campo); max-width: 640px; }
+.ws-ed ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ws-ed li { display: grid; grid-template-columns: 136px 1fr auto; gap: 8px; align-items: center; }
+.ws-ed li.fin { padding-top: 8px; border-top: 1px solid var(--linea); }
+.ws-ed li.fin span { color: var(--gris); font-size: .9rem; }
+.ws-ed input { font: inherit; font-size: .9rem; padding: 7px 10px; border: 1px solid var(--borde-control); border-radius: var(--r-s, 8px); background: var(--fondo); color: var(--tinta); min-width: 0; }
+@media (max-width: 520px) { .ws-ed li { grid-template-columns: 96px 1fr; } .ws-ed li button { grid-column: 1 / -1; justify-self: start; } }
