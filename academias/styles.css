@@ -2286,3 +2286,12 @@ form.alta select[name="competencia"] { max-width: 240px; }
 .rv-lfs .retrato.rv-lf { width: max(calc(var(--u)*6.5), 40px); height: max(calc(var(--u)*6.5), 40px); }
 .rv-mc .rv-lid b { display: none; }
 .rv-lid .retrato.rv-lf + .retrato.rv-lf { margin-left: calc(var(--u)*-1.5); box-shadow: 0 0 0 2px #fff; }
+
+/* quiénes somos: las personas de la academia, cada una con su foto */
+.rv-gente { list-style: none; margin: auto 0 0; padding: 0; display: grid; gap: calc(var(--u)*1.1) calc(var(--u)*2); }
+.rv-gente.dos { grid-template-columns: 1fr 1fr; }
+.rv-gente li { display: flex; align-items: center; gap: calc(var(--u)*1.2); min-width: 0; }
+.rv-gente .retrato.rv-lf { width: max(calc(var(--u)*5), 30px); height: max(calc(var(--u)*5), 30px); }
+.rv-gente span { min-width: 0; }
+.rv-gente b { display: block; font-weight: 500; font-size: max(calc(var(--u)*1.5), 12px); line-height: 1.15; }
+.rv-gente i { font-style: normal; font-family: var(--mono); text-transform: uppercase; letter-spacing: .06em; font-size: max(calc(var(--u)*.9), 9px); color: #5F5D57; }

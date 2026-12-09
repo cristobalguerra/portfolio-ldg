@@ -1469,13 +1469,12 @@ function vRevista() {
   acads.forEach((a, nCap) => {
   inicio.push((base + P.length) / 2);
   const ms = matsAcad(a.id), j = revCierre(a.id), ls = lideresDe(a);
-  const nTrab = ms.reduce((t, m) => t + trab(m.clave).length, 0);
-  const nProf = new Set(ms.flatMap(m => imparten(m.clave).map(p => p.nombre || p.correo))).size;
+  const gente = [...ls, ...ms.flatMap(m => imparten(m.clave).map(p => p.nombre || p.correo))].filter((n, i, xs) => n && xs.findIndex(y => y === n || mismoNombre(y, n)) === i);   // líderes primero, luego quien imparte, sin repetir
   /* portada; en la memoria completa cada academia abre con su número de capítulo */
   pg('neg', todo ? `${r('Capítulo')}<div class="rv-c ama">${rvT(String(nCap + 1).padStart(2, '0'), '')}</div>` : portada, null);
   pg('', `${r('Academia')}${rvT(...(a.nombre.length > 16 ? revParte(a.nombre) : [a.nombre, '']))}<div class="rv-firma">${ls.length ? `<div class="rv-lfs">${ls.map(n => retrato(n, 'rv-lf')).join('')}</div>` : ''}<b>${ls.length ? esc(ls.join(' y ')) : 'Sin líder asignado'}</b><span>${ls.length > 1 ? 'Líderes' : 'Líder'} de academia · ${mes}</span></div>`, null);
   /* quiénes somos */
-  pg('', `${rvT('Quiénes', 'somos')}<div class="rv-nums">${[[ms.length, ms.length === 1 ? 'materia' : 'materias'], [nProf, nProf === 1 ? 'profesor' : 'profesores'], [nTrab, nTrab === 1 ? 'trabajo' : 'trabajos']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>`, a.nombre);
+  pg('', `${rvT('Quiénes', 'somos')}<ul class="rv-gente ${gente.length > 8 ? 'dos' : ''}">${gente.map(n => `<li>${retrato(n, 'rv-lf')}<span><b>${esc(n)}</b>${ls.some(l => mismoNombre(l, n)) ? '<i>Lidera</i>' : ''}</span></li>`).join('') || '<li><span>Sin profesores asignados.</span></li>'}</ul>`, a.nombre);
   pg('', `${r('Materias y quién las imparte')}<ul class="rv-lista ${ms.length > 6 ? 'dos' : ''}">${ms.map(m => { const ps = imparten(m.clave); return `<li><b>${esc(m.nombre)}</b><span>${ps.length ? esc(ps.map(p => p.nombre || p.correo).join(', ')) : 'Sin profesor asignado'}</span></li>`; }).join('') || '<li><span>Esta academia no tiene materias.</span></li>'}</ul>`, 'Quiénes somos');
   /* un pliego por materia */
   ms.forEach((m, i) => {
@@ -1532,7 +1531,7 @@ const revSalta = k => revIr(k - revPag);
 function revIr(d) {
   const rv = $('rv'); if (!rv) return;
   const n = +rv.dataset.n, k = Math.max(0, Math.min(n - 1, revPag + d)); if (k === revPag) return;
-  rv.querySelectorAll('.rv-pliego').forEach((el, i) => { el.className = 'rv-pliego' + (i === k ? ' on ' + (d > 0 ? 'ade' : 'atr') : ''); el.setAttribute('aria-hidden', i !== k); });
+  rv.querySelectorAll('.rv-hojas > .rv-pliego').forEach((el, i) => { el.className = 'rv-pliego' + (i === k ? ' on ' + (d > 0 ? 'ade' : 'atr') : ''); el.setAttribute('aria-hidden', i !== k); });
   revPag = k; revPie();
 }
 /* pantalla completa: la del navegador; donde no existe (iPhone), la memoria cubre la ventana */
@@ -1562,7 +1561,7 @@ function revPie() { const rv = $('rv'); if (!rv) return; revTira(); revTiraMarca
 /* cada línea de título crece hasta llenar su columna, sin partirse */
 function revSync() {
   const rv = $('rv'); if (!rv) return; revPie();
-  rv.querySelectorAll('.rv-fit').forEach(el => { el.style.fontSize = '';
+  rv.querySelectorAll('.rv-hojas .rv-fit').forEach(el => { el.style.fontSize = '';
     const pl = el.closest('.rv-pliego').clientWidth, caja = el.parentElement.clientWidth, w = el.getBoundingClientRect().width; if (!pl || !w) return;
     const px = parseFloat(getComputedStyle(el).fontSize); el.style.fontSize = (Math.min(px, px * caja / w * .985) / pl * 100).toFixed(3) + 'cqw'; });
 }
