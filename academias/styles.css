@@ -1987,8 +1987,8 @@ header.acta-firma { justify-content: flex-end; }
 .rv-fs { margin-left: 4px; }
 .rv:fullscreen, .rv.fs { margin: 0; max-width: none; width: 100%; height: 100%; padding: 20px 24px 14px; background: #E9E6DF; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: auto; }
 .rv.fs { position: fixed; inset: 0; z-index: 1000; }
-.rv:fullscreen .rv-hojas, .rv.fs .rv-hojas { width: min(100%, calc((100vh - 110px) * 1224 / 792)); }
-.rv:fullscreen .rv-nav, .rv.fs .rv-nav { width: min(100%, calc((100vh - 110px) * 1224 / 792)); }
+.rv:fullscreen .rv-hojas, .rv.fs .rv-hojas { width: min(100%, calc((100vh - 225px) * 1224 / 792)); }
+.rv:fullscreen .rv-nav, .rv.fs .rv-nav { width: min(100%, calc((100vh - 225px) * 1224 / 792)); }
 @media (max-width: 760px) { .rv:fullscreen, .rv.fs { justify-content: flex-start; padding: 10px; } .rv:fullscreen .rv-hojas, .rv.fs .rv-hojas, .rv:fullscreen .rv-nav, .rv.fs .rv-nav { width: 100%; } .rv-fs { margin-left: auto; } }
 
 /* memoria: trabajos completos por parcial */
@@ -2261,3 +2261,28 @@ form.alta select[name="competencia"] { max-width: 240px; }
 .pdf-c { position: relative; }
 .pdf-b { position: absolute; left: 4px; bottom: 4px; padding: 1px 5px; background: #111; color: #fff; font: 500 10px/1.4 var(--mono); font-style: normal; letter-spacing: .06em; pointer-events: none; }
 .mu-f.tira .pdf-b { display: none; }
+
+/* tira de miniaturas de la memoria: cada pliego en chico; clic para saltar */
+.rv-tira { position: relative; display: flex; gap: 8px; overflow-x: auto; margin-top: 12px; padding: 4px 4px 8px; scrollbar-width: thin; }
+.rv:fullscreen .rv-tira, .rv.fs .rv-tira { width: min(100%, calc((100vh - 225px) * 1224 / 792)); flex: none; }
+.rv-mini { flex: none; width: 124px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; color: var(--gris); font: 400 .66rem/1 var(--mono); text-align: left; }
+.rv-mc { display: block; width: 124px; height: 80px; overflow: hidden; background: #F7F5EF; outline: 1px solid rgba(128,128,128,.4); }
+.rv-mc .rv-pliego { width: 800px; grid-template-columns: 1fr 1fr; --u: 1cqw; transform: scale(.155); transform-origin: 0 0; pointer-events: none; animation: none; text-align: initial; }
+.rv-mc .rv-p + .rv-p { border-top: 0; }
+.rv-mini b { display: block; margin-top: 5px; font-weight: 400; }
+.rv-mini:hover .rv-mc, .rv-mini:focus-visible .rv-mc { outline: 2px solid var(--tinta); }
+.rv-mini.on .rv-mc { outline: 3px solid var(--amarillo); }
+.rv-mini.on b { color: var(--tinta); font-weight: 700; }
+.rv:fullscreen .rv-mini, .rv.fs .rv-mini { color: #5F5D57; }
+.rv:fullscreen .rv-mini.on b, .rv.fs .rv-mini.on b { color: #111; }
+.rv:fullscreen .rv-mini.on .rv-mc, .rv.fs .rv-mini.on .rv-mc { outline-color: #111; }
+
+/* quién lidera la academia, en cada página de su memoria: foto chica y nombre, como un aviso */
+.rv-lid { position: absolute; top: calc(var(--u)*2.2); right: calc(var(--u)*2.4); z-index: 2; display: flex; gap: calc(var(--u)*.8); pointer-events: none; }
+.rv-lid > span { display: flex; align-items: center; gap: calc(var(--u)*.7); padding: calc(var(--u)*.35) calc(var(--u)*1.1) calc(var(--u)*.35) calc(var(--u)*.35); background: #fff; color: #111; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.rv-lid b { font-weight: 500; font-size: max(calc(var(--u)*1.05), 10px); line-height: 1.1; white-space: nowrap; }
+.rv-p .retrato.rv-lf { flex: none; width: max(calc(var(--u)*3), 22px); height: max(calc(var(--u)*3), 22px); border-radius: 50% !important; font-size: max(calc(var(--u)*1), 9px); }
+.rv-lfs { display: flex; gap: calc(var(--u)*.8); margin-bottom: calc(var(--u)*1.2); }
+.rv-lfs .retrato.rv-lf { width: max(calc(var(--u)*6.5), 40px); height: max(calc(var(--u)*6.5), 40px); }
+.rv-mc .rv-lid b { display: none; }
+.rv-lid .retrato.rv-lf + .retrato.rv-lf { margin-left: calc(var(--u)*-1.5); box-shadow: 0 0 0 2px #fff; }
