@@ -260,7 +260,7 @@ const VER_PERFIL = false;   // perfiles de entrada y salida y la habilidad que j
 const VER_LDVN = false;     // el plan LDVN 2027 no se muestra por ahora en ninguna vista; true lo regresa
 const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias, alumno, alertas, exportes) oculta por ahora; true la vuelve a mostrar
 let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = VER_LDVN ? LDVN : LDG;
-const WS_SOLO_ADMIN = true;   // el workshop solo lo ven los administradores mientras se prepara; false lo abre a todos
+const WS_SOLO_ADMIN = false;   // true lo esconde a todos menos a los administradores
 const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'resumen') && (k !== 'workshop' || !WS_SOLO_ADMIN || esDireccion()) && (k !== 'usuarios' || (sb && esDueno())) && (k !== 'assessment' || esDueno()) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
 const acadHash = () => { const m = /^academia-(\d+)$/.exec(location.hash.slice(1)); return m && A[+m[1]] ? +m[1] : null; };
 const vista = () => { const h = location.hash.slice(1).split('/')[0]; if (acadHash() != null || h === 'muro' || h === 'revista') return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
