@@ -384,6 +384,19 @@ async function setBloques(lista) {
 }
 const wsLee = () => [...document.querySelectorAll('.ws-ed li[data-b]')].map(li => [li.querySelector('input[type=time]').value, li.querySelector('input[type=text]').value]);
 function wsBloque(accion, i) { const l = wsLee(); if (accion === 'quita') l.splice(i, 1); else { const u = l.length ? wsHM(l[l.length - 1][0]) + 30 : 600; l.push([String(Math.floor(u / 60) % 24).padStart(2, '0') + ':' + String(u % 60).padStart(2, '0'), '']); } setBloques(l); }
+/* quién tiene la plataforma abierta ahora: todos avisan en un mismo canal y el tablero pinta el aro en verde o en blanco */
+let EN_LINEA = new Set(), presCanal = null;
+const wsC = p => (p.correo || '').trim().toLowerCase();
+const wsOn = p => (wsC(p) && EN_LINEA.has(wsC(p)) ? 'on' : 'off');
+function presPinta() { document.querySelectorAll('[data-c]').forEach(li => { const on = !!li.dataset.c && EN_LINEA.has(li.dataset.c); li.classList.toggle('on', on); li.classList.toggle('off', !on); });
+  const n = $('ws-con'); if (n) n.textContent = EN_LINEA.size ? `${EN_LINEA.size} ${EN_LINEA.size === 1 ? 'conectado' : 'conectados'}` : ''; }
+function presencia() {
+  if (!sb || presCanal || YO_REAL || !YO.correo) return;
+  const yo = { nombre: YO.nombre || '', correo: YO.correo.toLowerCase() };
+  const canal = presCanal = sb.channel('junta-workshop', { config: { private: true, presence: { key: yo.correo } } });
+  canal.on('presence', { event: 'sync' }, () => { EN_LINEA = new Set(Object.values(canal.presenceState()).flat().map(x => (x.correo || '').toLowerCase()).filter(Boolean)); presPinta(); })
+    .subscribe(st => { if (st === 'SUBSCRIBED') canal.track(yo); });
+}
 function vWorkshop() {
   const w = S.workshop || {}, dir = esDireccion() && WS_OK, as = wsAcads(), yo = miProfesor();
   const gente = profes().map(p => ({ p, mesa: wsMesaDe(p), da: mats(LDG).some(m => wsDa(p, m.clave)) })).filter(x => x.mesa != null || x.da);
@@ -399,26 +412,30 @@ function vWorkshop() {
     return `<li class="${esHoy && min >= a && min < b ? 'on' : ''}"><b>${esc(h)}</b> ${esc(t)}</li>`; }).join('')}<li><b>${esc(w.fin || '14:00')}</b> Fin</li>${dir && !WS_PROY ? `<li><button type="button" class="suave mini" onclick="WS_EDITA=!WS_EDITA;pintar()">${WS_EDITA ? 'Listo' : 'Editar horario'}</button></li>` : ''}</ol>` +
     (dir && WS_EDITA && !WS_PROY ? `<section class="ws-ed" aria-label="Editar horario"><ol>${BL.map(([h, t], i) => `<li data-b><input type="time" value="${esc(h)}" aria-label="Hora" onchange="setBloques(wsLee())"><input type="text" value="${esc(t)}" maxlength="80" placeholder="Qué pasa en este bloque" aria-label="Actividad" onchange="setBloques(wsLee())"><button type="button" class="suave mini" onclick="wsBloque('quita',${i})">Quitar</button></li>`).join('')}
       <li class="fin"><input type="time" value="${esc(w.fin || '14:00')}" aria-label="Hora de fin" onchange="setWorkshop('fin',this.value)"><span>Fin</span><button type="button" class="suave mini" onclick="wsBloque('agrega')">+ Añadir bloque</button></li></ol></section>` : '');
-  const total = `<div class="ws-total"><div class="ws-barra g" role="img" aria-label="Avance general: ${PCT} por ciento"><i style="width:${PCT}%"></i></div><span class="ws-pct">${PCT}%</span></div>`;
+  const total = `<div class="ws-total"><div class="ws-barra g" role="img" aria-label="Avance general: ${PCT} por ciento"><i style="width:${PCT}%"></i></div><span class="ws-pct">${PCT}%</span></div><p class="ws-con"><i class="v"></i><span id="ws-con">${EN_LINEA.size ? `${EN_LINEA.size} ${EN_LINEA.size === 1 ? 'conectado' : 'conectados'}` : ''}</span></p>`;
   const toma = (p, a) => (dir && !WS_PROY ? `draggable="true" data-wsp="${p.id}" data-de="${a ? a.id : ''}"` : '');
-  const cara = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${yo && yo.id === p.id ? 'yo' : ''}" ${toma(p, a)} title="${esc(p.nombre)}${a && wsLidera(p, a) ? ' · líder' : ''}">${retrato(p.nombre, 'mini')}</li>`;
-  const ficha = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''}" ${a ? '' : toma(p, null)} title="${esc(p.nombre)}">${retrato(p.nombre, 'mini')}<span>${esc(p.nombre)}${a && wsLidera(p, a) ? ' <small>líder</small>' : ''}</span></li>`;
+  const cara = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${wsOn(p)}" data-c="${esc(wsC(p))}" ${toma(p, a)} title="${esc(p.nombre)}${a && wsLidera(p, a) ? ' · líder' : ''}">${retrato(p.nombre, 'mini')}</li>`;
+  const ficha = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${wsOn(p)}" data-c="${esc(wsC(p))}" ${a ? '' : toma(p, null)} title="${esc(p.nombre)}">${retrato(p.nombre, 'mini')}<span>${esc(p.nombre)}${a && wsLidera(p, a) ? ' <small>líder</small>' : ''}</span></li>`;
   const sienta = a => (!dir ? '' : `<select class="ws-sienta" aria-label="Añadir profesor a ${esc(a.nombre)}" onchange="if(this.value)setMesa(+this.value,${a.id})"><option value="">+ Añadir profesor</option>${gente.filter(g => g.mesa !== a.id).map(g => g.p).sort(porNombre).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>`);
   const fila = y => { const pc = Math.round(100 * y.hechos / y.total), f = wsFalta(y);
     return `<li class="${y.hechos === y.total ? 'lista' : ''}"><button type="button" class="ws-mat" onclick="abrir('${y.m.clave}')"><span class="ws-mn">${esc(y.m.nombre)}<small>${esc(f)}</small></span><span class="ws-mini" role="img" aria-label="${pc} por ciento"><i style="width:${pc}%"></i></span></button></li>`; };
   const esMia = x => !!yo && x.gente.some(p => p.id === yo.id);
+  /* el líder va aparte, en grande y con su nombre; el resto de la mesa, en caras chicas */
+  const lider = x => { const ls = x.gente.filter(p => wsLidera(p, x.a));
+    return ls.length ? `<ul class="ws-lider">${ls.map(p => `<li class="${wsOn(p)}" data-c="${esc(wsC(p))}" ${toma(p, x.a)} title="${esc(p.nombre)} · líder">${retrato(p.nombre, 'mini')}<span><small>Líder</small><b>${esc(wsCorto(p.nombre))}</b></span></li>`).join('')}</ul>` : ''; };
+  const resto = x => x.gente.filter(p => !wsLidera(p, x.a));
   /* proyectado: lo mismo, en grande y sin nada que tocar, para que cada quien encuentre su mesa desde su lugar */
   if (WS_PROY) return `<div class="ws-proy ${WS_ENTRA ? 'entra' : ''}"><header><div><p class="sa-r">Workshop de academias</p><h1>${w.fecha ? dia(w.fecha) : 'Workshop'}</h1></div>${horario}
         <b class="ws-reloj">${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}</b><button type="button" class="boton suave" onclick="wsProyecta(false)">Salir</button></header>
       ${total}
       <div class="ws-mesas">${mesas.map(x => `<article class="ws-mesa ${x.pct === 100 ? 'lista' : ''}"><header><h2>${esc(x.a.nombre)}</h2><span class="ws-pct">${x.pct}%</span></header>
         <div class="ws-barra g" role="img" aria-label="Avance: ${x.pct} por ciento"><i style="width:${x.pct}%"></i></div>
-        <ul class="ws-caras">${x.gente.map(p => cara(p, x.a)).join('')}</ul>
-        <p class="ws-quien">${x.gente.map(p => esc(wsCorto(p.nombre))).join(' · ')}</p></article>`).join('')}</div></div>`;
+        ${lider(x)}<ul class="ws-caras">${resto(x).map(p => cara(p, x.a)).join('')}</ul>
+        <p class="ws-quien">${resto(x).map(p => esc(wsCorto(p.nombre))).join(' · ')}</p></article>`).join('')}</div></div>`;
   const mesa = x => `<article class="ws-mesa ${esMia(x) ? 'mia' : ''} ${x.pct === 100 ? 'lista' : ''}" data-wsm="${x.a.id}" tabindex="0" role="button" aria-label="Abrir la mesa de ${esc(x.a.nombre)}" onclick="wsFoco(${x.a.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();wsFoco(${x.a.id})}">
       <header><h2>${esc(x.a.nombre)}</h2><span class="ws-pct">${x.pct}%</span></header>
       <div class="ws-barra" role="img" aria-label="Avance: ${x.pct} por ciento"><i style="width:${x.pct}%"></i></div>
-      <ul class="ws-caras">${x.gente.length ? x.gente.map(p => cara(p, x.a)).join('') : '<li class="vacia">Sin profesores todavía</li>'}</ul>
+      ${lider(x)}<ul class="ws-caras">${x.gente.length ? resto(x).map(p => cara(p, x.a)).join('') : '<li class="vacia">Sin profesores todavía</li>'}</ul>
     </article>`;
   const f = WS_FOCO != null ? mesas.find(x => x.a.id === WS_FOCO) : null;
   const foco = !f ? '' : `<div class="ws-velo" onclick="wsFoco(null)"></div>
@@ -3522,7 +3539,7 @@ async function entrar(sesion) {
   if (!data) ({ data } = await sb.from('usuarios').select('rol, academia_id').eq('id', sesion.user.id).maybeSingle());   // base sin la columna de dueño
   YO = { rol: data?.rol || 'pendiente', dueno: !!data?.dueno, academia: data?.academia_id ?? null, academias: data ? acadsDe(data) : [], correo: sesion.user.email, nombre: sesion.user.user_metadata?.full_name || '' };
   if (YO.rol === 'pendiente') return puerta(`<h1>Acceso</h1><p>${esc(YO.correo)} no está en la lista de acceso. Pídelo a la Dirección de programa.</p><button class="suave" onclick="salir()">Salir</button>`);
-  try { armar(await datos); pintar(); } catch (e) { puerta(`<h1>Sin conexión con la base</h1><p class="gris">${esc(e.message)}</p>${REINTENTAR}`); }
+  try { armar(await datos); pintar(); presencia(); } catch (e) { puerta(`<h1>Sin conexión con la base</h1><p class="gris">${esc(e.message)}</p>${REINTENTAR}`); }
 }
 /* si Google devolvió un error (correo fuera de la lista), se explica en la puerta */
 const VUELTA = new URLSearchParams(location.hash.slice(1) || location.search);

@@ -2149,9 +2149,6 @@ header.acta-firma { justify-content: flex-end; }
 .ws-caras { list-style: none; margin: 14px 0 0; padding: 0 0 0 6px; display: flex; flex-wrap: wrap; row-gap: 4px; }
 .ws-caras li { margin-left: -6px; }
 .ws-caras .retrato.mini { width: 30px; height: 30px; font-size: .62rem !important; box-shadow: 0 0 0 2px var(--campo); }
-.ws-caras li.lid .retrato.mini { box-shadow: 0 0 0 2px var(--campo), 0 0 0 3.5px var(--tinta); }
-.ws-caras li.lid { margin-right: 8px; }
-.ws-caras li.yo .retrato.mini { box-shadow: 0 0 0 2px var(--campo), 0 0 0 4px var(--amarillo); }
 .ws-caras li.vacia { margin: 0; color: var(--gris); font-size: .8rem; }
 .ws-sienta { width: 100%; margin: 2px 0 6px; font: inherit; font-size: .8rem; padding: 6px 8px; border: 1px dashed var(--borde-control); border-radius: var(--r-s, 8px); background: transparent; color: var(--gris); }
 .ws-mats { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--linea); }
@@ -2436,3 +2433,23 @@ textarea.minuta.choque { border-color: #C0392B; box-shadow: 0 0 0 2px rgba(192,5
 .ws-ed li.fin span { color: var(--gris); font-size: .9rem; }
 .ws-ed input { font: inherit; font-size: .9rem; padding: 7px 10px; border: 1px solid var(--borde-control); border-radius: var(--r-s, 8px); background: var(--fondo); color: var(--tinta); min-width: 0; }
 @media (max-width: 520px) { .ws-ed li { grid-template-columns: 96px 1fr; } .ws-ed li button { grid-column: 1 / -1; justify-self: start; } }
+
+/* workshop: aro verde = tiene la plataforma abierta; aro blanco = no ha entrado. El líder va aparte y en grande */
+.ws-caras { padding-left: 0; gap: 9px; row-gap: 9px; }
+.ws-caras li, .ws-proy .ws-caras li { margin-left: 0; }
+.ws-proy .ws-caras { padding-left: 0; gap: .6em; }
+.ws-caras li.off .retrato.mini, .ws-gente li.off .retrato.mini, .ws-lider li.off .retrato.mini { box-shadow: 0 0 0 2px var(--campo), 0 0 0 4px #fff, 0 0 0 5px var(--linea); }
+.ws-caras li.on .retrato.mini, .ws-gente li.on .retrato.mini, .ws-lider li.on .retrato.mini { box-shadow: 0 0 0 2px var(--campo), 0 0 0 4.5px #1F9D4D; }
+.ws-caras li.off .retrato.mini, .ws-lider li.off .retrato.mini { opacity: .72; }
+.ws-gente li { padding-left: 5px; }
+.ws-lider { list-style: none; margin: 16px 0 4px; padding: 0 0 0 5px; display: flex; flex-wrap: wrap; gap: 12px 20px; }
+.ws-lider li { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ws-lider .retrato.mini { width: 48px; height: 48px; font-size: .9rem !important; }
+.ws-lider small { display: inline-block; background: var(--amarillo); color: #000; font-family: var(--mono); font-size: .6rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; padding: 2px 6px 1px; border-radius: 6px; }
+.ws-lider b { display: block; margin-top: 3px; font-size: .98rem; font-weight: 700; line-height: 1.2; }
+.ws-gente li.lid small { background: var(--amarillo); color: #000; padding: 2px 6px 1px; border-radius: 6px; font-weight: 600; }
+.ws-proy .ws-lider { margin-top: 1.1em; padding-left: .4em; gap: .8em 1.4em; }
+.ws-proy .ws-lider .retrato.mini { width: 3.8em; height: 3.8em; font-size: 1.1em !important; }
+.ws-proy .ws-lider small { font-size: .6em; } .ws-proy .ws-lider b { font-size: 1.1em; }
+.ws-con { margin: -8px 0 18px; display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: .7rem; text-transform: uppercase; color: var(--gris); }
+.ws-con:has(#ws-con:empty) { display: none; }
