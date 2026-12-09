@@ -1077,6 +1077,29 @@ function setCurso(campo, v) {
 /* Un ejemplo es un archivo subido (imagen o PDF); los que venían como liga se siguen abriendo. */
 const ejTipo = e => e.tipo && e.tipo !== 'liga' ? e.tipo : (e.archivo ? (/\.pdf$/i.test(e.archivo) ? 'pdf' : 'imagen') : 'liga');
 const ejUrl = e => (!e.archivo ? e.url : /^(data|blob):/.test(e.archivo) ? e.archivo : CFG.url + '/storage/v1/object/public/ejemplos/' + e.archivo);
+/* un PDF se ve con su primera página: se dibuja en el navegador cuando la teja entra en pantalla y se guarda para no repetirlo */
+const pdfMini = e => `<span data-pdf="${esc(ejUrl(e))}">PDF</span>`;
+const PDF_JS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+const pdfHechas = new Map();
+let pdfLib = null, pdfCola = Promise.resolve();
+const pdfCarga = () => pdfLib || (pdfLib = new Promise((ok, mal) => { const sc = document.createElement('script'); sc.src = PDF_JS + 'pdf.min.js';
+  sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_JS + 'pdf.worker.min.js'; ok(window.pdfjsLib); }; sc.onerror = mal; document.head.appendChild(sc); }));
+async function pdfDibuja(url) {
+  const lib = await pdfCarga(), doc = await lib.getDocument({ url }).promise;
+  try { const pag = await doc.getPage(1), v0 = pag.getViewport({ scale: 1 }), vp = pag.getViewport({ scale: Math.min(2, 640 / v0.width) });
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+    await pag.render({ canvasContext: cx, viewport: vp }).promise; return cv.toDataURL('image/jpeg', .8); }
+  finally { doc.destroy(); }
+}
+function pdfPon(el, src) { if (!el.isConnected) return; const im = new Image(); im.src = src; im.alt = ''; im.className = 'pdf-im'; const b = document.createElement('i'); b.className = 'pdf-b'; b.textContent = 'PDF';
+  el.parentNode.classList.add('pdf-c'); el.replaceWith(im, b); }
+const pdfVe = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => es.forEach(x => { if (!x.isIntersecting) return; const el = x.target, url = el.dataset.pdf; pdfVe.unobserve(el);
+  if (!pdfHechas.has(url)) pdfHechas.set(url, (pdfCola = pdfCola.then(() => pdfDibuja(url)).catch(() => null)));   // de uno en uno; si falla se queda el rótulo
+  Promise.resolve(pdfHechas.get(url)).then(src => { if (src) pdfPon(el, src); }); }), { rootMargin: '200px' }) : null;
+function pdfBusca() { if (!pdfVe) return; document.querySelectorAll('[data-pdf]:not([data-pv])').forEach(el => { el.dataset.pv = 1; pdfVe.observe(el); }); }
+addEventListener('DOMContentLoaded', () => { new MutationObserver(pdfBusca).observe(document.body, { childList: true, subtree: true }); pdfBusca(); });
+if (document.readyState !== 'loading') { new MutationObserver(pdfBusca).observe(document.body, { childList: true, subtree: true }); pdfBusca(); }
 const EJ_MAX = 50 * 1024 * 1024;
 /* cada trabajo es de un profesor de la materia: en cada parcial hay un espacio por quien la imparte */
 const nomProf = x => x.nombre || x.correo || '';
@@ -1388,7 +1411,7 @@ function vAcademia(a) {
    #muro · #muro/3 · #muro/3/DX1001 */
 const matsAcad = id => mats(LDG).filter(m => academiaDe(m) === id).sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.nombre.localeCompare(b.nombre, 'es'));
 const dePar = (c, pa) => ejemplos(c).filter(e => ejTipo(e) !== 'liga' && (e.parcial || 0) === pa);
-const muTeja = (e, c) => `<button type="button" class="mu-t" onclick="verEjemplo(${e.id},'${c}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : '<span>PDF</span>'}</button>`;
+const muTeja = (e, c) => `<button type="button" class="mu-t" onclick="verEjemplo(${e.id},'${c}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : pdfMini(e)}</button>`;
 const muFila = (c, pa, cls = '') => { const es = dePar(c, pa); return `<div class="mu-f ${cls}">${es.length ? es.map(e => muTeja(e, c)).join('') : '<i class="mu-v" aria-hidden="true"></i>'}</div>`; };
 function vMuro() {
   const [, ida, clave] = location.hash.slice(1).split('/'), a = /^\d+$/.test(ida || '') ? A[+ida] : null, m = a && clave && M[clave] && academiaDe(M[clave]) === a.id ? M[clave] : null;
@@ -1415,7 +1438,7 @@ function vMuro() {
     <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} de los tres parciales. Toca una academia para verla por materia.</p></div><div class="acciones-acad"><a class="boton suave" href="#revista">Memoria completa del semestre</a></div></header>
     <div class="mu-todo">${D.academias.map(x => { const ms = matsAcad(x.id), k = ms.reduce((t, y) => t + total(y.clave), 0);
       return `<a class="mu-a ${k ? '' : 'vacia'}" href="#muro/${x.id}"><span class="mu-an"><b>${esc(x.nombre)}</b><span class="clave">${k ? k + (k === 1 ? ' trabajo' : ' trabajos') : 'Sin trabajos todavía'}</span></span>
-        <span class="mu-f tira">${ms.map(y => [1, 2, 3, 0].map(pa => dePar(y.clave, pa).map(e => `<span class="mu-t">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : '<span>PDF</span>'}</span>`).join('')).join('')).join('')}</span></a>`; }).join('')}</div>`;
+        <span class="mu-f tira">${ms.map(y => [1, 2, 3, 0].map(pa => dePar(y.clave, pa).map(e => `<span class="mu-t">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : pdfMini(e)}</span>`).join('')).join('')).join('')}</span></a>`; }).join('')}</div>`;
 }
 
 /* ---------- revista de academia ----------
@@ -1455,14 +1478,14 @@ function vRevista() {
   pg('', `${r('Materias y quién las imparte')}<ul class="rv-lista ${ms.length > 6 ? 'dos' : ''}">${ms.map(m => { const ps = imparten(m.clave); return `<li><b>${esc(m.nombre)}</b><span>${ps.length ? esc(ps.map(p => p.nombre || p.correo).join(', ')) : 'Sin profesor asignado'}</span></li>`; }).join('') || '<li><span>Esta academia no tiene materias.</span></li>'}</ul>`, 'Quiénes somos');
   /* un pliego por materia */
   ms.forEach((m, i) => {
-    const im = trab(m.clave).find(e => ejTipo(e) === 'imagen');
+    const im = trab(m.clave).find(e => ejTipo(e) === 'imagen') || trab(m.clave)[0];   // si solo hay PDF, abre con su primera página
     pg('', `${r(`${String(i + 1).padStart(2, '0')}${m.semestre != null ? ' · Semestre ' + m.semestre : ''}`)}${rvT(...revParte(m.nombre))}
       ${m.objetivo ? `<p class="rv-x corta">${esc(m.objetivo)}</p>` : ''}
-      <div class="rv-img">${im ? `<img src="${esc(ejUrl(im))}" alt="${esc(im.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : '<span>Aún sin trabajos</span>'}</div>`, a.nombre);
+      <div class="rv-img">${im ? (ejTipo(im) === 'imagen' ? `<img src="${esc(ejUrl(im))}" alt="${esc(im.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : pdfMini(im)) : '<span>Aún sin trabajos</span>'}</div>`, a.nombre);
     pg('', `<div class="rv-pars">${pars(m.clave).map(pa => { const es = dePar(m.clave, pa).slice(0, 4);
-      return `<div class="rv-par"><b>P${pa}</b><div>${es.length ? es.map(e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : '<span>PDF</span>'}</button>`).join('') : '<i>Nada todavía</i>'}</div></div>`; }).join('')}</div>`, 'Trabajos de alumnos');
+      return `<div class="rv-par"><b>P${pa}</b><div>${es.length ? es.map(e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : pdfMini(e)}</button>`).join('') : '<i>Nada todavía</i>'}</div></div>`; }).join('')}</div>`, 'Trabajos de alumnos');
     /* un pliego por parcial que sí tiene trabajos: a la izquierda el rótulo y el primer trabajo, a la derecha los demás; completos, sin recortar */
-    const teja = e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="${esc(e.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : '<span>PDF</span>'}</button>`;
+    const teja = e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="${esc(e.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : pdfMini(e)}</button>`;
     const rejilla = es => `<div class="rv-full n${es.length}">${es.map(teja).join('')}</div>`;
     const ps = imparten(m.clave);
     pars(m.clave).forEach(pa => { const todos = dePar(m.clave, pa); if (!todos.length) return;

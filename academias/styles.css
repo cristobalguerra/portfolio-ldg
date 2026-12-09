@@ -2256,3 +2256,8 @@ form.alta select[name="competencia"] { max-width: 240px; }
 /* memoria completa: el contenido lleva a cada capítulo */
 .rv-cont li { cursor: pointer; }
 .rv-cont li:hover b, .rv-cont li:focus-visible b { text-decoration: underline; }
+
+/* miniatura de un PDF: su primera página, con un rótulo pequeño que avisa que es PDF */
+.pdf-c { position: relative; }
+.pdf-b { position: absolute; left: 4px; bottom: 4px; padding: 1px 5px; background: #111; color: #fff; font: 500 10px/1.4 var(--mono); font-style: normal; letter-spacing: .06em; pointer-events: none; }
+.mu-f.tira .pdf-b { display: none; }
