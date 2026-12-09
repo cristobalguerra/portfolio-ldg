@@ -915,7 +915,7 @@ function descargarPlan(c) {
   const dato = (t, v) => (v || v === 0 ? `<div><dt>${t}</dt><dd>${esc(String(v))}</dd></div>` : '');
   document.getElementById('plan-imp')?.remove();
   const d = document.createElement('section'); d.id = 'plan-imp'; d.className = 'pd';
-  d.innerHTML = `<header class="pd-cab"><p class="pd-pleca">Plan analítico</p><p class="pd-r">Licenciatura en Diseño Gráfico · Plan ${esc(m.plan.replace(/^\D+/, ''))}</p>
+  d.innerHTML = `<header class="pd-cab"><img class="pd-udem" src="/assets/udem-tag.png" alt="UDEM" width="120" height="60"><p class="pd-pleca">Plan analítico</p><p class="pd-r">Licenciatura en Diseño Gráfico · Plan ${esc(m.plan.replace(/^\D+/, ''))}</p>
       <h1>${esc(m.nombre)}</h1>
       <dl class="pd-datos">${dato('Clave', clave)}${dato('Semestre', m.semestre)}${dato('Créditos', m.creditos)}${dato('Horas', m.horas)}${dato('Academia', ac?.nombre)}${/^SC-/.test(c) ? dato('Concentración', cv(c)) : ''}</dl></header>
     <section class="pd-s"><h2>Fines de aprendizaje o formación</h2><p class="pd-obj">${m.objetivo ? esc(m.objetivo) : 'Sin capturar'}</p></section>
