@@ -512,7 +512,9 @@ function pintar() {
     return k !== 'academias' ? a : `<div class="nav-g">${a}<button class="nav-ch" aria-expanded="${abierto}" aria-controls="nav-acad" aria-label="${abierto ? 'Ocultar' : 'Mostrar'} la lista de academias" onclick="abrirNavAcad()">${ico('flecha')}</button></div>
       <div class="nav-sub" id="nav-acad" ${abierto ? '' : 'hidden'}>${D.academias.map(x => `<a href="#academia-${x.id}" class="${ah === x.id ? 'activa' : ''} ${YO.rol === 'lider' && esMia(x.id) ? 'mia' : ''}" ${ah === x.id ? 'aria-current="page"' : ''}>${esc(x.nombre)}</a>`).join('')}</div>`; };
   $('nav').innerHTML = grupos.map(g => `<div class="nav-s">${SEC_T[g[0]] ? `<p class="nav-t">${SEC_T[g[0]]}</p>` : ''}${g.map(item).join('')}</div>`).join('');
-  $('ruta').innerHTML = [SEC_T[mio[0]], v in SUB ? SUB[v] : VISTAS[v], ah != null ? esc(A[ah].nombre) : ''].filter(Boolean).map((t, i, l) => (i === l.length - 1 ? `<b>${t}</b>` : `<span>${t}</span>`)).join('<i>/</i>');
+  const sub1 = location.hash.slice(1).split('/')[0], hondo = ah != null || sub1 === 'muro' || sub1 === 'revista' || location.hash.includes('/');   // dentro de una vista: su nombre regresa a ella
+  $('ruta').innerHTML = [[SEC_T[mio[0]], mio[0] !== v || hondo ? '#' + mio[0] : ''], [v in SUB ? SUB[v] : VISTAS[v], hondo ? '#' + v : ''], [ah != null ? esc(A[ah].nombre) : sub1 === 'muro' ? 'Trabajos de alumnos' : sub1 === 'revista' ? 'Memoria' : '', '']].filter(x => x[0])
+    .map(([t, h], i, l) => (i === l.length - 1 ? `<b>${t}</b>` : h ? `<a href="${h}">${t}</a>` : `<span>${t}</span>`)).join('<i>/</i>');
   const real = YO_REAL || YO, rn = real.nombre || real.correo || '';
   $('sesion').innerHTML = (rn ? `<div class="yo">${retrato(real.nombre || real.correo, 'mini')}<span class="yo-t"><b>${esc(rn)}</b><span>${ROLES[real.rol]}${real.rol === 'lider' && A[real.academia] ? ' · ' + esc(A[real.academia].nombre) : ''}</span></span></div>` : '')
     + selectorPrevia() + `<div class="yo-l"><a href="/">← Sitio LDG</a>${sb ? '<button class="suave mini" onclick="salir()">Salir</button>' : ''}</div>`;
@@ -533,7 +535,16 @@ function contar(raiz) {
     el.textContent = '0'; requestAnimationFrame(paso);
   }
 }
-window.addEventListener('hashchange', () => { menu(false); pintar(); });
+/* de dónde vengo: la miga de cada página abre con un regreso a la vista anterior, además de su ruta */
+let RUTA_PREV = '';
+const rutaNom = h => { const [v, id] = String(h).slice(1).split('/'), m = /^academia-(\d+)$/.exec(v), ac = /^\d+$/.test(id || '') ? A[+id] : null;
+  if (m) return A[+m[1]] ? A[+m[1]].nombre : null;
+  if (v === 'muro') return ac ? 'Trabajos · ' + ac.nombre : 'Trabajos de alumnos';
+  if (v === 'revista') return ac ? 'Memoria · ' + ac.nombre : 'Memoria completa';
+  return visibles().includes(v) ? VISTAS[v] : null; };
+const migas = (...ps) => { const prev = RUTA_PREV && RUTA_PREV !== location.hash && !ps.some(x => x[1] === RUTA_PREV) && rutaNom(RUTA_PREV) ? `<a class="vo-r" href="${esc(RUTA_PREV)}">← ${esc(rutaNom(RUTA_PREV))}</a>` : '';
+  return `<p class="volver">${prev}<span class="vo-t">${ps.map(([t, h]) => (h ? `<a href="${esc(h)}">${esc(t)}</a>` : `<b>${esc(t)}</b>`)).join('<i>/</i>')}</span></p>`; };
+window.addEventListener('hashchange', ev => { try { const h = new URL(ev.oldURL).hash; if (h && h !== location.hash) RUTA_PREV = h; } catch (e) {} menu(false); pintar(); });
 /* menú lateral: en pantallas angostas es un cajón que se abre con el botón de la barra */
 function menu(abre) { const b = document.body, on = abre ?? !b.classList.contains('menu-abierto'); b.classList.toggle('menu-abierto', on); $('menu-b')?.setAttribute('aria-expanded', on); }
 function abrirNavAcad() { navAcad = !(navAcad || acadHash() != null) ; if (!navAcad && acadHash() != null) location.hash = 'academias'; localStorage.setItem('acad-nav', navAcad ? '1' : ''); pintar(); }
@@ -1292,7 +1303,7 @@ function datosAcad(a) {
     js, celebradas: js.filter(x => x.cerrada || x.fecha < ahora), proximas: js.filter(x => !x.cerrada && x.fecha >= ahora),
     acs, hechos: acs.filter(x => x.hecho).length };
 }
-const cabAcad = extra => `<div class="encabezado"><h1>Academias</h1><div class="acciones-acad">${extra}<div class="segmento"><button class="${modoAcad === 'panorama' ? 'on' : ''}" onclick="modoAcad='panorama';pintar()">Panorama</button><button class="${modoAcad === 'tablero' ? 'on' : ''}" onclick="modoAcad='tablero';pintar()">Tablero</button></div></div></div>`;
+const cabAcad = extra => `<div class="encabezado"><h1>Academias</h1><div class="acciones-acad">${extra}<a class="boton suave" href="#muro">Trabajos de alumnos</a><a class="boton suave" href="#revista">Memoria completa</a><div class="segmento"><button class="${modoAcad === 'panorama' ? 'on' : ''}" onclick="modoAcad='panorama';pintar()">Panorama</button><button class="${modoAcad === 'tablero' ? 'on' : ''}" onclick="modoAcad='tablero';pintar()">Tablero</button></div></div></div>`;
 const cuadro = m => { const cp = captura(m), h = cp.filter(x => x[1]).length, falta = cp.filter(x => !x[1]).map(x => x[0].toLowerCase());
   const txt = !falta.length ? 'captura completa' : h ? 'falta ' + falta.join(', ') : 'sin captura';
   return `<a class="cu ${!falta.length ? 'on' : h ? 'med' : ''}" href="javascript:abrir('${m.clave}')" title="${esc(m.nombre)} · ${txt}"><span class="oculto">${esc(m.nombre)}: ${txt}</span></a>`; };
@@ -1371,7 +1382,7 @@ function vAcademia(a) {
   const banda = hoyJ ? `<section class="sa-j"><div class="sa-j1"><p class="sa-r"><i class="v"></i>Junta hoy</p><b>${esc(hoyJ.titulo)}</b><p>${hora(hoyJ.fecha)}${hoyJ.lugar ? ' · ' + esc(hoyJ.lugar) : ''} · ${hoyJ.minuta || hoyJ.acuerdos.length ? 'minuta en borrador' : 'minuta abierta'}</p></div>
       <div class="sa-vivo" id="sa-vivo" aria-live="polite"></div><a class="sa-entrar" href="javascript:irJunta(${hoyJ.id})">Entrar a la sala</a></section>`
     : prox ? `<section class="sa-j prox"><div class="sa-j1"><p class="sa-r">Próxima junta</p><b>${esc(prox.titulo)}</b><p>${fecha(prox.fecha)}${prox.lugar ? ' · ' + esc(prox.lugar) : ''}</p></div><a class="sa-entrar" href="javascript:irJunta(${prox.id})">Ver la junta</a></section>` : '';
-  return `<p class="volver"><a href="#academias">← Academias</a></p>
+  return `${migas(['Academias', '#academias'], [a.nombre, null])}
   <header class="sa-cab"><div><p class="sa-r">Sala de academia</p><h1>${esc(a.nombre)}</h1>
       <p class="sa-lid">${d.ls.length ? d.ls.map(l => `${retrato(l, 'mini')}<b>${esc(l)}</b>`).join('') + `<span>· ${pl(d.ls.length, 'Líder', 'Líderes')} de academia</span>` : '<span class="falta">Sin líder asignado</span>'}<span>· ${ms.length} ${pl(ms.length, 'materia', 'materias')} · ${d.eq.length} en el equipo</span></p></div>
     <ul class="sa-ind"><li id="sa-con" hidden></li>${ms.length ? `<li>${completas} de ${ms.length} fichas completas</li>` : ''}${abiertos.length ? `<li><i class="${vencidos ? 'r' : ''}"></i>${abiertos.length} ${pl(abiertos.length, 'acuerdo abierto', 'acuerdos abiertos')}${vencidos ? ` · ${vencidos} ${pl(vencidos, 'vencido', 'vencidos')}` : ''}</li>` : ''}</ul></header>
@@ -1416,7 +1427,7 @@ const muFila = (c, pa, cls = '') => { const es = dePar(c, pa); return `<div clas
 function vMuro() {
   const [, ida, clave] = location.hash.slice(1).split('/'), a = /^\d+$/.test(ida || '') ? A[+ida] : null, m = a && clave && M[clave] && academiaDe(M[clave]) === a.id ? M[clave] : null;
   const total = c => ejemplos(c).filter(e => ejTipo(e) !== 'liga').length;
-  const miga = `<p class="volver"><a href="#muro">Todo el programa</a>${a ? ` <span class="gris">/</span> <a href="#muro/${a.id}">${esc(a.nombre)}</a>` : ''}${m ? ` <span class="gris">/</span> ${esc(m.nombre)}` : ''}</p>`;
+  const miga = migas(['Academias', '#academias'], ['Trabajos de alumnos', a ? '#muro' : null], ...(a ? [[a.nombre, m ? '#muro/' + a.id : null]] : []), ...(m ? [[m.nombre, null]] : []));
   if (m) {
     const sin = dePar(m.clave, 0);
     return `${miga}<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos · ${esc(a.nombre)}</p><h1>${esc(m.nombre)}</h1></div>
@@ -1434,7 +1445,7 @@ function vMuro() {
         ${pars(x.clave).map(pa => `<p class="mu-p">P${pa}</p>${muFila(x.clave, pa)}`).join('')}</article>`).join('')}</div>` : '<p class="gris">Esta academia no tiene materias.</p>'}`;
   }
   const n = mats(LDG).reduce((t, x) => t + total(x.clave), 0);
-  return `<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos</p><h1>Todo el programa</h1>
+  return `${miga}<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos</p><h1>Todo el programa</h1>
     <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} de los tres parciales. Toca una academia para verla por materia.</p></div><div class="acciones-acad"><a class="boton suave" href="#revista">Memoria completa del semestre</a></div></header>
     <div class="mu-todo">${D.academias.map(x => { const ms = matsAcad(x.id), k = ms.reduce((t, y) => t + total(y.clave), 0);
       return `<a class="mu-a ${k ? '' : 'vacia'}" href="#muro/${x.id}"><span class="mu-an"><b>${esc(x.nombre)}</b><span class="clave">${k ? k + (k === 1 ? ' trabajo' : ' trabajos') : 'Sin trabajos todavía'}</span></span>
@@ -1521,7 +1532,7 @@ function vRevista() {
       hoja('', `${r('Competencias del plan LDG 2021')}<ul class="rv-lista">${COMPETENCIAS.map(c => { const n = acu.filter(k => k.competencia === c.n).length; return `<li><b>${c.n} · ${esc(c.corto)}</b><span>${n ? n + (n === 1 ? ' acuerdo le abona' : ' acuerdos le abonan') : 'Sin acuerdos todavía'}</span></li>`; }).join('')}</ul>`, 'A qué abonan los acuerdos', 4)); }
   const pl = []; for (let i = 0; i < P.length; i += 2) pl.push(P[i] + P[i + 1]);
   revPag = Math.max(0, Math.min(revPag, pl.length - 1));
-  return `<p class="volver">${todo ? '<a href="#academias">Academias</a> <span class="gris">/</span> Memoria completa del semestre' : `<a href="#academia-${una.id}">${esc(una.nombre)}</a> <span class="gris">/</span> Memoria del semestre <span class="gris">/</span> <a href="#revista">Ver la memoria completa</a>`}</p>
+  return `${todo ? migas(['Academias', '#academias'], ['Memoria completa del semestre', null]) : migas(['Academias', '#academias'], [una.nombre, '#academia-' + una.id], ['Memoria del semestre', null], ['Memoria completa', '#revista'])}
     <div class="rv" id="rv" data-n="${pl.length}"><div class="rv-hojas">${pl.map((x, i) => `<section class="rv-pliego ${i === revPag ? 'on' : ''}" aria-hidden="${i !== revPag}">${x}</section>`).join('')}</div>
     <div class="rv-nav"><button type="button" id="rv-a" onclick="revIr(-1)" aria-label="Pliego anterior">←</button><span id="rv-n" aria-live="polite"></span><button type="button" id="rv-s" onclick="revIr(1)" aria-label="Pliego siguiente">→</button>
       <span class="rv-ay"></span><button type="button" class="suave rv-fs" id="rv-fs" onclick="revPantalla()">Pantalla completa</button></div>
