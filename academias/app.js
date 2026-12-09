@@ -928,6 +928,7 @@ function descargarPlan(c) {
   document.body.appendChild(d);
   const titulo = document.title, fin = () => { document.body.classList.remove('imp-plan'); document.title = titulo; d.remove(); window.removeEventListener('afterprint', fin); };
   document.title = ['Plan analítico', clave, m.nombre].filter(Boolean).join(' · ');
+  d.insertAdjacentHTML('beforeend', '<style>@page{margin:18mm 0}@page:first{margin-top:0}</style>');
   document.body.classList.add('imp-plan'); window.addEventListener('afterprint', fin);
   Promise.all([...d.querySelectorAll('img')].map(i => (i.decode ? i.decode().catch(() => {}) : 0))).then(() => window.print());
 }

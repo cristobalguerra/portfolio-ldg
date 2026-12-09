@@ -2421,5 +2421,6 @@ form.alta select[name="competencia"] { max-width: 240px; }
 .pd-pie .ldg { filter: brightness(0) invert(.2); }
 .pd-comp p + p { margin-top: 5pt; }
 .pd-cab { position: relative; }
-.pd-udem { position: absolute; top: 0; right: 0; width: 84pt; height: auto; }
+.pd { padding: 18mm 18mm 0; }
+.pd-udem { position: absolute; top: -18mm; right: -18mm; width: 30mm; height: auto; }
 .pd h1 { max-width: 12.5cm; }
