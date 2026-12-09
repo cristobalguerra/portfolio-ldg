@@ -300,7 +300,7 @@ function vAssessment() {
       ${tabla(todos.filter(x => x.a.competencia === c.n))}</section>`; };
   const sin = todos.filter(x => !x.a.competencia);
   return `<header class="mu-cab"><div><p class="sa-r">Plan LDG 2021 · competencias disciplinares</p><h1>Assessment</h1></div>
-      <div class="acciones-acad"><button type="button" class="boton suave" onclick="copiaAssessment()">Copiar tabla</button></div></header>
+      <div class="acciones-acad"><a class="boton suave" href="#revista">Memoria completa</a><button type="button" class="boton suave" onclick="copiaAssessment()">Copiar tabla</button></div></header>
     <p class="as-pe">El egresado de la licenciatura de Diseño Gráfico colabora en equipos multidisciplinarios, lidera proyectos de diseño, domina cada una de sus fases, así como también, se adapta, propone e implementa nuevas tecnologías, realiza investigación y analiza información para el desarrollo exitoso de estrategias de diseño dentro de estudios de diseño, empresas o por cuenta propia, desde un sentido estético y responsabilidad social.</p>
     ${COMPETENCIAS.map(comp).join('')}
     ${sin.length ? `<section class="as-c"><header><div><h2>Acuerdos sin competencia</h2><p>Se capturaron antes de que existiera este campo.</p></div></header>${tabla(sin)}</section>` : ''}`;
@@ -412,7 +412,7 @@ function vWorkshop() {
         <div><h3>Materias</h3><ul class="ws-mats">${f.ms.length ? f.ms.map(fila).join('') : '<li class="gris chico">Esta academia no tiene materias.</li>'}</ul></div></div>
     </section>`;
   return `<header class="mu-cab ws-cab"><div><p class="sa-r">Workshop de academias${cuando}</p><h1>${w.fecha ? dia(w.fecha) : 'Workshop'}</h1></div>
-      <div class="acciones-acad">${dir ? `<label class="ws-fecha"><span>Fecha</span><input type="date" value="${esc(w.fecha || '')}" onchange="setWorkshop('fecha',this.value)"></label>` : ''}<a class="boton suave" href="#muro">Ver los trabajos</a><button type="button" class="boton" onclick="wsProyecta(true)">Proyectar</button></div></header>
+      <div class="acciones-acad">${dir ? `<label class="ws-fecha"><span>Fecha</span><input type="date" value="${esc(w.fecha || '')}" onchange="setWorkshop('fecha',this.value)"></label>` : ''}<a class="boton suave" href="#muro">Ver los trabajos</a><a class="boton suave" href="#revista">Memoria completa</a><button type="button" class="boton" onclick="wsProyecta(true)">Proyectar</button></div></header>
     ${!WS_OK ? '<p class="nota-p">El workshop todavía no está activado en la base.</p>' : ''}
     ${horario}${total}
     <div class="ws-mesas">${mesas.map(mesa).join('')}</div>
@@ -1412,7 +1412,7 @@ function vMuro() {
   }
   const n = mats(LDG).reduce((t, x) => t + total(x.clave), 0);
   return `<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos</p><h1>Todo el programa</h1>
-    <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} de los tres parciales. Toca una academia para verla por materia.</p></div></header>
+    <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} de los tres parciales. Toca una academia para verla por materia.</p></div><div class="acciones-acad"><a class="boton suave" href="#revista">Memoria completa del semestre</a></div></header>
     <div class="mu-todo">${D.academias.map(x => { const ms = matsAcad(x.id), k = ms.reduce((t, y) => t + total(y.clave), 0);
       return `<a class="mu-a ${k ? '' : 'vacia'}" href="#muro/${x.id}"><span class="mu-an"><b>${esc(x.nombre)}</b><span class="clave">${k ? k + (k === 1 ? ' trabajo' : ' trabajos') : 'Sin trabajos todavía'}</span></span>
         <span class="mu-f tira">${ms.map(y => [1, 2, 3, 0].map(pa => dePar(y.clave, pa).map(e => `<span class="mu-t">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : '<span>PDF</span>'}</span>`).join('')).join('')).join('')}</span></a>`; }).join('')}</div>`;
@@ -1432,16 +1432,24 @@ const revParte = t => { const w = String(t).trim().split(/\s+/); if (w.length < 
   return [w.slice(0, k).join(' '), w.slice(k).join(' ')]; };
 const rvT = (a, b) => `<div class="rv-t" role="heading" aria-level="2"><span class="rv-fit">${esc(a)}</span>${b ? `<span class="rv-fit l">${esc(b)}</span>` : ''}</div>`;
 function vRevista() {
-  const a = A[+location.hash.slice(1).split('/')[1]]; if (!a) return '<p class="gris" style="margin-top:40px">No existe esa academia.</p>';
-  if (revAcad !== a.id) { revAcad = a.id; revPag = 0; }
-  const ms = matsAcad(a.id), per = periodoActual().nombre.split(' '), j = revCierre(a.id), ls = lideresDe(a);
-  const trab = c => ejemplos(c).filter(e => ejTipo(e) !== 'liga'), nTrab = ms.reduce((t, m) => t + trab(m.clave).length, 0);
-  const nProf = new Set(ms.flatMap(m => imparten(m.clave).map(p => p.nombre || p.correo))).size;
-  const P = [], pg = (cls, cuerpo, pie) => P.push(`<div class="rv-p ${cls}">${cuerpo}${pie == null ? '' : `<footer class="rv-pie"><span>${esc(pie)}</span><b>${P.length + 1}</b></footer>`}</div>`);
+  /* #revista/3 es la memoria de una academia; #revista, la memoria completa del semestre: todas las academias, una tras otra */
+  const ida = location.hash.slice(1).split('/')[1], una = /^\d+$/.test(ida || '') ? A[+ida] : null, todo = !ida;
+  if (!todo && !una) return '<p class="gris" style="margin-top:40px">No existe esa academia.</p>';
+  if (revAcad !== (todo ? 'todo' : una.id)) { revAcad = todo ? 'todo' : una.id; revPag = 0; }
+  const per = periodoActual().nombre.split(' '), trab = c => ejemplos(c).filter(e => ejTipo(e) !== 'liga'), mes = new Date().toLocaleString('es-MX', { month: 'long', year: 'numeric' });
+  const base = todo ? 4 : 0;   // la memoria completa abre con cuatro páginas propias: portada, programa, contenido y competencias
+  const P = [], hoja = (cls, cuerpo, pie, num) => `<div class="rv-p ${cls}">${cuerpo}${pie == null ? '' : `<footer class="rv-pie"><span>${esc(pie)}</span><b>${num}</b></footer>`}</div>`;
+  const pg = (cls, cuerpo, pie) => P.push(hoja(cls, cuerpo, pie, base + P.length + 1));
   const r = t => `<p class="rv-r">${t}</p>`;
-  /* portada */
-  pg('neg', `${r('Memoria de cierre')}<div class="rv-c ama">${rvT(per[0], per[1])}</div><img class="rv-tag" src="/assets/udem-tag.png" alt="UDEM"><div class="rv-logos bl"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`, null);
-  pg('', `${r('Academia')}${rvT(...(a.nombre.length > 16 ? revParte(a.nombre) : [a.nombre, '']))}<div class="rv-firma"><b>${ls.length ? esc(ls.join(' y ')) : 'Sin líder asignado'}</b><span>${ls.length > 1 ? 'Líderes' : 'Líder'} de academia · ${new Date().toLocaleString('es-MX', { month: 'long', year: 'numeric' })}</span></div>`, null);
+  const portada = `${r('Memoria de cierre')}<div class="rv-c ama">${rvT(per[0], per[1])}</div><img class="rv-tag" src="/assets/udem-tag.png" alt="UDEM"><div class="rv-logos bl"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`;
+  const acads = todo ? D.academias.filter(x => matsAcad(x.id).length) : [una], inicio = [];
+  acads.forEach((a, nCap) => {
+  inicio.push((base + P.length) / 2);
+  const ms = matsAcad(a.id), j = revCierre(a.id), ls = lideresDe(a), nTrab = ms.reduce((t, m) => t + trab(m.clave).length, 0);
+  const nProf = new Set(ms.flatMap(m => imparten(m.clave).map(p => p.nombre || p.correo))).size;
+  /* portada; en la memoria completa cada academia abre con su número de capítulo */
+  pg('neg', todo ? `${r('Capítulo')}<div class="rv-c ama">${rvT(String(nCap + 1).padStart(2, '0'), '')}</div>` : portada, null);
+  pg('', `${r('Academia')}${rvT(...(a.nombre.length > 16 ? revParte(a.nombre) : [a.nombre, '']))}<div class="rv-firma"><b>${ls.length ? esc(ls.join(' y ')) : 'Sin líder asignado'}</b><span>${ls.length > 1 ? 'Líderes' : 'Líder'} de academia · ${mes}</span></div>`, null);
   /* quiénes somos */
   pg('', `${rvT('Quiénes', 'somos')}<div class="rv-nums">${[[ms.length, ms.length === 1 ? 'materia' : 'materias'], [nProf, nProf === 1 ? 'profesor' : 'profesores'], [nTrab, nTrab === 1 ? 'trabajo' : 'trabajos']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>`, a.nombre);
   pg('', `${r('Materias y quién las imparte')}<ul class="rv-lista ${ms.length > 6 ? 'dos' : ''}">${ms.map(m => { const ps = imparten(m.clave); return `<li><b>${esc(m.nombre)}</b><span>${ps.length ? esc(ps.map(p => p.nombre || p.correo).join(', ')) : 'Sin profesor asignado'}</span></li>`; }).join('') || '<li><span>Esta academia no tiene materias.</span></li>'}</ul>`, 'Quiénes somos');
@@ -1478,14 +1486,24 @@ function vRevista() {
   /* cierre */
   const sig = per[0] === 'Otoño' ? ['Primavera', +per[1] + 1] : ['Otoño', per[1]];
   pg('', `${r(j && j.cerrada ? 'Firmaron el acta' : 'Acta')}<div class="rv-c">${j && j.firmas.length ? `<ul class="rv-firmas">${j.firmas.slice(0, 8).map(f => `<li>${esc(f.nombre || f.correo || '')}</li>`).join('')}</ul>` : `<p class="rv-x gris">${j ? (j.cerrada ? 'Nadie ha firmado todavía.' : 'La minuta sigue abierta: se firma cuando se cierra.') : 'Sin junta de cierre este semestre.'}</p>`}</div>`, a.nombre);
-  pg('ama', `${r('Sigue')}<div class="rv-c">${rvT(sig[0], String(sig[1]))}</div><div class="rv-logos ng"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`, 'Academias LDG');
+  const sigA = acads[nCap + 1];
+  if (sigA) pg('ama', `${r('Sigue')}<div class="rv-c">${rvT(...(sigA.nombre.length > 16 ? revParte(sigA.nombre) : [sigA.nombre, '']))}</div>`, 'Academias LDG');
+  else pg('ama', `${r('Sigue')}<div class="rv-c">${rvT(sig[0], String(sig[1]))}</div><div class="rv-logos ng"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`, 'Academias LDG');
+  });
+  /* las cuatro páginas que abren la memoria completa; el contenido lleva a cada capítulo */
+  if (todo) { const acu = S.juntas.flatMap(j => j.acuerdos);
+    P.unshift(hoja('neg', portada, null),
+      hoja('', `${r('Programa')}${rvT('Diseño', 'Gráfico')}<div class="rv-firma"><b>Memoria completa del semestre</b><span>${acads.length} academias · ${mes}</span></div>`, null),
+      hoja('', `${r('Contenido')}<ul class="rv-lista ${acads.length > 6 ? 'dos' : ''} rv-cont">${acads.map((x, i) => { const ls = lideresDe(x); return `<li role="link" tabindex="0" onclick="revSalta(${inicio[i]})" onkeydown="if(event.key==='Enter')revSalta(${inicio[i]})"><b>${String(i + 1).padStart(2, '0')} · ${esc(x.nombre)}</b><span>${ls.length ? esc(ls.join(' y ')) : 'Sin líder asignado'}</span></li>`; }).join('')}</ul>`, 'Memoria completa', 3),
+      hoja('', `${r('Competencias del plan LDG 2021')}<ul class="rv-lista">${COMPETENCIAS.map(c => { const n = acu.filter(k => k.competencia === c.n).length; return `<li><b>${c.n} · ${esc(c.corto)}</b><span>${n ? n + (n === 1 ? ' acuerdo le abona' : ' acuerdos le abonan') : 'Sin acuerdos todavía'}</span></li>`; }).join('')}</ul>`, 'A qué abonan los acuerdos', 4)); }
   const pl = []; for (let i = 0; i < P.length; i += 2) pl.push(P[i] + P[i + 1]);
   revPag = Math.max(0, Math.min(revPag, pl.length - 1));
-  return `<p class="volver"><a href="#academia-${a.id}">${esc(a.nombre)}</a> <span class="gris">/</span> Memoria del semestre</p>
+  return `<p class="volver">${todo ? '<a href="#academias">Academias</a> <span class="gris">/</span> Memoria completa del semestre' : `<a href="#academia-${una.id}">${esc(una.nombre)}</a> <span class="gris">/</span> Memoria del semestre <span class="gris">/</span> <a href="#revista">Ver la memoria completa</a>`}</p>
     <div class="rv" id="rv" data-n="${pl.length}"><div class="rv-hojas">${pl.map((x, i) => `<section class="rv-pliego ${i === revPag ? 'on' : ''}" aria-hidden="${i !== revPag}">${x}</section>`).join('')}</div>
     <div class="rv-nav"><button type="button" id="rv-a" onclick="revIr(-1)" aria-label="Pliego anterior">←</button><span id="rv-n" aria-live="polite"></span><button type="button" id="rv-s" onclick="revIr(1)" aria-label="Pliego siguiente">→</button>
       <span class="rv-ay">Se hojea con las flechas del teclado</span><button type="button" class="suave rv-fs" id="rv-fs" onclick="revPantalla()">Pantalla completa</button></div></div>`;
 }
+const revSalta = k => revIr(k - revPag);
 function revIr(d) {
   const rv = $('rv'); if (!rv) return;
   const n = +rv.dataset.n, k = Math.max(0, Math.min(n - 1, revPag + d)); if (k === revPag) return;

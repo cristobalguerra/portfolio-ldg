@@ -2252,3 +2252,7 @@ form.alta select[name="competencia"] { max-width: 240px; }
 /* la junta de una academia lleva a su archivo: los trabajos subidos y la memoria del semestre */
 .ju-ligas { display: flex; flex-wrap: wrap; gap: 8px; }
 .ju-ligas small { font-family: var(--mono); font-size: .7rem; margin-left: 4px; opacity: .7; }
+
+/* memoria completa: el contenido lleva a cada capítulo */
+.rv-cont li { cursor: pointer; }
+.rv-cont li:hover b, .rv-cont li:focus-visible b { text-decoration: underline; }
