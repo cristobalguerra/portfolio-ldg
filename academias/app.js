@@ -288,10 +288,25 @@ function acuCampos(j) {
   const suyas = j.academia_id == null ? [] : [...new Set(matsAcad(j.academia_id).map(m => compDe(m.clave)?.n).filter(Boolean))];
   const op = c => `<option value="${c.n}" title="${esc(c.texto)}">${c.n} · ${esc(c.corto)}</option>`;
   const lista = suyas.length ? `<optgroup label="De esta academia">${COMPETENCIAS.filter(c => suyas.includes(c.n)).map(op).join('')}</optgroup><optgroup label="Otras">${COMPETENCIAS.filter(c => !suyas.includes(c.n)).map(op).join('')}</optgroup>` : COMPETENCIAS.map(op).join('');
-  return `<select name="competencia" required aria-label="Competencia a la que abona"><option value="">Competencia…</option>${lista}</select><select name="tipo" required aria-label="Tipo de cambio"><option value="">Tipo…</option>${Object.entries(ACU_TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
+  return `<select name="competencia" required aria-label="Competencia a la que abona"><option value="">Competencia…</option>${lista}</select><select name="tipo" required aria-label="Tipo de cambio"><option value="">Tipo…</option>${Object.entries(ACU_TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><select name="materia" aria-label="Materia que impacta"><option value="">Materia que impacta…</option>${Object.values(A).sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).map(a => { const ms = mats(LDG).filter(m => m.academia === a.id).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es'));
+    return ms.length ? `<optgroup label="${esc(a.nombre)}">${ms.map(m => `<option value="${esc(m.clave)}">${esc(m.nombre)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>`;
 }
-const acuEtiq = a => { const c = COMPETENCIAS.find(x => x.n === a.competencia);
-  return c || a.tipo ? `<span class="acu-et">${c ? `<b title="${esc(c.texto)}">Competencia ${c.n} · ${esc(c.corto)}</b>` : ''}${a.tipo ? `<i>${ACU_TIPOS[a.tipo] || esc(a.tipo)}</i>` : ''}</span>` : ''; };
+/* un acuerdo puede señalar la materia que impacta; si es de otra academia, a su líder le llega como petición de revisión */
+const ACU_REV = { tomada: 'La tomaron', no_procede: 'No procede' };
+const acuMat = a => (a.materia && M[a.materia]) || null;
+const acuPide = (a, j) => { const m = acuMat(a); return m && j && m.academia != null && m.academia !== j.academia_id ? m : null; };
+const acuEtiq = a => { const c = COMPETENCIAS.find(x => x.n === a.competencia), m = acuMat(a), pide = acuPide(a, S.juntas.find(x => x.id === a.junta));
+  const ps = [c ? `<b title="${esc(c.texto)}">Competencia ${c.n} · ${esc(c.corto)}</b>` : '', a.tipo ? `<i>${ACU_TIPOS[a.tipo] || esc(a.tipo)}</i>` : '', m ? `<i>${esc(m.nombre)}</i>` : '',
+    pide ? `<i class="rev ${a.revision || 'pend'}">${a.revision ? ACU_REV[a.revision] || esc(a.revision) : 'Petición de revisión enviada'} · ${esc(A[pide.academia]?.nombre || '')}${a.revision_nota ? ' · «' + esc(a.revision_nota) + '»' : ''}</i>` : ''].filter(Boolean);
+  return ps.length ? `<span class="acu-et">${ps.join('')}</span>` : ''; };
+async function revisaAcuerdo(ev, id) {
+  ev.preventDefault();
+  const r = ev.submitter?.value, a = S.juntas.flatMap(j => j.acuerdos).find(x => x.id === id);
+  if (!a || !ACU_REV[r] || YO.rol !== 'lider' || !esMia(acuMat(a)?.academia)) return;
+  const cambio = { revision: r, revision_nota: ev.target.nota.value.trim().slice(0, 200), revision_por: YO.correo || null };
+  if (await guardar(sb && sb.from('acuerdos').update(cambio).eq('id', id)) === false) return;
+  Object.assign(a, cambio); if (!sb) guardar(); pintar();
+}
 /* assessment: por competencia, la evidencia capturada en sus materias y los acuerdos firmados que le abonan */
 function vAssessment() {
   const todos = S.juntas.flatMap(j => j.acuerdos.map(a => ({ a, j })));
@@ -719,6 +734,12 @@ function vInicio() {
       return { id: 'ac-' + a.j.id + '-' + (a.id ?? a.texto.length), tipo: 'juntas', pend: true, tarde, titulo: esc(a.texto), de: `Acuerdo · ${esc(a.j.titulo)}`, lado: a.fecha_limite ? corto(a.fecha_limite + 'T12:00') : '',
         previa: [a.responsable ? esc(a.responsable) : '', a.fecha_limite ? (tarde ? 'Venció el ' : 'Para el ') + fecha(a.fecha_limite + 'T12:00', false) : 'Sin fecha'].filter(Boolean).join(' · '),
         cuerpo: datos([['Responsable', a.responsable ? esc(a.responsable) : ''], ['Fecha', a.fecha_limite ? (tarde ? 'Venció el ' : '') + fecha(a.fecha_limite + 'T12:00', false) : 'Sin fecha'], ['Junta', esc(a.j.titulo)]]), ir: `href="javascript:irJunta(${a.j.id})"`, boton: 'Ver la junta' }; }),
+    ...(YO.rol === 'lider' ? S.juntas.flatMap(j => j.acuerdos.map(a => ({ a, j, m: acuPide(a, j) }))) : []).filter(x => x.m && esMia(x.m.academia) && x.a.revision !== 'no_procede' && !(x.a.revision && x.a.hecho))
+      .map(({ a, j, m }) => { const pide = j.academia_id == null ? 'Junta general' : esc(A[j.academia_id]?.nombre || '');
+        return { id: 'rv-' + a.id, tipo: 'juntas', pend: !a.revision, titulo: esc(a.texto), de: `Petición de revisión · ${esc(m.nombre)}`, lado: corto(j.fecha), previa: a.revision ? 'La tomó tu academia' : `La pide ${pide}`,
+          cuerpo: datos([['Materia', esc(m.nombre)], ['La pide', pide], ['Junta', esc(j.titulo)], ['Respuesta', a.revision ? 'La tomaron' + (a.revision_nota ? ' · ' + esc(a.revision_nota) : '') : '']]) +
+            (a.revision ? '' : `<form class="alta rv-f" onsubmit="revisaAcuerdo(event,${a.id})"><input type="text" name="nota" maxlength="200" placeholder="Nota" aria-label="Nota" style="flex:1"><button name="r" value="tomada">La tomamos</button><button name="r" value="no_procede" class="suave">No procede</button></form>`),
+          ir: `href="javascript:irJunta(${j.id})"`, boton: 'Ver la junta' }; }),
     ...[...mias, ...deAcad].filter(m => faltantes(m).length).map(m => ({ id: 'ma-' + m.clave, tipo: 'malla', pend: true, titulo: esc(m.nombre), de: `${cv(m.clave)}${m.semestre != null ? ' · semestre ' + m.semestre : ''}${imparto(m.clave) ? ' · la impartes' : ''}`, lado: m.clave,
       previa: `Falta: ${faltantes(m).map(esc).join(', ')}`, cuerpo: `<p>A la ficha le falta esto para quedar completa:</p><ul class="bj-pts">${faltantes(m).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, ir: `href="javascript:abrir('${m.clave}')"`, boton: 'Abrir la ficha' })),
     ...proximas.map(j => { const f = new Date(j.fecha), cuando = `${f.toLocaleString('es-MX', { weekday: 'long' })} · ${f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`;
@@ -3010,7 +3031,7 @@ function cancelarJunta() {
 async function addAcuerdo(ev) {
   ev.preventDefault();
   const f = ev.target, j = juntaSel();
-  const a = await crear('acuerdos', { junta: j.id, texto: f.texto.value.trim(), responsable: f.responsable.value.trim(), fecha_limite: f.limite.value || null, ...(ACU_COMP ? { competencia: +f.competencia.value || null, tipo: f.tipo.value || null } : {}) });
+  const a = await crear('acuerdos', { junta: j.id, texto: f.texto.value.trim(), responsable: f.responsable.value.trim(), fecha_limite: f.limite.value || null, ...(ACU_COMP ? { competencia: +f.competencia.value || null, tipo: f.tipo.value || null } : {}), ...(f.materia?.value ? { materia: f.materia.value } : {}) });
   if (a) { j.acuerdos.push({ hecho: false, ...a }); guardar(); salaAvisa(); }
   pintar();
 }
