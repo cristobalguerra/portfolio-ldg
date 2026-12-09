@@ -2461,3 +2461,10 @@ textarea.minuta.choque { border-color: #C0392B; box-shadow: 0 0 0 2px rgba(192,5
 /* muro de la academia: dentro de cada parcial, una fila por profesor */
 .mu-q { margin: 8px 0 4px; font-size: .74rem; font-weight: 600; color: var(--gris); }
 .mu-p + .mu-q { margin-top: 2px; }
+
+/* memoria: rejilla acomodada por el formato de cada imagen (la arma rvAjusta) */
+.rv-full.aj, .rv-t + .rv-full.aj { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.rv-t + .rv-full.aj { justify-content: flex-start; align-items: flex-start; }
+.rv-full.aj .rv-fila { display: flex; justify-content: center; max-width: 100%; min-height: 0; flex: none; }
+.rv-full.aj button { height: 100%; width: auto; flex: none; grid-column: auto !important; }
+.rv-full.aj button img { object-fit: cover; }

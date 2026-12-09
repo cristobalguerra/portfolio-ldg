@@ -1607,7 +1607,38 @@ const revFirmantes = (a, j) => { const de = c => (j ? j.firmas : []).find(f => (
 const revFirmante = f => `<li class="${f.firmo ? '' : 'falta'}">${retrato(f.nombre, 'rv-lf')}<span><b>${esc(f.nombre)}</b><i>${f.firmo ? 'Firmó · ' + fecha(f.firmo.firmado_en, false) : 'Sin firmar'}</i></span></li>`;
 const revAval = (fs, nota) => { const n = fs.filter(f => f.firmo).length;
   return `<p class="rv-r">Firmas</p><div class="rv-c">${rvT('Avalan', 'esta memoria')}</div><div class="rv-firma"><b>${n} de ${fs.length} ${fs.length === 1 ? 'firma' : 'firmas'}</b><span>${esc(nota)}</span></div><div class="rv-logos ng"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`; };
+/* memoria: cada rejilla de trabajos se acomoda según el formato de sus imágenes. Se prueban todos los repartos en filas
+   (pocas imágenes: pocos repartos) y gana el que más superficie llena sin recortar nada */
+const rvRazon = b => { const i = b.querySelector('img'), c = b.querySelector('canvas');
+  return i && i.naturalWidth ? i.naturalWidth / i.naturalHeight : c && c.width ? c.width / c.height : b.querySelector('[data-pdf]') ? 0.77 : 1.4; };
+function rvAjusta() {
+  document.querySelectorAll('.rv-par > div').forEach(d => d.querySelectorAll('button').forEach(b => { b.style.flex = rvRazon(b).toFixed(3) + ' 1 0'; }));
+  document.querySelectorAll('.rv-full').forEach(el => {
+    const bs = [...el.querySelectorAll('button')], n = bs.length, W = el.clientWidth, H = el.clientHeight;
+    if (n < 2 || !W || !H) return;
+    const rs = bs.map(rvRazon), g = Math.max(2, W * 0.016);
+    let mejor = null;
+    for (let m = 0; m < 1 << (n - 1); m++) {          // cada bit decide si después de esa imagen hay salto de fila
+      const filas = [[]]; rs.forEach((r, i) => { filas[filas.length - 1].push(i); if (i < n - 1 && m >> i & 1) filas.push([]); });
+      const hs = filas.map(f => (W - g * (f.length - 1)) / f.reduce((t, i) => t + rs[i], 0)), libre = H - g * (filas.length - 1);
+      const k = Math.min(1, libre / hs.reduce((t, h) => t + h, 0)), area = filas.reduce((t, f, j) => t + (hs[j] * k) ** 2 * f.reduce((u, i) => u + rs[i], 0), 0);
+      if (!mejor || area > mejor.area) mejor = { area, filas, hs: hs.map(h => h * k) };
+    }
+    const firma = mejor.filas.map((f, j) => f.join(',') + ':' + Math.round(mejor.hs[j])).join('|');
+    if (el.dataset.aj === firma) return;
+    el.dataset.aj = firma; el.classList.add('aj'); el.style.gap = (g / H * 100).toFixed(3) + '%';
+    const viejas = [...el.querySelectorAll('.rv-fila')];
+    mejor.filas.forEach((f, j) => { const fila = document.createElement('div'); fila.className = 'rv-fila'; fila.style.height = (mejor.hs[j] / H * 100).toFixed(3) + '%'; fila.style.gap = (g / W * 100).toFixed(3) + '%';
+      f.forEach(i => { bs[i].style.aspectRatio = rs[i].toFixed(4); fila.appendChild(bs[i]); }); el.appendChild(fila); });
+    viejas.forEach(v => v.remove());
+  });
+}
+const rvPronto = () => { clearTimeout(rvPronto.t); rvPronto.t = setTimeout(rvAjusta, 60); };
+document.addEventListener('load', e => { if (e.target.tagName === 'IMG' && e.target.closest?.('.rv-full, .rv-par')) rvPronto(); }, true);
+window.addEventListener('resize', rvPronto);
+document.addEventListener('fullscreenchange', rvPronto);
 function vRevista() {
+  rvPronto();
   /* #revista/3 es la memoria de una academia; #revista, la memoria completa del semestre: todas las academias, una tras otra */
   const ida = location.hash.slice(1).split('/')[1], una = /^\d+$/.test(ida || '') ? A[+ida] : null, todo = !ida;
   if (!todo && !una) return '<p class="gris" style="margin-top:40px">No existe esa academia.</p>';
