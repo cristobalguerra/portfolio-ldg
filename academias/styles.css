@@ -2478,3 +2478,6 @@ h2.pleg:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 3px;
 .sa-g section.plegada > .sa-h, .sa-g section.plegada > h2 { margin-bottom: 0; }
 @media (prefers-reduced-motion: reduce) { h2.pleg::before { transition: none; } }
 .sa-h { flex-wrap: wrap; row-gap: 6px; } .sa-h h2.pleg { flex: none; }
+
+/* juntas: pasar lista a mano */
+.lista-b.on { background: #1F9D4D; border-color: #1F9D4D; color: #fff; }

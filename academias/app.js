@@ -15,6 +15,7 @@ let PROY_OK = true, AGENDA_OK = true, ALU_OK = true;   // false mientras la base
 let ALC_OK = true;   // false mientras la base no tenga la tabla de alcances por año
 let ETQ_OK = true;   // false mientras la base no tenga las tablas de etiquetas
 let PREMIOS_OK = true;   // false mientras la base no tenga la tabla de premios
+let LISTA_OK = true;   // false mientras la base no tenga la tabla para pasar lista a mano
 let ASIS_OK = true;   // false mientras la base no tenga la tabla de asistencia a juntas
 let EJ_PROF = true;   // false mientras la tabla de trabajos no tenga la columna del profesor
 let SUG_OK = true;    // false mientras la base no tenga la tabla de sugerencias
@@ -72,10 +73,10 @@ function traer() {
     t('profesores').order('nombre'), t('academia_profesores'), t('pef_proyectos').order('id'), t('premios').order('anio', { ascending: false }).order('id', { ascending: false }),
     t('etiquetas').order('nombre'), t('materia_etiquetas'), t('profesor_etiquetas'), t('alcances'), t('proyectos').order('id'), t('actividades').order('fecha'),
     t('usuarios').order('correo'), t('invitaciones').order('correo'),
-    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones'), t('junta_asistencia').order('entro'), t('sugerencias').order('id', { ascending: false }), t('actividad_alumnos').order('id'), t('workshop'), t('workshop_mesas'), t('oferta')]);
+    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones'), t('junta_asistencia').order('entro'), t('sugerencias').order('id', { ascending: false }), t('actividad_alumnos').order('id'), t('workshop'), t('workshop_mesas'), t('oferta'), t('junta_lista').order('entro')]);
 }
 async function cargarRemoto() { armar(await traer()); }
-function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo, asi, sug, alu, ws, wsm, of]) {
+function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo, asi, sug, alu, ws, wsm, of, li]) {
   const err = [ac, ma, eq, en, ca, re].find(x => x.error);
   if (err) throw err.error;
   S = structuredClone(VACIO);
@@ -99,8 +100,9 @@ function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm,
   for (const r of im.data) (S.imparte[r.materia] = S.imparte[r.materia] || []).push({ nombre: r.nombre, correo: r.correo });
   for (const r of cu.data) S.curso[r.materia] = { cliente: r.cliente, plan: r.plan, parciales: r.parciales === 2 ? 2 : 3 };
   for (const r of ej.data) (S.ejemplos[r.materia] = S.ejemplos[r.materia] || []).push(r);
-  ASIS_OK = !!asi && !asi.error;
-  S.juntas = ju.data.map(j => ({ ...j, acuerdos: acu.data.filter(a => a.junta === j.id), firmas: fi.data.filter(f => f.junta === j.id), asistencia: ASIS_OK ? asi.data.filter(x => x.junta === j.id) : [] }));
+  ASIS_OK = !!asi && !asi.error; LISTA_OK = !!li && !li.error;
+  const aMano = id => (LISTA_OK ? li.data.filter(x => x.junta === id).map(x => ({ ...x, manual: true })) : []);
+  S.juntas = ju.data.map(j => ({ ...j, acuerdos: acu.data.filter(a => a.junta === j.id), firmas: fi.data.filter(f => f.junta === j.id), asistencia: [...(ASIS_OK ? asi.data.filter(x => x.junta === j.id) : []), ...aMano(j.id)] }));
   TABLERO = !pr.error && !mi.error;
   S.profesores = TABLERO ? pr.data.map(p => ({ id: p.id, nombre: p.nombre, correo: p.correo || '', foto: p.foto || '' })) : [];
   S.miembros = TABLERO ? mi.data.map(x => ({ academia_id: x.academia_id, profesor_id: x.profesor_id })) : [];
@@ -3113,6 +3115,21 @@ const juntaHoy = j => !j.cerrada && diaLocal(j.fecha) === hoyISO();
 const yoSala = () => ({ nombre: miProfesor()?.nombre || YO.nombre || YO.correo || '', correo: miCorreo() });
 const enSala = (j, c) => !!sala && sala.id === j.id && sala.gente.some(g => (c.correo && g.correo === c.correo.toLowerCase()) || mismoNombre(g.nombre, c.nombre));
 const asistio = (j, c) => (j.asistencia || []).some(x => (c.correo && (x.correo || '').toLowerCase() === c.correo.toLowerCase()) || mismoNombre(x.nombre, c.nombre));
+/* pasar lista: quien convoca marca a mano a quien estuvo en la junta, aunque esa persona no haya entrado a la plataforma */
+const puedeLista = j => LISTA_OK && !j.cerrada && !YO_REAL && (esDireccion() || YO.rol === 'lider');
+function asisCelda(j, c) {
+  const mano = (j.asistencia || []).find(x => x.manual && mismoNombre(x.nombre, c.nombre)), ya = asistio(j, c);
+  if (!puedeLista(j) || (ya && !mano)) return ya ? '<span class="gris asis">Asistió</span>' : '';
+  return `<button type="button" class="suave mini lista-b${mano ? ' on' : ''}" aria-pressed="${!!mano}" data-n="${esc(c.nombre)}" data-c="${esc(c.correo || '')}" onclick="pasaLista(this)">${mano ? 'Asistió · quitar' : 'Marcar asistencia'}</button>`;
+}
+async function pasaLista(b) {
+  const j = juntaSel(); if (!j || !puedeLista(j)) return;
+  const nombre = b.dataset.n, correo = (b.dataset.c || '').toLowerCase() || null, as = j.asistencia = j.asistencia || [];
+  const i = as.findIndex(x => x.manual && mismoNombre(x.nombre, nombre));
+  if (i >= 0) { const f = as.splice(i, 1)[0]; await guardar(sb && sb.from('junta_lista').delete().eq('junta', j.id).eq('nombre', f.nombre)); }
+  else { as.push({ junta: j.id, nombre, correo, manual: true, por: miCorreo(), entro: new Date().toISOString() }); await guardar(sb && sb.from('junta_lista').insert({ junta: j.id, nombre, correo })); }
+  salaAvisa(); pintar();
+}
 function salaHtml(j) {
   if (j.cerrada || YO_REAL) return '';
   const g = sala && sala.id === j.id ? sala.gente : [], est = sala && sala.id === j.id ? sala.estado : 'entrando';
@@ -3183,12 +3200,12 @@ function salaPronto() { if (salaPronto.t) return; salaPronto.t = setTimeout(() =
 async function salaRecibe() {
   salaPronto.u = Date.now();
   const id = sala?.id; if (id == null || !sb) return;
-  const [ju, acu, fi, asi] = await Promise.all([sb.from('juntas').select('*').eq('id', id).maybeSingle(), sb.from('acuerdos').select('*').eq('junta', id).order('id'),
-    sb.from('firmas').select('*').eq('junta', id).order('firmado_en'), sb.from('junta_asistencia').select('*').eq('junta', id).order('entro')]);
+  const [ju, acu, fi, asi, li] = await Promise.all([sb.from('juntas').select('*').eq('id', id).maybeSingle(), sb.from('acuerdos').select('*').eq('junta', id).order('id'),
+    sb.from('firmas').select('*').eq('junta', id).order('firmado_en'), sb.from('junta_asistencia').select('*').eq('junta', id).order('entro'), sb.from('junta_lista').select('*').eq('junta', id).order('entro')]);
   if (ju.error || acu.error || fi.error || sala?.id !== id) return;
   const i = S.juntas.findIndex(j => j.id === id);
   if (!ju.data) { if (i >= 0) S.juntas.splice(i, 1); if (selJunta === id) selJunta = null; aviso('La junta se canceló'); return pintar(); }
-  const nueva = { ...ju.data, acuerdos: acu.data, firmas: fi.data, asistencia: asi.error ? [] : asi.data };
+  const nueva = { ...ju.data, acuerdos: acu.data, firmas: fi.data, asistencia: [...(asi.error ? [] : asi.data), ...(li.error ? [] : li.data.map(x => ({ ...x, manual: true })))] };
   if (i >= 0) S.juntas[i] = nueva; else S.juntas.push(nueva);
   if (!escribiendo()) return pintar();
   /* quien está escribiendo no pierde su texto: se le actualiza la minuta si no es lo que edita, y lo demás al salir del campo */
@@ -3339,7 +3356,7 @@ function vActa(j) {
     ${/^https?:\/\//i.test(j.archivo_url || '') ? `<p class="chico">Anexo: <a href="${esc(j.archivo_url)}" target="_blank" rel="noopener">${esc(j.archivo_url)}</a></p>` : ''}
     <h2>Acuerdos</h2>
     ${j.acuerdos.length ? `<table class="compacta"><thead><tr><th>Acuerdo</th><th>Responsable</th><th>Fecha límite</th><th>Estado</th></tr></thead><tbody>${j.acuerdos.map(a => `<tr><td>${esc(a.texto)}</td><td>${esc(a.responsable || '—')}</td><td>${a.fecha_limite ? fecha(a.fecha_limite + 'T12:00', false) : '—'}</td><td>${a.hecho ? 'Cumplido' : 'Abierto'}</td></tr>`).join('')}</tbody></table>` : '<p class="gris">Ninguno</p>'}
-    ${(j.asistencia || []).length ? `<h2>Asistencia</h2><table class="compacta"><thead><tr><th>Nombre</th><th>Cuenta</th><th>Entró a la sala</th></tr></thead><tbody>${j.asistencia.map(x => `<tr><td>${esc(x.nombre || '—')}</td><td>${esc(x.correo || '')}</td><td>${fecha(x.entro)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${(j.asistencia || []).length ? `<h2>Asistencia</h2><table class="compacta"><thead><tr><th>Nombre</th><th>Cuenta</th><th>Registro</th></tr></thead><tbody>${j.asistencia.map(x => `<tr><td>${esc(x.nombre || '—')}</td><td>${esc(x.correo || '')}</td><td>${x.manual ? 'Lista' + (x.por ? ' · ' + esc(x.por) : '') : 'Entró ' + fecha(x.entro)}</td></tr>`).join('')}</tbody></table>` : ''}
     <h2>Firmas</h2>
     ${j.firmas.length ? `<table class="compacta"><thead><tr><th>Nombre</th><th>Cuenta</th><th>Firmó</th></tr></thead><tbody>${j.firmas.map(f => `<tr><td>${esc(f.nombre || '—')}</td><td>${esc(f.correo || '')}</td><td>${fecha(f.firmado_en)}</td></tr>`).join('')}</tbody></table>` : '<p class="gris">Nadie ha firmado</p>'}
     ${j.cerrada && faltan.length ? `<p class="chico gris" style="margin-top:10px">Sin firmar: ${esc(faltan.map(c => c.nombre).join(', '))}</p>` : ''}
@@ -3417,7 +3434,7 @@ function vJunta(j) {
       ${j.firmas.length ? `<ul class="lista firmas-l">${j.firmas.map(f => `<li>${insignia(retrato(f.nombre || f.correo || '', 'mini'))}<span>${esc(f.nombre || f.correo || '')}<span class="clave">${f.nombre ? esc(f.correo || '') + ' · ' : ''}${fecha(f.firmado_en)}</span></span></li>`).join('')}</ul>` : '<p class="gris">Nadie ha firmado</p>'}
       ${!firme && YO.rol !== 'escolares' ? `<button style="margin-top:14px" onclick="firmar()">Firmar minuta</button>` : ''}` : ''}
     <h2 style="margin-top:28px">Convocados <span class="gris">${cs.length}</span></h2>
-    ${cs.length ? `<ul class="filas">${cs.map(c => `<li data-conv="${esc(c.nombre)}" data-correo="${esc(c.correo || '')}" class="${enSala(j, c) ? 'en-sala' : ''}"><span>${esc(nc(c.nombre))}<span class="clave">${esc(c.rol)}${c.correo && c.correo !== c.nombre ? ' · ' + esc(c.correo) : ''}</span></span><span class="chico conv-e"><i class="punto">En la sala</i>${j.cerrada ? `<span class="${firmo(j, c) ? '' : 'gris'}">${firmo(j, c) ? 'Firmó' : 'Sin firmar'}</span>` : asistio(j, c) ? '<span class="gris asis">Asistió</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="gris">Sin líder ni profesores registrados en esta academia</p>'}
+    ${cs.length ? `<ul class="filas">${cs.map(c => `<li data-conv="${esc(c.nombre)}" data-correo="${esc(c.correo || '')}" class="${enSala(j, c) ? 'en-sala' : ''}"><span>${esc(nc(c.nombre))}<span class="clave">${esc(c.rol)}${c.correo && c.correo !== c.nombre ? ' · ' + esc(c.correo) : ''}</span></span><span class="chico conv-e"><i class="punto">En la sala</i>${j.cerrada ? `<span class="${firmo(j, c) ? '' : 'gris'}">${firmo(j, c) ? 'Firmó' : 'Sin firmar'}</span>` : asisCelda(j, c)}</span></li>`).join('')}</ul>` : '<p class="gris">Sin líder ni profesores registrados en esta academia</p>'}
   </section></div>`;
 }
 
