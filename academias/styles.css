@@ -2468,3 +2468,13 @@ textarea.minuta.choque { border-color: #C0392B; box-shadow: 0 0 0 2px rgba(192,5
 .rv-full.aj .rv-fila { display: flex; justify-content: center; max-width: 100%; min-height: 0; flex: none; }
 .rv-full.aj button { height: 100%; width: auto; flex: none; grid-column: auto !important; }
 .rv-full.aj button img { object-fit: cover; }
+
+/* sala de academia: secciones plegables */
+h2.pleg { cursor: pointer; user-select: none; display: flex; align-items: baseline; gap: 8px; }
+h2.pleg::before { content: ''; flex: none; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.plegada h2.pleg::before { transform: translateY(-1px) rotate(-45deg); }
+h2.pleg:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 3px; }
+.sa-g section.plegada > :not(.sa-h):not(h2), .sa-g section.plegada > .sa-h > :not(h2) { display: none; }
+.sa-g section.plegada > .sa-h, .sa-g section.plegada > h2 { margin-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { h2.pleg::before { transition: none; } }
+.sa-h { flex-wrap: wrap; row-gap: 6px; } .sa-h h2.pleg { flex: none; }

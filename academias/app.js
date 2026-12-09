@@ -47,7 +47,8 @@ const esDueno = () => esDireccion() && !!YO.dueno;   // quien administra a los u
 const misAcad = () => YO.academias || (YO.academia != null ? [YO.academia] : []);
 const esMia = id => id != null && misAcad().includes(id);
 const puedeMateria = m => esDireccion() || (YO.rol === 'lider' && esMia(m.academia));
-const puedeEntregables = m => puedeMateria(m) || YO.rol === 'profesor' || (YO.rol === 'lider' && imparto(m.clave));
+const puedeEntregables = m => puedeMateria(m);   // plan de clase y entregables los captura el líder de la academia; quien imparte sube los trabajos
+const puedePlan = m => puedeMateria(m);
 const puedeResponsable = () => esDireccion() || YO.rol === 'lider';
 const no = ok => (ok ? '' : 'disabled');
 
@@ -616,7 +617,7 @@ const enlaceMat = c => `<a href="javascript:abrir('${c}')">${esc(M[c].nombre)}</
 /* Lo que a una materia le falta y que esta persona puede capturar. */
 function faltantes(m) {
   const c = m.clave, f = [];
-  if (puedeCurso(m) && !curso(c).plan) f.push('Plan de clase');
+  if (puedePlan(m) && !curso(c).plan) f.push('Plan de clase');
   if (puedeEntregables(m) && !entregables(c).length) f.push('Entregables');
   if (puedeCurso(m) && !ejemplos(c).length) f.push('Trabajos');
   if (puedeMateria(m) && m.plan === LDVN) {
@@ -996,12 +997,12 @@ function pintarFicha() {
   const m = M[sel], ac = A[academiaDe(m)], p = perfil(sel), als = VER_LDVN ? alertas().filter(a => a.clave === sel) : [];
   const conTabs = esDireccion() || m.plan !== LDG;
   const tab = !conTabs ? 'periodo' : fichaTab || (m.plan === LDG ? 'periodo' : 'plan');   // LDVN aún no se imparte: abre en lo curricular
-  const pasos = captura(m).slice(0, 3), faltan = pasos.filter(x => !x[1]).length, llena = puedeCurso(m) || puedeEntregables(m);
+  const pasos = captura(m).slice(0, 3), mios = pasos.filter((x, i) => [puedePlan(m), puedeEntregables(m), puedeCurso(m)][i]), faltan = mios.filter(x => !x[1]).length, llena = mios.length > 0;
   const paso = (i, t) => `<h3 class="fp"><i class="${pasos[i][1] ? 'ok' : ''}" aria-hidden="true">${pasos[i][1] ? '✓' : i + 1}</i>${t}${pasos[i][1] ? '' : '<span class="fp-f">falta</span>'}</h3>`;
   const esLiga = t => /^https?:\/\/\S+$/i.test((t || '').trim());
   const eqs = m.plan === LDG ? [eqDe(sel)].filter(Boolean) : eqHacia(sel);
   const cs = candados().filter(c => c.a === sel || c.de === sel), sug = VER_PERFIL ? sugeridos(m) : [];
-  const edita = puedeMateria(m), edCurso = puedeCurso(m), cu = curso(sel);
+  const edita = puedeMateria(m), edCurso = puedeCurso(m), edPlan = puedePlan(m), cu = curso(sel);
   const prev = edita ? [...new Set(salidasPrevias(m).map(x => x.h))].filter(h => !p.entrada.some(x => norm(x) === norm(h))) : [];
   const doble = dobles().find(([a]) => a === sel), t = tipoDe(m);
   const notas = k => als.filter(a => a.grupo === k).map(a => `<p class="nota ${k}"><b>${esc(a.regla)}.</b> ${esc(a.texto)}</p>`).join('');
@@ -1025,11 +1026,11 @@ function pintarFicha() {
     ${paEval(m)}
     <h3 class="f-sec" id="fs-periodo">Este periodo</h3>
     ${m.temas.length ? `<h3>Temas y proyectos de la academia</h3><ol class="pa-tp">${m.temas.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
-    ${llena ? `<p class="fp-r ${faltan ? '' : 'ok'}">${faltan ? `Te ${faltan === 1 ? 'falta' : 'faltan'} <b>${faltan} de 3</b>: ${pasos.filter(x => !x[1]).map(x => x[0].toLowerCase()).join(', ')}.` : '<b>Ficha completa.</b> Gracias: esto es lo que verá quien llegue a dar la materia.'}</p>` : ''}
+    ${llena ? `<p class="fp-r ${faltan ? '' : 'ok'}">${faltan ? `Te ${faltan === 1 ? 'falta' : 'faltan'} <b>${faltan} de ${mios.length}</b>: ${mios.filter(x => !x[1]).map(x => x[0].toLowerCase()).join(', ')}.` : '<b>Ficha completa.</b> Gracias: esto es lo que verá quien llegue a dar la materia.'}</p>` : ''}
     ${paso(0, 'Plan de clase')}
-    ${edCurso ? '<p class="ayuda">Pega la liga de tu plan o cuenta en unas líneas cómo trabajas cada tema.</p>' : ''}
-    ${!edCurso && esLiga(cu.plan) ? `<p><a href="${esc(cu.plan.trim())}" target="_blank" rel="noopener">Abrir el plan de clase</a></p>` : `    ${area("setCurso('plan',this.value)", edCurso, 'Liga de Drive o descripción breve')}${esc(cu.plan)}</textarea>${edCurso && esLiga(cu.plan) ? `<p class="chico" style="margin-top:6px"><a href="${esc(cu.plan.trim())}" target="_blank" rel="noopener">Abrir la liga</a></p>` : ''}`}
-    <div class="campo"><span>Cliente o colaboración</span><input type="text" ${no(edCurso)} placeholder="${edCurso ? 'Con quién se trabaja este periodo' : 'Ninguno'}" value="${esc(cu.cliente)}" onchange="setCurso('cliente',this.value)"></div>
+    ${edPlan ? '<p class="ayuda">Pega la liga de tu plan o cuenta en unas líneas cómo trabajas cada tema.</p>' : ''}
+    ${!edPlan && esLiga(cu.plan) ? `<p><a href="${esc(cu.plan.trim())}" target="_blank" rel="noopener">Abrir el plan de clase</a></p>` : `    ${area("setCurso('plan',this.value)", edPlan, 'Liga de Drive o descripción breve')}${esc(cu.plan)}</textarea>${edPlan && esLiga(cu.plan) ? `<p class="chico" style="margin-top:6px"><a href="${esc(cu.plan.trim())}" target="_blank" rel="noopener">Abrir la liga</a></p>` : ''}`}
+    <div class="campo"><span>Cliente o colaboración</span><input type="text" ${no(edPlan)} placeholder="${edPlan ? 'Con quién se trabaja este periodo' : 'Ninguno'}" value="${esc(cu.cliente)}" onchange="setCurso('cliente',this.value)"></div>
     ${paso(1, 'Entregables')}
     ${puedeEntregables(m) ? '<p class="ayuda">Lo que entregan los alumnos en el semestre. Solo el nombre.</p>' : ''}
     ${entregables(sel).length ? `<ul class="filas">${entregables(sel).map(e => `<li><span>${esc(e.nombre)}${e.competencia ? `<span class="clave">${esc(e.competencia)}</span>` : ''}</span>${quita(puedeEntregables(m), `quitarEntregable(${e.id})`)}</li>`).join('')}</ul>` : '<p class="gris">Ninguno</p>'}
@@ -1162,11 +1163,13 @@ function quitarImparte(i) { setImparte(imparten(sel).filter((_, k) => k !== i));
 async function addEntregable(ev) {
   ev.preventDefault();
   const f = ev.target, c = sel;
+  if (!M[c] || !puedeEntregables(M[c])) return aviso('Los entregables los captura el líder de la academia');
   const fila = await crear('entregables', { materia: c, nombre: f.nombre.value.trim(), competencia: f.competencia?.value.trim() || '' });
   if (fila) { (S.entregables[c] = entregables(c)).push({ id: fila.id, nombre: fila.nombre, competencia: fila.competencia }); guardar(); }
   pintar(); seguir('entregables');
 }
 function quitarEntregable(id) {
+  if (!M[sel] || !puedeEntregables(M[sel])) return aviso('Los entregables los captura el líder de la academia');
   S.entregables[sel] = entregables(sel).filter(e => e.id !== id);
   guardar(sb && sb.from('entregables').delete().eq('id', id)); pintar();
 }
@@ -1192,6 +1195,7 @@ function setParciales(n) {
   guardar(sb && sb.from('cursos').upsert({ materia: sel, parciales: S.curso[sel].parciales })); pintar();
 }
 function setCurso(campo, v) {
+  if (!M[sel] || !puedePlan(M[sel])) return aviso('El plan de clase lo captura el líder de la academia');
   S.curso[sel] = { ...curso(sel), [campo]: v.trim() };
   guardar(sb && sb.from('cursos').upsert({ materia: sel, [campo]: v.trim() })); pintar();
 }
@@ -1470,7 +1474,16 @@ function vPanorama() {
   </section>`;
 }
 
+const PLEG = (() => { try { return JSON.parse(localStorage.getItem('acad-pleg') || '{}'); } catch (e) { return {}; } })();
+function salaPliega() {
+  document.querySelectorAll('.sa-g section > .sa-h > h2, .sa-g section > h2').forEach(h => { const k = h.dataset.k || h.firstChild?.textContent.trim(); if (!k) return;
+    h.dataset.k = k; h.classList.add('pleg'); h.tabIndex = 0; h.setAttribute('role', 'button'); h.setAttribute('aria-expanded', String(!PLEG[k])); h.closest('section').classList.toggle('plegada', !!PLEG[k]); });
+}
+function plegar(h) { const k = h.dataset.k; if (PLEG[k]) delete PLEG[k]; else PLEG[k] = 1; try { localStorage.setItem('acad-pleg', JSON.stringify(PLEG)); } catch (e) { /* sin almacenamiento: vale para esta visita */ } salaPliega(); }
+document.addEventListener('click', e => { const h = e.target.closest?.('h2.pleg'); if (h) plegar(h); });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('h2.pleg')) { e.preventDefault(); plegar(e.target); } });
 function vAcademia(a) {
+  setTimeout(salaPliega, 0);
   const d = datosAcad(a), puede = puedeAcademia(a.id), hoyD = hoyISO();
   if (!VER_LDVN) planAcad = LDG;
   const ms = [...(planAcad === LDG ? d.m21 : d.mvn)].sort((x, y) => (x.semestre ?? 99) - (y.semestre ?? 99) || porNombre(x, y));
