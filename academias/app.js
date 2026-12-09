@@ -1483,6 +1483,16 @@ const revParte = t => { const w = String(t).trim().split(/\s+/); if (w.length < 
   let k = 1, mejor = Infinity; for (let i = 1; i < w.length; i++) { const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length); if (d < mejor) { mejor = d; k = i; } }
   return [w.slice(0, k).join(' '), w.slice(k).join(' ')]; };
 const rvT = (a, b) => `<div class="rv-t" role="heading" aria-level="2"><span class="rv-fit">${esc(a)}</span>${b ? `<span class="rv-fit l">${esc(b)}</span>` : ''}</div>`;
+/* quién avala la memoria de una academia: sus convocados (líderes y profesores) y cualquier otra firma del acta */
+const revFirmantes = (a, j) => { const de = c => (j ? j.firmas : []).find(f => (c.correo && f.correo === c.correo) || mismoNombre(f.nombre, c.nombre));
+  const cs = convocados({ academia_id: a.id }).map(c => ({ nombre: c.nombre, firmo: de(c) || null }));
+  const mas = (j ? j.firmas : []).filter(f => !cs.some(c => c.firmo === f)).map(f => ({ nombre: f.nombre || f.correo || '', firmo: f }));
+  /* de la lista de acceso llegan cuentas sin nombre: si firmaron van con el nombre de su firma, y si no, no se listan; una firma cuenta una vez */
+  const con = x => !x.nombre.includes('@'), ts = [...cs, ...mas].map(x => (!con(x) && x.firmo && x.firmo.nombre ? { ...x, nombre: x.firmo.nombre } : x));
+  return ts.filter((x, i) => (x.firmo ? !ts.some((y, k) => y.firmo === x.firmo && (con(y) && !con(x) || con(y) === con(x) && k < i)) : con(x))).sort((x, y) => !x.firmo - !y.firmo); };
+const revFirmante = f => `<li class="${f.firmo ? '' : 'falta'}">${retrato(f.nombre, 'rv-lf')}<span><b>${esc(f.nombre)}</b><i>${f.firmo ? 'Firmó · ' + fecha(f.firmo.firmado_en, false) : 'Sin firmar'}</i></span></li>`;
+const revAval = (fs, nota) => { const n = fs.filter(f => f.firmo).length;
+  return `<p class="rv-r">Firmas</p><div class="rv-c">${rvT('Avalan', 'esta memoria')}</div><div class="rv-firma"><b>${n} de ${fs.length} ${fs.length === 1 ? 'firma' : 'firmas'}</b><span>${esc(nota)}</span></div><div class="rv-logos ng"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`; };
 function vRevista() {
   /* #revista/3 es la memoria de una academia; #revista, la memoria completa del semestre: todas las academias, una tras otra */
   const ida = location.hash.slice(1).split('/')[1], una = /^\d+$/.test(ida || '') ? A[+ida] : null, todo = !ida;
@@ -1494,7 +1504,7 @@ function vRevista() {
   const pg = (cls, cuerpo, pie) => P.push(hoja(cls, cuerpo, pie, base + P.length + 1));
   const r = t => `<p class="rv-r">${t}</p>`;
   const portada = `${r('Memoria de cierre')}<div class="rv-c ama">${rvT(per[0], per[1])}</div><img class="rv-tag" src="/assets/udem-tag.png" alt="UDEM"><div class="rv-logos bl"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`;
-  const acads = todo ? D.academias.filter(x => matsAcad(x.id).length) : [una], inicio = [];
+  const acads = todo ? D.academias.filter(x => matsAcad(x.id).length) : [una], inicio = [], todas = [];
   acads.forEach((a, nCap) => {
   inicio.push((base + P.length) / 2);
   const ms = matsAcad(a.id), j = revCierre(a.id), ls = lideresDe(a);
@@ -1535,13 +1545,14 @@ function vRevista() {
   pg('', `${rvT(nom, acs.length === 1 ? 'acuerdo' : 'acuerdos')}<p class="rv-x gris abajo">Con responsable y fecha. Es lo primero que se revisa al abrir el siguiente semestre.</p>`, a.nombre);
   pg('', acs.length ? `<ol class="rv-acs">${acs.map((k, i) => `<li><b>${i + 1}</b><div><p>${esc(k.texto)}</p><span>${[k.responsable ? esc(k.responsable) : 'Sin responsable', k.fecha_limite ? fecha(k.fecha_limite + 'T12:00', false) : 'Sin fecha'].join(' · ')}${k.hecho ? ' · cumplido' : ''}</span></div></li>`).join('')}</ol>`
     : `<p class="rv-x gris">${j ? 'La junta de cierre todavía no tiene acuerdos.' : 'Todavía no hay junta de cierre. Se convoca desde la sala de la academia.'}</p>`, 'De la junta de cierre');
-  /* cierre */
-  const sig = per[0] === 'Otoño' ? ['Primavera', +per[1] + 1] : ['Otoño', per[1]];
-  pg('', `${r(j && j.cerrada ? 'Firmaron el acta' : 'Acta')}<div class="rv-c">${j && j.firmas.length ? `<ul class="rv-firmas">${j.firmas.slice(0, 8).map(f => `<li>${esc(f.nombre || f.correo || '')}</li>`).join('')}</ul>` : `<p class="rv-x gris">${j ? (j.cerrada ? 'Nadie ha firmado todavía.' : 'La minuta sigue abierta: se firma cuando se cierra.') : 'Sin junta de cierre este semestre.'}</p>`}</div>`, a.nombre);
-  const sigA = acads[nCap + 1];
-  if (sigA) pg('ama', `${r('Sigue')}<div class="rv-c">${rvT(...(sigA.nombre.length > 16 ? revParte(sigA.nombre) : [sigA.nombre, '']))}</div>`, 'Academias LDG');
-  else pg('ama', `${r('Sigue')}<div class="rv-c">${rvT(sig[0], String(sig[1]))}</div><div class="rv-logos ng"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`, 'Academias LDG');
+  /* cierre: la última diapositiva son las firmas de todos, avalando lo que quedó en la memoria.
+     En la memoria completa van juntas al final, por academia. */
+  const fs = revFirmantes(a, j); todas.push({ a, fs });
+  if (!todo) { pg('ama', revAval(fs, j ? (j.cerrada ? `Junta de cierre · ${fecha(j.fecha, false)}` : 'La minuta sigue abierta') : 'Sin junta de cierre'), 'Academias LDG');
+    pg('', `${r(esc(a.nombre))}<ul class="rv-gente rv-avala ${fs.length > 8 ? 'dos' : ''}">${fs.map(revFirmante).join('') || '<li><span>Sin profesores asignados.</span></li>'}</ul>`, 'Firmas'); }
   });
+  if (todo) { pg('ama', revAval(todas.flatMap(x => x.fs), `${acads.length} academias`), 'Academias LDG');
+    pg('', `<div class="rv-avs">${todas.map(x => `<div><b>${esc(x.a.nombre)}</b><ul>${x.fs.map(f => `<li class="${f.firmo ? '' : 'falta'}">${esc(f.nombre)}</li>`).join('') || '<li class="falta">Sin profesores asignados</li>'}</ul></div>`).join('')}</div>`, 'Firmas'); }
   /* las cuatro páginas que abren la memoria completa; el contenido lleva a cada capítulo */
   if (todo) { const acu = S.juntas.flatMap(j => j.acuerdos);
     P.unshift(hoja('neg', portada, null),
