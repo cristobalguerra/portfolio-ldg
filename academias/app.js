@@ -237,7 +237,7 @@ function alertas() {
 }
 
 /* ---------- navegación ---------- */
-const VISTAS = { inicio: 'Inicio', academias: 'Academias', workshop: 'Workshop', malla: 'Materias', agenda: 'Agenda', proyectos: 'Proyectos', juntas: 'Juntas', pef: 'Evaluación PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios', sugerencias: 'Sugerencias' };
+const VISTAS = { inicio: 'Inicio', academias: 'Academias', workshop: 'Workshop', malla: 'Materias', agenda: 'Agenda', proyectos: 'Proyectos', juntas: 'Juntas', pef: 'Evaluación PEF', premios: 'Premios', resumen: 'Transición', usuarios: 'Usuarios', assessment: 'Assessment', sugerencias: 'Sugerencias' };
 const SUB = { resumen: 'Resumen', dictamen: 'Continuidad y dictamen', equivalencias: 'Equivalencias', alumno: 'Alumno por semestre', alertas: 'Alertas', exportes: 'Exportar' };
 const SOLO_GESTION = ['resumen'];
 const SEC_T = { academias: 'Academia', malla: 'Programa', pef: 'Titulación', resumen: 'Plan nuevo', usuarios: 'Administración' };
@@ -250,17 +250,66 @@ const ICONO = { inicio: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10
   agenda: '<rect x="3.5" y="5" width="17" height="15"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   pef: '<path d="M2 9.5 12 5l10 4.5-10 4.5z"/><path d="M6 11.5V16c1.6 1.6 3.6 2.4 6 2.4s4.4-.8 6-2.4v-4.5"/><path d="M22 9.5V15"/>',
   premios: '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z"/>',
-  resumen: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', usuarios: '<circle cx="8" cy="14" r="4"/><path d="M11 11.5 20 3M16 7l3 3M14 9l2 2"/>', sugerencias: '<path d="M4 5h16v11h-7l-4 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>', flecha: '<path d="m9 6 6 6-6 6"/>' };
+  resumen: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', usuarios: '<circle cx="8" cy="14" r="4"/><path d="M11 11.5 20 3M16 7l3 3M14 9l2 2"/>', assessment: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-5M12 16V8M16 16v-3"/>', sugerencias: '<path d="M4 5h16v11h-7l-4 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>', flecha: '<path d="m9 6 6 6-6 6"/>' };
 const ico = k => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONO[k] || ''}</svg>`;
 /* el menú va por secciones: la primera vista de cada grupo da nombre a la sección; las demás salen en el submenú */
-const SECCIONES = [['inicio'], ['academias', 'workshop', 'juntas', 'proyectos'], ['malla', 'agenda'], ['pef', 'premios'], ['resumen'], ['usuarios'], ['sugerencias']];
+const SECCIONES = [['inicio'], ['academias', 'workshop', 'juntas', 'proyectos'], ['malla', 'agenda'], ['pef', 'premios'], ['resumen'], ['usuarios', 'assessment'], ['sugerencias']];
 const VER_LDVN = false;     // el plan LDVN 2027 no se muestra por ahora en ninguna vista; true lo regresa
 const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias, alumno, alertas, exportes) oculta por ahora; true la vuelve a mostrar
 let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = VER_LDVN ? LDVN : LDG;
 const WS_SOLO_ADMIN = true;   // el workshop solo lo ven los administradores mientras se prepara; false lo abre a todos
-const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'resumen') && (k !== 'workshop' || !WS_SOLO_ADMIN || esDireccion()) && (k !== 'usuarios' || (sb && esDueno())) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
+const visibles = () => Object.keys(VISTAS).filter(k => (TRANSICION || k !== 'resumen') && (k !== 'workshop' || !WS_SOLO_ADMIN || esDireccion()) && (k !== 'usuarios' || (sb && esDueno())) && (k !== 'assessment' || esDueno()) && (YO.rol !== 'profesor' || !SOLO_GESTION.includes(k)));
 const acadHash = () => { const m = /^academia-(\d+)$/.exec(location.hash.slice(1)); return m && A[+m[1]] ? +m[1] : null; };
 const vista = () => { const h = location.hash.slice(1).split('/')[0]; if (acadHash() != null || h === 'muro' || h === 'revista') return 'academias'; return visibles().includes(h) || (TRANSICION && h in SUB && YO.rol !== 'profesor') ? h : 'inicio'; };
+
+/* ---------- competencias disciplinares (LDG21) y assessment ----------
+   Las cinco competencias y sus materias son las del sistema institucional de competencias, plan LDG21.
+   Cada acuerdo de junta dice a cuál competencia abona y qué tipo de cambio es; con eso se arma el plan de mejora. */
+const COMPETENCIAS = [
+  { n: 1, corto: 'Proyecto de diseño', texto: 'Desarrolla proyectos de diseño gráficos, utilizando la teoría, las estrategias y metodologías de la disciplina, de forma proactiva orientado a solucionar problemas de naturaleza humana, con base en un enfoque funcional, estético y propósitivo, generando experiencias y conexiones que aporten valor, trascendencia e impacto a la sociedad.',
+    claves: ['DX1041', 'DX2322', 'DX1042', 'DX1003', 'DX1001', 'DX2244'] },
+  { n: 2, corto: 'Fundamentos e historia', texto: 'Comprende e ilustra los fundamentos y conceptos de la composición visual del diseño gráfico, además de la historia de la cual surgen y forman parte para generar un criterio de alfabetidad visual para fundamentar sus propuestas de diseño de manera lógica.',
+    claves: ['DX2147', 'DX2146', 'DX2242', 'DX1005'] },
+  { n: 3, corto: 'Tipografía, imagen y técnica', texto: 'Aplica los conocimientos teóricos y técnicos de tipografía, de fotografía, iconografía y signos e impresión para solucionar proyectos de diseño, atendiendo a las necesidades de la industria y de la sociedad de manera competente.',
+    claves: ['DX2246', 'DG2341', 'DG3126', 'DX1043', 'DG3125', 'DG1231'] },
+  { n: 4, corto: 'Marcas, publicaciones y sistemas', texto: 'Diseña marcas, empaques, publicaciones, infografías, señalética, tipografías, animaciones, soportes para medios digitales, objetos interactivos, ambientes y espacios de sistemas de información visuales para crear experiencias que conecten de manera eficaz y eficiente con respecto a las expectativas de los usuarios.',
+    claves: ['DG3127', 'DX1044', 'DX1252', 'DX2144', 'DX2241', 'SC-ESP7', 'SC-ESP9', 'SC-ESP8', 'DX2141', 'DX2321'] },
+  { n: 5, corto: 'Gestión, estrategia y emprendimiento', texto: 'Prueba la estructura, la operación y la gestión de proyectos y emprendimientos de diseño para desarrollar estrategias integrales de manera específica, sistémica, lógica y medible.',
+    claves: ['DX2323', 'DX2245', 'DX1045', 'DX2142', 'SC-INT7', 'SC-INT8', 'SC-INT9', 'SC-EST7', 'SC-EST8', 'SC-EST9', 'DX2145', 'DX2243', 'DX1251', 'DX2324', 'DX2143'] }];
+const ACU_TIPOS = { evaluacion: 'Evaluación', proceso: 'Proceso académico', evidencia: 'Evidencia' };
+const ACU_COMP = true;   // la base ya guarda competencia y tipo en cada acuerdo
+const compDe = clave => COMPETENCIAS.find(c => c.claves.includes(clave)) || null;
+/* las competencias de una junta: primero las que tocan a las materias de su academia */
+function acuCampos(j) {
+  if (!ACU_COMP) return '';
+  const suyas = j.academia_id == null ? [] : [...new Set(matsAcad(j.academia_id).map(m => compDe(m.clave)?.n).filter(Boolean))];
+  const op = c => `<option value="${c.n}" title="${esc(c.texto)}">${c.n} · ${esc(c.corto)}</option>`;
+  const lista = suyas.length ? `<optgroup label="De esta academia">${COMPETENCIAS.filter(c => suyas.includes(c.n)).map(op).join('')}</optgroup><optgroup label="Otras">${COMPETENCIAS.filter(c => !suyas.includes(c.n)).map(op).join('')}</optgroup>` : COMPETENCIAS.map(op).join('');
+  return `<select name="competencia" required aria-label="Competencia a la que abona"><option value="">Competencia…</option>${lista}</select><select name="tipo" required aria-label="Tipo de cambio"><option value="">Tipo…</option>${Object.entries(ACU_TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
+}
+const acuEtiq = a => { const c = COMPETENCIAS.find(x => x.n === a.competencia);
+  return c || a.tipo ? `<span class="acu-et">${c ? `<b title="${esc(c.texto)}">Competencia ${c.n} · ${esc(c.corto)}</b>` : ''}${a.tipo ? `<i>${ACU_TIPOS[a.tipo] || esc(a.tipo)}</i>` : ''}</span>` : ''; };
+/* assessment: por competencia, la evidencia capturada en sus materias y los acuerdos firmados que le abonan */
+function vAssessment() {
+  const todos = S.juntas.flatMap(j => j.acuerdos.map(a => ({ a, j })));
+  const fila = ({ a, j }) => `<tr class="${a.hecho ? 'hecho' : ''}"><td><a href="javascript:irJunta(${j.id})">${esc(j.academia_id == null ? 'General' : A[j.academia_id]?.nombre || '')}</a></td><td>${esc(a.texto)}</td><td>${a.tipo ? ACU_TIPOS[a.tipo] : '<span class="gris">Sin tipo</span>'}</td><td>${a.responsable ? esc(a.responsable) : '<span class="gris">Sin responsable</span>'}</td><td>${a.fecha_limite ? fecha(a.fecha_limite + 'T12:00', false) : ''}</td><td>${j.cerrada ? j.firmas.length + (j.firmas.length === 1 ? ' firma' : ' firmas') : '<span class="gris">Minuta abierta</span>'}</td><td>${a.hecho ? 'Cumplido' : 'Abierto'}</td></tr>`;
+  const tabla = xs => (xs.length ? `<div class="as-tw"><table class="compacta as-t"><thead><tr><th>Academia</th><th>Acción a implementar</th><th>Tipo</th><th>Responsable</th><th>Fecha límite</th><th>Firmas</th><th>Estado</th></tr></thead><tbody>${xs.map(fila).join('')}</tbody></table></div>` : '<p class="gris chico">Todavía no hay acuerdos para esta competencia.</p>');
+  const comp = c => { const ms = mats(LDG).filter(m => c.claves.includes(m.clave)).map(wsMateria), h = ms.reduce((s, x) => s + x.hechos, 0), t = ms.reduce((s, x) => s + x.total, 0), pct = t ? Math.round(100 * h / t) : 0;
+    return `<section class="as-c"><header><b class="as-n">${c.n}</b><div><h2>${esc(c.corto)}</h2><p>${esc(c.texto)}</p></div></header>
+      <div class="as-ev"><span>Evidencia capturada en sus ${ms.length} materias</span><div class="ws-barra" role="img" aria-label="${pct} por ciento"><i style="width:${pct}%"></i></div><span class="ws-pct">${pct}%</span></div>
+      ${tabla(todos.filter(x => x.a.competencia === c.n))}</section>`; };
+  const sin = todos.filter(x => !x.a.competencia);
+  return `<header class="mu-cab"><div><p class="sa-r">Plan LDG 2021 · competencias disciplinares</p><h1>Assessment</h1></div>
+      <div class="acciones-acad"><button type="button" class="boton suave" onclick="copiaAssessment()">Copiar tabla</button></div></header>
+    <p class="as-pe">El egresado de la licenciatura de Diseño Gráfico colabora en equipos multidisciplinarios, lidera proyectos de diseño, domina cada una de sus fases, así como también, se adapta, propone e implementa nuevas tecnologías, realiza investigación y analiza información para el desarrollo exitoso de estrategias de diseño dentro de estudios de diseño, empresas o por cuenta propia, desde un sentido estético y responsabilidad social.</p>
+    ${COMPETENCIAS.map(comp).join('')}
+    ${sin.length ? `<section class="as-c"><header><div><h2>Acuerdos sin competencia</h2><p>Se capturaron antes de que existiera este campo.</p></div></header>${tabla(sin)}</section>` : ''}`;
+}
+/* la tabla, separada por tabuladores, para pegarla en el formato del plan de mejora */
+function copiaAssessment() {
+  const f = S.juntas.flatMap(j => j.acuerdos.map(a => [a.competencia ? 'Competencia ' + a.competencia : '', j.academia_id == null ? 'General' : A[j.academia_id]?.nombre || '', a.tipo ? ACU_TIPOS[a.tipo] : '', a.texto, a.responsable || '', a.fecha_limite || '', a.hecho ? 'Cumplido' : 'Abierto'].map(x => String(x).replace(/\s+/g, ' ')).join('\t')));
+  navigator.clipboard.writeText(['Competencia\tAcademia\tTipo de modificación\tAcción a implementar\tResponsable\tFecha límite\tEstado', ...f].join('\n')).then(() => aviso('Tabla copiada'), () => aviso('No se pudo copiar'));
+}
 
 /* ---------- workshop de academias ----------
    Un día, de 10 a 2: los profesores se sientan por academia y llenan sus materias. Esta vista es el tablero del día:
@@ -466,7 +515,7 @@ function pintar() {
     + selectorPrevia() + `<div class="yo-l"><a href="/">← Sitio LDG</a>${sb ? '<button class="suave mini" onclick="salir()">Salir</button>' : ''}</div>`;
   const sub = v in SUB ? `<div class="sub">${Object.entries(SUB).map(([k, t]) => `<a href="#${k}" class="${k === v ? 'activa' : ''}">${t}${k === 'alertas' && n ? `<span class="cuenta">${n}</span>` : ''}</a>`).join('')}</div>`
     : '';   // las vistas de cada sección ya están a la vista en el menú lateral
-  $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, workshop: vWorkshop, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, sugerencias: vSugerencias, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios })[v]();
+  $('vista').innerHTML = franjaPrevia() + sub + ({ inicio: vInicio, juntas: vJuntas, resumen: vResumen, malla: vMalla, alumno: vAlumno, academias: vAcademias, workshop: vWorkshop, pef: vPef, premios: vPremios, agenda: vAgenda, proyectos: vProyectos, sugerencias: vSugerencias, dictamen: vDictamen, equivalencias: vEquivalencias, alertas: vAlertas, exportes: vExportes, usuarios: vUsuarios, assessment: vAssessment })[v]();
   if (location.hash !== pintar.ultima) { const vv = $('vista'); pintar.ultima = location.hash; vv.classList.remove('entra'); void vv.offsetWidth; vv.classList.add('entra'); clearTimeout(pintar.t); pintar.t = setTimeout(() => vv.classList.remove('entra'), 1100); contar(vv); }
   for (const tb of $('vista').querySelectorAll('table')) { const d = document.createElement('div'); d.className = 'desliza'; tb.replaceWith(d); d.appendChild(tb); }
   pintarFicha(); fijarRuta(); salaSync(); revSync();
@@ -2771,7 +2820,7 @@ function cancelarJunta() {
 async function addAcuerdo(ev) {
   ev.preventDefault();
   const f = ev.target, j = juntaSel();
-  const a = await crear('acuerdos', { junta: j.id, texto: f.texto.value.trim(), responsable: f.responsable.value.trim(), fecha_limite: f.limite.value || null });
+  const a = await crear('acuerdos', { junta: j.id, texto: f.texto.value.trim(), responsable: f.responsable.value.trim(), fecha_limite: f.limite.value || null, ...(ACU_COMP ? { competencia: +f.competencia.value || null, tipo: f.tipo.value || null } : {}) });
   if (a) { j.acuerdos.push({ hecho: false, ...a }); guardar(); salaAvisa(); }
   pintar();
 }
@@ -3074,10 +3123,10 @@ function vJunta(j) {
   </section>
   <section class="bloque"><h2>Acuerdos <span class="gris">${j.acuerdos.length}</span></h2>
     ${j.acuerdos.length ? `<table class="compacta"><tbody>${j.acuerdos.map(a => `<tr><td style="width:28px"><input type="checkbox" ${a.hecho ? 'checked' : ''} ${no(abre || puedeReabrir(j) || YO.rol === 'lider')} onchange="setAcuerdo(${a.id},this.checked)" aria-label="Cumplido"></td>
-      <td class="${a.hecho ? 'hecho' : ''}">${esc(a.texto)}<span class="clave">${a.responsable ? esc(a.responsable) : 'Sin responsable'}${a.fecha_limite ? ' · para el ' + fecha(a.fecha_limite + 'T12:00', false) : ''}</span></td>
+      <td class="${a.hecho ? 'hecho' : ''}">${esc(a.texto)}<span class="clave">${a.responsable ? esc(a.responsable) : 'Sin responsable'}${a.fecha_limite ? ' · para el ' + fecha(a.fecha_limite + 'T12:00', false) : ''}</span>${acuEtiq(a)}</td>
       <td class="num">${abre ? `<button class="suave mini" onclick="quitarAcuerdo(${a.id})">Quitar</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="gris">Ninguno</p>'}
     ${abre && esCierre(j) && j.acuerdos.length >= 3 ? '<p class="chico gris" style="margin-top:14px">Una junta de cierre lleva tres acuerdos como máximo. Quita uno para cambiarlo.</p>' : ''}
-    ${abre && !(esCierre(j) && j.acuerdos.length >= 3) ? `<form class="alta" style="margin-top:14px" onsubmit="addAcuerdo(event)"><input type="text" name="texto" required placeholder="Acuerdo" style="flex:1"><input type="text" name="responsable" placeholder="Responsable"><input type="date" name="limite" aria-label="Fecha límite"><button>Agregar</button></form>` : ''}
+    ${abre && !(esCierre(j) && j.acuerdos.length >= 3) ? `<form class="alta" style="margin-top:14px" onsubmit="addAcuerdo(event)"><input type="text" name="texto" required placeholder="Acuerdo" style="flex:1"><input type="text" name="responsable" placeholder="Responsable"><input type="date" name="limite" aria-label="Fecha límite">${acuCampos(j)}<button>Agregar</button></form>` : ''}
     ${j.cerrada ? `<h2 style="margin-top:28px">Firmas <span class="gris">${j.firmas.length}</span></h2>
       ${j.firmas.length ? `<ul class="lista firmas-l">${j.firmas.map(f => `<li>${insignia(retrato(f.nombre || f.correo || '', 'mini'))}<span>${esc(f.nombre || f.correo || '')}<span class="clave">${f.nombre ? esc(f.correo || '') + ' · ' : ''}${fecha(f.firmado_en)}</span></span></li>`).join('')}</ul>` : '<p class="gris">Nadie ha firmado</p>'}
       ${!firme && YO.rol !== 'escolares' ? `<button style="margin-top:14px" onclick="firmar()">Firmar minuta</button>` : ''}` : ''}
