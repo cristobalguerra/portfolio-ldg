@@ -186,7 +186,8 @@ const GRUPO_REGLA = { 'Perfil sin capturar': 'capturar', 'Sin entregable': 'capt
   'Revisar fuente': 'fuente', 'Dato faltante': 'fuente', 'Pendiente del cruce': 'fuente', 'Sin medir': 'fuente', 'Entregables contra perfil de egreso': 'fuente' };
 function alertas() {
   const r = [];
-  const add = (regla, texto, o = {}) => r.push({ regla, texto, grupo: o.g || GRUPO_REGLA[regla] || 'decidir', clave: o.clave || null, academia: o.academia ?? (o.clave ? academiaDe(M[o.clave]) : null), id: regla + '|' + (o.clave || o.id || texto) + (o.clave && o.id ? '|' + o.id : '') });
+  const DE_PERFIL = ['Perfil sin capturar', 'Perfil contra malla', 'Candado faltante', 'Candado sin justificar'];
+  const add = (regla, texto, o = {}) => (!VER_PERFIL && DE_PERFIL.includes(regla)) || r.push({ regla, texto, grupo: o.g || GRUPO_REGLA[regla] || 'decidir', clave: o.clave || null, academia: o.academia ?? (o.clave ? academiaDe(M[o.clave]) : null), id: regla + '|' + (o.clave || o.id || texto) + (o.clave && o.id ? '|' + o.id : '') });
 
   for (const m of mats(LDVN)) {
     const p = perfil(m.clave), c = m.clave;
@@ -234,7 +235,6 @@ function alertas() {
   for (const a of D.academias) for (const p of lideresDe(a)) (veces[p] = veces[p] || []).push(a.nombre);
   for (const [p, as] of Object.entries(veces)) if (as.length >= 3) add('Academias', `${p} aparece en ${as.length} academias: ${as.join(', ')}`, { id: p });
   add('Entregables contra perfil de egreso', 'Falta cargar las competencias del perfil de egreso LDVN', { id: 'egreso' });
-  add('Candado sin justificar', 'Faltan por cargar los candados del plan 2021', { id: 'c2021', g: 'fuente' });
   return r;
 }
 
@@ -256,6 +256,7 @@ const ICONO = { inicio: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10
 const ico = k => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONO[k] || ''}</svg>`;
 /* el menú va por secciones: la primera vista de cada grupo da nombre a la sección; las demás salen en el submenú */
 const SECCIONES = [['inicio'], ['academias', 'workshop', 'juntas', 'proyectos'], ['malla', 'agenda'], ['pef', 'premios'], ['resumen'], ['usuarios', 'assessment'], ['sugerencias']];
+const VER_PERFIL = false;   // perfiles de entrada y salida y la habilidad que justifica cada candado: ocultos por ahora, los datos se conservan; true los regresa
 const VER_LDVN = false;     // el plan LDVN 2027 no se muestra por ahora en ninguna vista; true lo regresa
 const TRANSICION = false;   // «Transición» (resumen, dictamen, equivalencias, alumno, alertas, exportes) oculta por ahora; true la vuelve a mostrar
 let sel = null, filtroAcad = '', filtroRegla = '', planAlumno = LDVN, planMalla = VER_LDVN ? LDVN : LDG;
@@ -945,7 +946,7 @@ function pintarFicha() {
   const paso = (i, t) => `<h3 class="fp"><i class="${pasos[i][1] ? 'ok' : ''}" aria-hidden="true">${pasos[i][1] ? '✓' : i + 1}</i>${t}${pasos[i][1] ? '' : '<span class="fp-f">falta</span>'}</h3>`;
   const esLiga = t => /^https?:\/\/\S+$/i.test((t || '').trim());
   const eqs = m.plan === LDG ? [eqDe(sel)].filter(Boolean) : eqHacia(sel);
-  const cs = candados().filter(c => c.a === sel || c.de === sel), sug = sugeridos(m);
+  const cs = candados().filter(c => c.a === sel || c.de === sel), sug = VER_PERFIL ? sugeridos(m) : [];
   const edita = puedeMateria(m), edCurso = puedeCurso(m), cu = curso(sel);
   const prev = edita ? [...new Set(salidasPrevias(m).map(x => x.h))].filter(h => !p.entrada.some(x => norm(x) === norm(h))) : [];
   const doble = dobles().find(([a]) => a === sel), t = tipoDe(m);
@@ -1011,15 +1012,15 @@ function pintarFicha() {
     ` : `
     ${m.plan === LDVN && esDireccion() ? `<h3>Academia</h3><select onchange="setAcademia('${sel}',this.value)">${opcionesAcad(academiaDe(m) ?? '', 'Sin academia')}</select>
       ${m.academiaOrigen ? `<p class="chico gris">Propuesta: ${esc(m.academiaOrigen[0].toLowerCase() + m.academiaOrigen.slice(1))}</p>` : ''}` : ''}
-    <h3>Perfil de entrada</h3><p class="ayuda">Lo que el alumno ya sabe hacer al llegar.</p>
+    ${VER_PERFIL ? `<h3>Perfil de entrada</h3><p class="ayuda">Lo que el alumno ya sabe hacer al llegar.</p>
     ${habs('entrada')}
     ${prev.length ? `<p class="chico gris" style="margin-top:8px">Lo entregan materias previas:</p><div class="fichas-hab">${prev.map(h => `<button class="suave mini" onclick="capPerfil('entrada',perfil(sel).entrada.concat(this.textContent).join('\\n'))">${esc(h)}</button>`).join('')}</div>` : ''}
     <h3>Perfil de salida</h3><p class="ayuda">Lo que sabe hacer al terminar la materia.</p>
-    ${habs('salida')}
+    ${habs('salida')}` : ''}
     <h3>Candados</h3><p class="ayuda">Materias que deben cursarse antes que otra.</p>
     ${cs.length || sug.length ? '' : '<p class="gris">Ninguno</p>'}
     ${cs.map(c => `<div class="eq"><p><b>${c.de} → ${c.a}</b> <span class="gris">${c.tipo} · ${c.origen}${c.fuente ? ' · ' + esc(c.fuente) : ''}</span></p>
-      <div class="campo"><span>Habilidad que lo justifica</span><input type="text" ${no(puedeMateria(M[c.a]))} value="${esc(c.habilidad)}" onchange="capHabilidad('${c.de}','${c.a}',this.value)"></div>
+      ${VER_PERFIL ? `<div class="campo"><span>Habilidad que lo justifica</span><input type="text" ${no(puedeMateria(M[c.a]))} value="${esc(c.habilidad)}" onchange="capHabilidad('${c.de}','${c.a}',this.value)"></div>` : ''}
       ${c.origen === 'Sugerido' && puedeMateria(M[c.a]) ? `<button class="suave mini" onclick="quitarCandado('${c.de}','${c.a}')">Quitar</button>` : ''}</div>`).join('')}
     ${sug.map(s => `<div class="eq"><p><b>${s.de} → ${s.a}</b> <span class="gris">Sugerido: pide «${esc(s.habilidad)}»</span></p>${edita ? `<button class="mini" onclick="aceptarCandado('${s.de}','${s.a}',this.dataset.h)" data-h="${esc(s.habilidad)}">Aceptar como recomendación</button>` : ''}</div>`).join('')}
     ${VER_LDVN ? `<h3>${m.plan === LDG ? 'Equivale en LDVN' : 'Antecedente en LDG 2021'}</h3>` : ''}
