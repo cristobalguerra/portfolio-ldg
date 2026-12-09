@@ -84,7 +84,8 @@ function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm,
     if (m.sin_medir) D.sinMedir[m.clave] = m.sin_medir;
     if (m.acredita) S.acredita[m.clave] = m.acredita;
     if (m.perfil_entrada.length || m.perfil_salida.length) S.perfil[m.clave] = { entrada: m.perfil_entrada, salida: m.perfil_salida };
-    return { plan: m.plan, clave: m.clave, nombre: m.nombre, semestre: m.semestre, academia: m.academia_id, academiaOrigen: m.academia_origen, objetivo: m.objetivo, unidades: m.unidades, creditos: m.creditos, horas: m.horas, nota: m.nota, fuente: m.fuente };
+    return { plan: m.plan, clave: m.clave, nombre: m.nombre, semestre: m.semestre, academia: m.academia_id, academiaOrigen: m.academia_origen, objetivo: m.objetivo, unidades: m.unidades, creditos: m.creditos, horas: m.horas, nota: m.nota, fuente: m.fuente,
+      temario: m.temario || [], actDocente: m.act_docente || [], actIndep: m.act_independiente || [], evaluacion: m.evaluacion || [], claveOficial: m.clave_oficial || '', temas: m.temas || [] };
   });
   // el orden de la hoja original: primero LDG, luego LDVN
   D.materias.sort((x, y) => (x.plan === y.plan ? 0 : x.plan === LDG ? -1 : 1));
@@ -888,6 +889,49 @@ function vMalla() {
 /* ---------- ficha ---------- */
 /* Es la guía de quien llega a impartirla: para qué, qué temas, cómo se da, qué se entrega y cómo se ve un buen resultado.
    Quien la imparte solo llena tres cosas, numeradas. Lo curricular (pestaña Plan de estudios) es del administrador. */
+/* ---------- plan analítico: temario con sus niveles, actividades, evaluación y el documento que se descarga ---------- */
+const paTemas = m => (m.temario.length ? m.temario : m.unidades.map(t => ({ t })));
+const paCuenta = ns => (ns || []).reduce((n, x) => n + 1 + paCuenta(x.s), 0);
+const paSub = ns => (ns && ns.length ? `<ul>${ns.map(x => `<li>${esc(x.t)}${paSub(x.s)}</li>`).join('')}</ul>` : '');
+function paTemario(m) {
+  const us = paTemas(m);
+  if (!us.length) return '<p class="gris">Sin capturar</p>';
+  return `<div class="pa-us">${us.map((u, i) => { const n = paCuenta(u.s), cab = `<i aria-hidden="true">${i + 1}</i><b>${esc(u.t)}</b>${n ? `<span>${n} ${n === 1 ? 'tema' : 'temas'}</span>` : ''}`;
+    return n ? `<details class="pa-u"><summary>${cab}</summary>${paSub(u.s)}</details>` : `<div class="pa-u"><p class="pa-uc">${cab}</p></div>`; }).join('')}</div>`;
+}
+const paActs = m => (m.actDocente.length || m.actIndep.length ? `<h3>Actividades de aprendizaje</h3><div class="pa-acts">${[['Con el profesor', m.actDocente], ['Independientes', m.actIndep]].filter(x => x[1].length).map(([t, xs]) => `<div><h4>${t}</h4><ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>` : '');
+const paEval = m => (m.evaluacion.length ? `<h3>Evaluación</h3><ul class="pa-ev">${m.evaluacion.map(e => `<li><span>${esc(e.t)}</span>${e.p != null ? `<i style="--p:${e.p}%" aria-hidden="true"></i><b>${e.p}%</b>` : ''}</li>`).join('')}</ul>` : '');
+const paComp = c => { const co = compDe(c); return co ? `<div class="pa-comp"><b aria-hidden="true">${co.n}</b><p><span>Competencia ${co.n} que impacta · ${esc(co.corto)}</span>${esc(co.texto)}</p></div>` : ''; };
+const paReq = c => { const cs = candados(); return { req: cs.filter(x => x.a === c && x.tipo !== 'Simultánea').map(x => x.de), sim: cs.filter(x => x.a === c && x.tipo === 'Simultánea').map(x => x.de), abre: cs.filter(x => x.de === c && x.tipo !== 'Simultánea').map(x => x.a) }; };
+const paCand = c => { const r = paReq(c), f = (t, xs, k) => (xs.length ? `<div class="${k}"><dt>${t}</dt><dd>${xs.map(x => `<a href="javascript:abrir('${x}')">${esc(M[x]?.nombre || x)}</a>`).join('')}</dd></div>` : '');
+  return r.req.length || r.sim.length || r.abre.length ? `<h3>Candados</h3><dl class="pa-cand">${f('Antes hay que aprobar', r.req, 'req')}${f('Se lleva a la par de', r.sim, 'sim')}${f('Al aprobarla abre', r.abre, 'abre')}</dl>` : ''; };
+function irSec(k) { document.getElementById('fs-' + k)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+/* el plan analítico como documento institucional: New June, #333333, firmas LDG y EAD; se guarda como PDF desde la impresión */
+function descargarPlan(c) {
+  const m = M[c]; if (!m) return;
+  const ac = A[academiaDe(m)], co = compDe(c), us = paTemas(m), clave = m.claveOficial || (/^SC-/.test(c) ? '' : c);
+  const num = (ns, pre) => (ns && ns.length ? `<ol>${ns.map((x, i) => `<li><span class="pd-n">${pre}${i + 1}</span><span>${esc(x.t)}${num(x.s, `${pre}${i + 1}.`)}</span></li>`).join('')}</ol>` : '');
+  const lista = xs => `<ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const dato = (t, v) => (v || v === 0 ? `<div><dt>${t}</dt><dd>${esc(String(v))}</dd></div>` : '');
+  document.getElementById('plan-imp')?.remove();
+  const d = document.createElement('section'); d.id = 'plan-imp'; d.className = 'pd';
+  d.innerHTML = `<header class="pd-cab"><p class="pd-pleca">Plan analítico</p><p class="pd-r">Licenciatura en Diseño Gráfico · Plan ${esc(m.plan.replace(/^\D+/, ''))}</p>
+      <h1>${esc(m.nombre)}</h1>
+      <dl class="pd-datos">${dato('Clave', clave)}${dato('Semestre', m.semestre)}${dato('Créditos', m.creditos)}${dato('Horas', m.horas)}${dato('Academia', ac?.nombre)}${/^SC-/.test(c) ? dato('Concentración', cv(c)) : ''}</dl></header>
+    <section class="pd-s"><h2>Fines de aprendizaje o formación</h2><p class="pd-obj">${m.objetivo ? esc(m.objetivo) : 'Sin capturar'}</p></section>
+    ${co ? `<section class="pd-s pd-comp"><h2>Competencia que impacta</h2><p><b>${co.n} · ${esc(co.corto)}</b>${esc(co.texto)}</p></section>` : ''}
+    ${(() => { const r = paReq(c), n = xs => xs.map(x => esc(M[x]?.nombre || x)).join(', '); return r.req.length || r.sim.length ? `<section class="pd-s pd-comp"><h2>Seriación</h2><p>${r.req.length ? `<b>Antes hay que aprobar</b>${n(r.req)}` : ''}</p>${r.sim.length ? `<p><b>Se lleva a la par de</b>${n(r.sim)}</p>` : ''}</section>` : ''; })()}
+    <section class="pd-s"><h2>Contenido temático</h2>${us.length ? `<div class="pd-tem">${us.map((u, i) => `<div class="pd-u"><h3><span>${i + 1}</span>${esc(u.t)}</h3>${num(u.s, `${i + 1}.`)}</div>`).join('')}</div>` : '<p>Sin capturar</p>'}</section>
+    ${m.actDocente.length || m.actIndep.length ? `<section class="pd-s pd-dos">${m.actDocente.length ? `<div><h2>Actividades de aprendizaje bajo conducción de un académico</h2>${lista(m.actDocente)}</div>` : ''}${m.actIndep.length ? `<div><h2>Actividades de aprendizaje independientes</h2>${lista(m.actIndep)}</div>` : ''}</section>` : ''}
+    ${m.evaluacion.length ? `<section class="pd-s pd-ev"><h2>Criterios de evaluación</h2><table>${m.evaluacion.map(e => `<tr><td>${esc(e.t)}</td><td>${e.p != null ? e.p + '%' : ''}</td></tr>`).join('')}${m.evaluacion.every(e => e.p != null) ? `<tr class="t"><td>Total</td><td>${m.evaluacion.reduce((n, e) => n + e.p, 0)}%</td></tr>` : ''}</table></section>` : ''}
+    <footer class="pd-pie"><span class="acta-logos"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM" width="74" height="44"><img src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey" width="90" height="44"></span><span class="pd-f">${esc([clave, m.nombre].filter(Boolean).join(' · '))}</span></footer>`;
+  document.body.appendChild(d);
+  const titulo = document.title, fin = () => { document.body.classList.remove('imp-plan'); document.title = titulo; d.remove(); window.removeEventListener('afterprint', fin); };
+  document.title = ['Plan analítico', clave, m.nombre].filter(Boolean).join(' · ');
+  document.body.classList.add('imp-plan'); window.addEventListener('afterprint', fin);
+  Promise.all([...d.querySelectorAll('img')].map(i => (i.decode ? i.decode().catch(() => {}) : 0))).then(() => window.print());
+}
+
 function pintarFicha() {
   const f = $('ficha');
   document.body.classList.toggle('con-ficha', !!sel);
@@ -912,12 +956,20 @@ function pintarFicha() {
   f.innerHTML = `<button class="cerrar" onclick="cerrar()" aria-label="Cerrar">×</button>
     <p class="sobre">${cv(m.clave)} · ${m.plan}</p><h2>${esc(m.nombre)}</h2>
     <dl class="datos"><div><dt>Semestre</dt><dd>${m.semestre ?? '—'}</dd></div><div><dt>Créditos</dt><dd>${m.creditos ?? '—'}</dd></div><div><dt>Horas</dt><dd>${m.horas ?? '—'}</dd></div></dl>
+    ${paComp(sel)}
     ${notas('decidir')}
     ${conTabs ? `<div class="segmento pestanas" role="tablist">${[['periodo', 'Este periodo'], ['plan', 'Plan de estudios']].map(([k, r]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" onclick="fichaTab='${k}';pintarFicha()">${r}</button>`).join('')}</div>` : ''}
     ${tab === 'periodo' ? `
+    <nav class="f-idx" aria-label="Secciones de la ficha">${[['plan', 'Plan analítico'], ['periodo', 'Este periodo'], ['personas', 'Personas']].map(([k, t]) => `<button type="button" onclick="irSec('${k}')">${t}</button>`).join('')}</nav>
+    <h3 class="f-sec" id="fs-plan">Plan analítico${m.plan === LDG ? `<button type="button" class="suave mini" onclick="descargarPlan('${sel}')">Descargar PDF</button>` : ''}</h3>
+    <h3>Objetivo</h3>${m.objetivo ? `<p class="pa-obj">${esc(m.objetivo)}</p>` : '<p class="gris">Sin capturar</p>'}
+    ${paCand(sel)}
+    <h3>Temario</h3>${paTemario(m)}
+    ${paActs(m)}
+    ${paEval(m)}
+    <h3 class="f-sec" id="fs-periodo">Este periodo</h3>
+    ${m.temas.length ? `<h3>Temas y proyectos de la academia</h3><ol class="pa-tp">${m.temas.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
     ${llena ? `<p class="fp-r ${faltan ? '' : 'ok'}">${faltan ? `Te ${faltan === 1 ? 'falta' : 'faltan'} <b>${faltan} de 3</b>: ${pasos.filter(x => !x[1]).map(x => x[0].toLowerCase()).join(', ')}.` : '<b>Ficha completa.</b> Gracias: esto es lo que verá quien llegue a dar la materia.'}</p>` : ''}
-    <h3>Objetivo</h3>${m.objetivo ? `<p>${esc(m.objetivo)}</p>` : '<p class="gris">Sin capturar</p>'}
-    <h3>Temario</h3>${m.unidades.length ? `<ol>${m.unidades.map(u => `<li>${esc(u)}</li>`).join('')}</ol>` : '<p class="gris">Sin capturar</p>'}
     ${paso(0, 'Plan de clase')}
     ${edCurso ? '<p class="ayuda">Pega la liga de tu plan o cuenta en unas líneas cómo trabajas cada tema.</p>' : ''}
     ${!edCurso && esLiga(cu.plan) ? `<p><a href="${esc(cu.plan.trim())}" target="_blank" rel="noopener">Abrir el plan de clase</a></p>` : `    ${area("setCurso('plan',this.value)", edCurso, 'Liga de Drive o descripción breve')}${esc(cu.plan)}</textarea>${edCurso && esLiga(cu.plan) ? `<p class="chico" style="margin-top:6px"><a href="${esc(cu.plan.trim())}" target="_blank" rel="noopener">Abrir la liga</a></p>` : ''}`}
@@ -944,6 +996,7 @@ function pintarFicha() {
           ${sueltos.length ? `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">Sin profesor</span><span>${sueltos.length}</span></p>${lista(sueltos)}</div>` : ''}</div>`; }).join(''); })()}
     ${edCurso ? '<p class="ayuda" style="margin-top:8px">Imágenes o PDF, hasta 50 MB cada uno. Puedes elegir varios. Si pesa más, súbelo a Drive y usa «Pegar liga»; revisa que cualquiera con la liga pueda verlo.</p>' : ''}
     ${ac ? `<p class="chico" style="margin-top:8px"><a href="#muro/${ac.id}/${sel}" onclick="sel=null">Ver los trabajos de esta materia</a></p>` : ''}
+    <h3 class="f-sec" id="fs-personas">Personas</h3>
     <h3>A quién preguntar</h3>
     <p class="chico gris">${ac ? 'Academia ' + esc(ac.nombre) : 'Sin academia'}</p>
     ${ac ? `${lideresDe(ac).map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(l)}</b><span class="clave">Líder de academia</span></span></div>`).join('')}` : ''}
