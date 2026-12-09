@@ -363,12 +363,13 @@ const wsFalta = y => { const f = [], pp = y.pa.filter((k, i) => y.celdas[i].some
   if (!y.plan) f.push('plan de clase'); if (!y.ent) f.push('entregables');
   if (pp.length) f.push(`trabajos de parcial ${pp.join(', ').replace(/, (\d)$/, ' y $1')}`);
   return f.length ? 'Falta: ' + f.join(' · ') : 'Completa'; };
-/* nombre corto para proyectar: nombre de pila y primer apellido */
-const wsCorto = n => { const w = n.trim().split(/\s+/), part = x => /^(de|del|la|las|los|y)$/i.test(x || '');
-  if (w.length <= 3) return w.join(' ');   // con tres palabras no se sabe cuál es el apellido: va completo
-  let i = w.length >= 4 && !part(w[1]) ? 2 : 1, ap = [w[i]];
-  while (part(w[i]) && w[i + 1]) ap.push(w[++i]);
-  return w[0] + ' ' + ap.join(' '); };
+/* nombre corto: los nombres de pila y solo el primer apellido. El nombre completo queda para las firmas y las listas de administración.
+   Se quita el último apellido con sus partículas («de Robles», «del Río»); con tres palabras, «José Luis Carrera» ya trae un solo apellido */
+const nc = n => { const w = String(n || '').trim().split(/\s+/), part = x => /^(de|del|la|las|los|y|da|di|van|von)$/i.test(x || '');
+  if (w.length < 3 || (w.length === 3 && /^(jos[eé]|juan|mar[ií]a|ma\.?|luis|ana)$/i.test(w[0]) && /^(luis|jos[eé]|carlos|pablo|manuel|antonio|miguel|javier|mar[ií]a|fernanda|elena|isabel|guadalupe|sof[ií]a|luisa|paula|laura|cristina|karen|luc[ií]a)$/i.test(w[1]))) return w.join(' ');
+  let k = w.length - 1; while (k > 1 && part(w[k - 1])) k--;
+  return k >= 2 ? w.slice(0, k).join(' ') : w.join(' '); };
+const wsCorto = nc;
 /* tres estados de pantalla: una mesa abierta en grande, el tablero proyectado en el salón y un profesor que se está arrastrando */
 let WS_FOCO = null, WS_ENTRA = false, WS_PROY = false, wsArr = null, wsDe = null;
 function wsFoco(id) { WS_FOCO = id; WS_ENTRA = id != null; pintar(); WS_ENTRA = false; if (id != null) document.querySelector('.ws-foco .ws-x')?.focus(); }
@@ -430,7 +431,7 @@ function vWorkshop() {
   const total = `<div class="ws-total"><div class="ws-barra g" role="img" aria-label="Avance general: ${PCT} por ciento"><i style="width:${PCT}%"></i></div><span class="ws-pct">${PCT}%</span></div><p class="ws-con"><i class="v"></i><span id="ws-con">${EN_LINEA.size ? `${EN_LINEA.size} ${EN_LINEA.size === 1 ? 'conectado' : 'conectados'}` : ''}</span></p>`;
   const toma = (p, a) => (dir && !WS_PROY ? `draggable="true" data-wsp="${p.id}" data-de="${a ? a.id : ''}"` : '');
   const cara = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${wsOn(p)}" data-c="${esc(wsC(p))}" ${toma(p, a)} title="${esc(p.nombre)}${a && wsLidera(p, a) ? ' · líder' : ''}">${retrato(p.nombre, 'mini')}</li>`;
-  const ficha = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${wsOn(p)}" data-c="${esc(wsC(p))}" ${a ? '' : toma(p, null)} title="${esc(p.nombre)}">${retrato(p.nombre, 'mini')}<span>${esc(p.nombre)}${a && wsLidera(p, a) ? ' <small>líder</small>' : ''}</span></li>`;
+  const ficha = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${wsOn(p)}" data-c="${esc(wsC(p))}" ${a ? '' : toma(p, null)} title="${esc(p.nombre)}">${retrato(p.nombre, 'mini')}<span>${esc(nc(p.nombre))}${a && wsLidera(p, a) ? ' <small>líder</small>' : ''}</span></li>`;
   const sienta = a => (!dir ? '' : `<select class="ws-sienta" aria-label="Añadir profesor a ${esc(a.nombre)}" onchange="if(this.value)setMesa(+this.value,${a.id})"><option value="">+ Añadir profesor</option>${gente.filter(g => g.mesa !== a.id).map(g => g.p).sort(porNombre).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>`);
   const fila = y => { const pc = Math.round(100 * y.hechos / y.total), f = wsFalta(y);
     return `<li class="${y.hechos === y.total ? 'lista' : ''}"><button type="button" class="ws-mat" onclick="abrir('${y.m.clave}')"><span class="ws-mn">${esc(y.m.nombre)}<small>${esc(f)}</small></span><span class="ws-mini" role="img" aria-label="${pc} por ciento"><i style="width:${pc}%"></i></span></button></li>`; };
@@ -787,7 +788,7 @@ function vInicio() {
           ['Minutas', sel.sinCerrar ? `${sel.sinCerrar} sin cerrar` : '']].filter(x => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>` : '';
     const tarjeta = x => { const t = x.d.ms.length, ok = t - x.inc.length;
       return `<li data-t="${esc(norm(`${x.a.nombre} ${x.ls.join(' ')}`))}"><a class="pn-c" aria-current="${x.a.id === panoSel}" href="javascript:void(panoSel=${x.a.id === panoSel ? 'null' : x.a.id},pintar())">
-        <span class="pn-c1">${x.ls.length ? retrato(x.ls[0], 'mini') : '<span class="retrato sin mini"></span>'}<span><b>${esc(x.a.nombre)}</b><span class="${x.ls.length ? '' : 'falta'}">${x.ls.length ? x.ls.map(esc).join(' · ') : 'Sin líder'}</span></span></span>
+        <span class="pn-c1">${x.ls.length ? retrato(x.ls[0], 'mini') : '<span class="retrato sin mini"></span>'}<span><b>${esc(x.a.nombre)}</b><span class="${x.ls.length ? '' : 'falta'}">${x.ls.length ? x.ls.map(l => esc(nc(l))).join(' · ') : 'Sin líder'}</span></span></span>
         <span class="pn-chips"><i>${t} ${pl(t, 'materia', 'materias')}</i><i>${x.d.eq.length} en el equipo</i>${x.acu.length ? `<i class="toca">${x.acu.length} ${pl(x.acu.length, 'acuerdo', 'acuerdos')}</i>` : ''}</span>
         <span class="pn-c3"><span><small>Fichas completas</small><b>${ok} de ${t}</b></span><span class="bj-barra"><i style="width:${pct(ok, t)}%"></i></span></span></a></li>`; };
     bPano = `<section class="pano" id="pn"><div class="pn-cab"><div><h2>Resumen</h2><p>Cómo va cada academia y qué está detenido.</p></div>
@@ -845,7 +846,7 @@ function vResumen() {
   </section>
   <section class="bloque"><h2>Continuidad por academia</h2>
     <table class="compacta"><thead><tr><th>Academia</th><th>Líder</th><th class="num">Materias 2021</th><th>Con equivalente en LDVN<span class="escala"><i>0</i><i style="left:60%">60</i><i style="left:100%">100 %</i></span></th><th>Dictamen</th></tr></thead><tbody>
-    ${D.academias.map(a => { const c = continuidad(a.id); return `<tr><td><a href="#dictamen">${a.id} ${esc(a.nombre)}</a></td><td>${esc(a.lider)}</td><td class="num">${c ? c.n : '—'}</td><td>${barraCont(c)}</td><td class="${S.dictamen[a.id] ? '' : 'gris'}">${S.dictamen[a.id] || 'Por definir'}</td></tr>`; }).join('')}
+    ${D.academias.map(a => { const c = continuidad(a.id); return `<tr><td><a href="#dictamen">${a.id} ${esc(a.nombre)}</a></td><td>${esc(lideresDe(a).map(nc).join(' y '))}</td><td class="num">${c ? c.n : '—'}</td><td>${barraCont(c)}</td><td class="${S.dictamen[a.id] ? '' : 'gris'}">${S.dictamen[a.id] || 'Por definir'}</td></tr>`; }).join('')}
     </tbody></table></section>
   <div class="dos">
   <section class="bloque"><h2>Por decidir <span class="gris">${decidir.length}</span></h2>
@@ -1054,9 +1055,9 @@ function pintarFicha() {
     <h3 class="f-sec" id="fs-personas">Personas</h3>
     <h3>A quién preguntar</h3>
     <p class="chico gris">${ac ? 'Academia ' + esc(ac.nombre) : 'Sin academia'}</p>
-    ${ac ? `${lideresDe(ac).map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(l)}</b><span class="clave">Líder de academia</span></span></div>`).join('')}` : ''}
+    ${ac ? `${lideresDe(ac).map(l => `<div class="persona">${retrato(l, 'mini')}<span><b>${esc(nc(l))}</b><span class="clave">Líder de academia</span></span></div>`).join('')}` : ''}
     <h3>Quién la imparte</h3>
-    ${imparten(sel).length ? `<ul class="filas">${imparten(sel).map((x, i) => `<li><span>${esc(x.nombre || x.correo)}${x.nombre ? `<span class="clave">${esc(x.correo)}</span>` : ''}</span>${quita(edita, `quitarImparte(${i})`)}</li>`).join('')}</ul>` : '<p class="gris">Sin asignar</p>'}
+    ${imparten(sel).length ? `<ul class="filas">${imparten(sel).map((x, i) => `<li><span>${esc(x.nombre ? nc(x.nombre) : x.correo)}${x.nombre ? `<span class="clave">${esc(x.correo)}</span>` : ''}</span>${quita(edita, `quitarImparte(${i})`)}</li>`).join('')}</ul>` : '<p class="gris">Sin asignar</p>'}
     ${edita ? `<form class="alta corta" data-f="imparte" onsubmit="addImparte(event)"><input type="text" name="nombre" placeholder="Nombre" aria-label="Nombre"><input type="text" name="correo" required placeholder="Correo con el que entra" aria-label="Correo" inputmode="email" autocapitalize="off"><button class="suave">Agregar</button></form>` : ''}
     ${AGENDA_OK ? fichaAgenda(sel) : ''}
     ${premiosDeMateria(sel).length || edCurso ? `<h3>Premios</h3>${premiosDeMateria(sel).length ? `<ul class="simple">${premiosDeMateria(sel).map(x => `<li><b>${esc([x.distincion, x.premio].filter(Boolean).join(' · '))}</b> <span class="gris">${x.anio}</span>${x.trabajo ? `<span class="clave">${esc(x.trabajo)}${x.alumnos.length ? ' · ' + x.alumnos.map(esc).join(', ') : ''}</span>` : ''}</li>`).join('')}</ul>` : '<p class="gris">Ninguno registrado</p>'}
@@ -1376,7 +1377,7 @@ const retrato = (nombre, cls = '') => {
 /* insignia sobre un retrato: 'rt-vivo' = está conectado ahora; sin tipo = firmó. Solo dibujo: el contexto ya lo dice en texto */
 const insignia = (html, tipo = '') => `<span class="rt-ok ${tipo}">${html}<svg class="rt-v" viewBox="0 0 24 24" aria-hidden="true"><path class="h" d="M3.046 8.277A4.402 4.402 0 0 1 8.303 3.03a4.4 4.4 0 0 1 7.411 0 4.397 4.397 0 0 1 5.19 3.068c.207.713.23 1.466.067 2.19a4.4 4.4 0 0 1 0 7.415 4.403 4.403 0 0 1-3.06 5.187 4.398 4.398 0 0 1-2.186.072 4.398 4.398 0 0 1-7.422 0 4.398 4.398 0 0 1-5.257-5.248 4.4 4.4 0 0 1 0-7.437Z"/><path class="c" d="M4.674 8.954a3.602 3.602 0 0 1 4.301-4.293 3.6 3.6 0 0 1 6.064 0 3.598 3.598 0 0 1 4.3 4.302 3.6 3.6 0 0 1 0 6.067 3.6 3.6 0 0 1-4.29 4.302 3.6 3.6 0 0 1-6.074 0 3.598 3.598 0 0 1-4.3-4.293 3.6 3.6 0 0 1 0-6.085Z"/><path class="k" d="M15.707 9.293a1 1 0 0 1 0 1.414l-4 4a1 1 0 0 1-1.414 0l-2-2a1 1 0 1 1 1.414-1.414L11 12.586l3.293-3.293a1 1 0 0 1 1.414 0Z"/></svg></span>`;
 /* lista de personas con su retrato: la usan proyectos y premios para decir quién, no solo cómo se llama */
-const personas = xs => `<ul class="pers-l">${xs.map(x => `<li>${retrato(x.nombre, 'mini')}<span>${esc(x.nombre)}</span></li>`).join('')}</ul>`;
+const personas = xs => `<ul class="pers-l">${xs.map(x => `<li>${retrato(x.nombre, 'mini')}<span>${esc(nc(x.nombre))}</span></li>`).join('')}</ul>`;
 let planMatriz = LDG;
 
 /* ---------- tablero de academias ----------
@@ -1433,8 +1434,8 @@ function vPanorama() {
   const ahora = new Date().toISOString(), per = periodoActual();
   const esLider = p => D.academias.some(a => lideresDe(a).some(l => mismoNombre(l, p.nombre) || norm(l) === norm(p.nombre)));
   const sinAcadM = matsVis().filter(m => m.academia == null), sinAcadP = profes().filter(p => !academiasDe(p.id).length && !esLider(p));
-  const lider = l => `<div class="lid">${retrato(l)}<span class="lid-t"><span class="at-r">Líder</span><b>${esc(l)}</b></span></div>`;
-  const persona = p => `<li>${retrato(p.nombre, 'mini')}<span>${esc(p.nombre)}</span></li>`;
+  const lider = l => `<div class="lid">${retrato(l)}<span class="lid-t"><span class="at-r">Líder</span><b>${esc(nc(l))}</b></span></div>`;
+  const persona = p => `<li>${retrato(p.nombre, 'mini')}<span>${esc(nc(p.nombre))}</span></li>`;
   const equipo = (ps, vacio) => `<div class="at-s"><span class="at-r">Equipo <b>${ps.length}</b></span>${ps.length ? `<ul class="at-eq">${ps.map(persona).join('')}</ul>` : `<span class="at-0">${vacio}</span>`}</div>`;
   const avance = m => { const cp = captura(m), h = cp.filter(x => x[1]).length, falta = cp.filter(x => !x[1]).map(x => x[0].toLowerCase());
     return { txt: !falta.length ? 'completa' : h ? `${h} de ${cp.length}` : '', nota: !falta.length ? 'captura completa' : h ? 'falta ' + falta.join(', ') : 'sin captura' }; };
@@ -1474,7 +1475,7 @@ function vAcademia(a) {
   if (!VER_LDVN) planAcad = LDG;
   const ms = [...(planAcad === LDG ? d.m21 : d.mvn)].sort((x, y) => (x.semestre ?? 99) - (y.semestre ?? 99) || porNombre(x, y));
   const op = (v, t, n) => `<button class="${planAcad === v ? 'on' : ''}" onclick="planAcad='${v}';pintar()">${t}<b>${n}</b></button>`;
-  const persona = (nombre, rol, boton = '') => `<li class="persona">${retrato(nombre, 'mini')}<span><b>${esc(nombre)}</b><span class="clave">${rol}</span></span>${boton}</li>`;
+  const persona = (nombre, rol, boton = '') => `<li class="persona">${retrato(nombre, 'mini')}<span><b>${esc(nc(nombre))}</b><span class="clave">${rol}</span></span>${boton}</li>`;
   const fuera = [...profes()].sort(porNombre).filter(p => !d.eq.some(x => x.id === p.id));
   const abiertos = d.js.flatMap(x => x.acuerdos.filter(k => !k.hecho).map(k => ({ ...k, j: x })));
   const vencidos = abiertos.filter(k => k.fecha_limite && k.fecha_limite < hoyD).length;
@@ -1494,7 +1495,7 @@ function vAcademia(a) {
     : prox ? `<section class="sa-j prox"><div class="sa-j1"><p class="sa-r">Próxima junta</p><b>${esc(prox.titulo)}</b><p>${fecha(prox.fecha)}${prox.lugar ? ' · ' + esc(prox.lugar) : ''}</p></div><a class="sa-entrar" href="javascript:irJunta(${prox.id})">Ver la junta</a></section>` : '';
   return `${migas(['Academias', '#academias'], [a.nombre, null])}
   <header class="sa-cab"><div><p class="sa-r">Sala de academia</p><h1>${esc(a.nombre)}</h1>
-      <p class="sa-lid">${d.ls.length ? d.ls.map(l => `${retrato(l, 'mini')}<b>${esc(l)}</b>`).join('') + `<span>· ${pl(d.ls.length, 'Líder', 'Líderes')} de academia</span>` : '<span class="falta">Sin líder asignado</span>'}<span>· ${ms.length} ${pl(ms.length, 'materia', 'materias')} · ${d.eq.length} en el equipo</span></p></div>
+      <p class="sa-lid">${d.ls.length ? d.ls.map(l => `${retrato(l, 'mini')}<b>${esc(nc(l))}</b>`).join('') + `<span>· ${pl(d.ls.length, 'Líder', 'Líderes')} de academia</span>` : '<span class="falta">Sin líder asignado</span>'}<span>· ${ms.length} ${pl(ms.length, 'materia', 'materias')} · ${d.eq.length} en el equipo</span></p></div>
     <ul class="sa-ind"><li id="sa-con" hidden></li>${ms.length ? `<li>${completas} de ${ms.length} fichas completas</li>` : ''}${abiertos.length ? `<li><i class="${vencidos ? 'r' : ''}"></i>${abiertos.length} ${pl(abiertos.length, 'acuerdo abierto', 'acuerdos abiertos')}${vencidos ? ` · ${vencidos} ${pl(vencidos, 'vencido', 'vencidos')}` : ''}</li>` : ''}</ul></header>
   ${TRANSICION && a.lectura ? `<p class="lectura-a">${esc(a.lectura)}</p>` : ''}
   ${banda}
@@ -1621,7 +1622,7 @@ function vRevista() {
   pg('neg', todo ? `${r('Capítulo')}<div class="rv-c ama">${rvT(String(nCap + 1).padStart(2, '0'), '')}</div>` : portada, null);
   pg('', `${r('Academia')}${rvT(...(a.nombre.length > 16 ? revParte(a.nombre) : [a.nombre, '']))}<div class="rv-firma">${ls.length ? `<div class="rv-lfs">${ls.map(n => retrato(n, 'rv-lf')).join('')}</div>` : ''}<b>${ls.length ? esc(ls.join(' y ')) : 'Sin líder asignado'}</b><span>${ls.length > 1 ? 'Líderes' : 'Líder'} de academia · ${mes}</span></div>`, null);
   /* quiénes somos */
-  pg('', `${rvT('Quiénes', 'somos')}<ul class="rv-gente ${gente.length > 8 ? 'dos' : ''}">${gente.map(n => `<li>${retrato(n, 'rv-lf')}<span><b>${esc(n)}</b>${ls.some(l => mismoNombre(l, n)) ? '<i>Lidera</i>' : ''}</span></li>`).join('') || '<li><span>Sin profesores asignados.</span></li>'}</ul>`, a.nombre);
+  pg('', `${rvT('Quiénes', 'somos')}<ul class="rv-gente ${gente.length > 8 ? 'dos' : ''}">${gente.map(n => `<li>${retrato(n, 'rv-lf')}<span><b>${esc(nc(n))}</b>${ls.some(l => mismoNombre(l, n)) ? '<i>Lidera</i>' : ''}</span></li>`).join('') || '<li><span>Sin profesores asignados.</span></li>'}</ul>`, a.nombre);
   pg('', `${r('Materias y quién las imparte')}<ul class="rv-lista ${ms.length > 6 ? 'dos' : ''}">${ms.map(m => { const ps = imparten(m.clave); return `<li><b>${esc(temaDe(m.clave) || m.nombre)}</b><span>${temaDe(m.clave) ? esc(m.nombre) + ' · ' : ''}${ps.length ? esc(ps.map(p => p.nombre || p.correo).join(', ')) : 'Sin profesor asignado'}</span></li>`; }).join('') || '<li><span>Esta academia no abre materias este semestre.</span></li>'}</ul>`, 'Quiénes somos');
   /* un pliego por materia */
   ms.forEach((m, i) => {
@@ -1639,7 +1640,7 @@ function vRevista() {
       const grupos = ps.length ? [...ps.map(x => [nomProf(x), todos.filter(e => ejDe(e, x))]), ['', todos.filter(e => !ps.some(x => ejDe(e, x)))]] : [['', todos]];
       grupos.filter(g => g[1].length).forEach(([quien, es]) => {
         const izq = es.length > 1 ? es.slice(0, 1) : [], der = es.length > 1 ? es.slice(1, 5) : es, mas = es.length - der.length - izq.length;   // con varios, el primero abre el pliego bajo el título
-        pg('', `${r(esc(m.nombre))}${rvT('Parcial ' + pa, '')}${izq.length ? rejilla(izq) : ''}<p class="rv-x ${izq.length ? '' : 'abajo'}">${quien ? `<b>${esc(quien)}</b><br>` : ''}<span class="gris">${es.length} ${es.length === 1 ? 'trabajo' : 'trabajos'} en este parcial${mas > 0 ? `. Aquí se ven ${es.length - mas}; el resto está en Trabajos de alumnos` : ''}.</span></p>`, a.nombre);
+        pg('', `${r(esc(m.nombre))}${rvT('Parcial ' + pa, '')}${izq.length ? rejilla(izq) : ''}<p class="rv-x ${izq.length ? '' : 'abajo'}">${quien ? `<b>${esc(nc(quien))}</b><br>` : ''}<span class="gris">${es.length} ${es.length === 1 ? 'trabajo' : 'trabajos'} en este parcial${mas > 0 ? `. Aquí se ven ${es.length - mas}; el resto está en Trabajos de alumnos` : ''}.</span></p>`, a.nombre);
         pg('', rejilla(der), `${quien || m.nombre} · P${pa}`); }); });
   });
   /* lo que vimos */
@@ -1666,7 +1667,7 @@ function vRevista() {
   if (todo) { const acu = S.juntas.flatMap(j => j.acuerdos);
     P.unshift(hoja('neg', portada, null),
       hoja('', `${r('Programa')}${rvT('Diseño', 'Gráfico')}<div class="rv-firma"><b>Memoria completa del semestre</b><span>${acads.length} academias · ${mes}</span></div>`, null),
-      hoja('', `${r('Contenido')}<ul class="rv-lista ${acads.length > 6 ? 'dos' : ''} rv-cont">${acads.map((x, i) => { const ls = lideresDe(x); return `<li role="link" tabindex="0" onclick="revSalta(${inicio[i]})" onkeydown="if(event.key==='Enter')revSalta(${inicio[i]})"><b>${String(i + 1).padStart(2, '0')} · ${esc(x.nombre)}</b><span>${ls.length ? esc(ls.join(' y ')) : 'Sin líder asignado'}</span></li>`; }).join('')}</ul>`, 'Memoria completa', 3),
+      hoja('', `${r('Contenido')}<ul class="rv-lista ${acads.length > 6 ? 'dos' : ''} rv-cont">${acads.map((x, i) => { const ls = lideresDe(x); return `<li role="link" tabindex="0" onclick="revSalta(${inicio[i]})" onkeydown="if(event.key==='Enter')revSalta(${inicio[i]})"><b>${String(i + 1).padStart(2, '0')} · ${esc(x.nombre)}</b><span>${ls.length ? esc(ls.map(nc).join(' y ')) : 'Sin líder asignado'}</span></li>`; }).join('')}</ul>`, 'Memoria completa', 3),
       hoja('', `${r('Competencias del plan LDG 2021')}<ul class="rv-lista">${COMPETENCIAS.map(c => { const n = acu.filter(k => k.competencia === c.n).length; return `<li><b>${c.n} · ${esc(c.corto)}</b><span>${n ? n + (n === 1 ? ' acuerdo le abona' : ' acuerdos le abonan') : 'Sin acuerdos todavía'}</span></li>`; }).join('')}</ul>`, 'A qué abonan los acuerdos', 4)); }
   const pl = []; for (let i = 0; i < P.length; i += 2) pl.push(P[i] + P[i + 1]);
   revPag = Math.max(0, Math.min(revPag, pl.length - 1));
@@ -1747,11 +1748,11 @@ function vAcademias() {
       const en = [...lid, ...academiasDe(p.id).map(i => A[i]?.nombre || String(i))], n = norm(p.nombre + ' ' + p.correo);
       return `<li class="tarjeta-p ${p.id === selProf ? 'elegida' : ''}" data-prof="${p.id}" data-de="" data-mueve data-n="${esc(n)}" ${qp && !n.includes(qp) ? 'hidden' : ''}>
         <span class="asa" aria-hidden="true"></span>${retrato(p.nombre, 'mini')}
-        <button type="button" class="elige" aria-pressed="${p.id === selProf}" onclick="elegirProf(${p.id})"><b>${esc(p.nombre)}</b><span class="clave ${en.length ? '' : 'falta'}">${en.length ? en.map(esc).join(' · ') : 'Sin academia'}</span></button>
+        <button type="button" class="elige" aria-pressed="${p.id === selProf}" onclick="elegirProf(${p.id})"><b>${esc(nc(p.nombre))}</b><span class="clave ${en.length ? '' : 'falta'}">${en.length ? en.map(esc).join(' · ') : 'Sin academia'}</span></button>
         ${dir && p.id === selProf ? `<span class="acciones-p"><label class="boton-foto">${p.foto ? 'Cambiar foto' : 'Subir foto'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="setFoto(${p.id},this)"></label>${p.foto ? `<button type="button" class="suave mini" onclick="quitarFoto(${p.id})">Quitar foto</button>` : ''}<button type="button" class="suave mini" onclick="bajaProfesor(${p.id})">Dar de baja</button></span>` : ''}
         ${puedeEtqProf(p.id) && (p.id === selProf || etqDeProf(p.id).length) ? `<div class="etq-p">${chipsProf(p.id, p.id === selProf)}</div>` : ''}</li>`; }).join('')}</ul>`
       : `<p class="gris chico">Aún no hay profesores dados de alta.</p>${dir && semilla().length ? `<button type="button" class="suave" onclick="sembrar()">Traer los ${semilla().length} nombres ya capturados</button>` : ''}`}
-    <p class="chico pista-p ${elegido ? '' : 'gris'}">${elegido ? `Elegiste a <b>${esc(elegido.nombre)}</b>. Pulsa «Poner aquí» en una academia.` : (profes().length ? 'Arrastra una tarjeta a una academia, o elígela y pulsa «Poner aquí».' : '')}</p>`;
+    <p class="chico pista-p ${elegido ? '' : 'gris'}">${elegido ? `Elegiste a <b>${esc(nc(elegido.nombre))}</b>. Pulsa «Poner aquí» en una academia.` : (profes().length ? 'Arrastra una tarjeta a una academia, o elígela y pulsa «Poner aquí».' : '')}</p>`;
 
   const listaMat = () => {
     const ms = mats(planMatriz), sin = ms.filter(m => academiaDe(m) == null).length;
@@ -1786,13 +1787,13 @@ function vAcademias() {
       <h2><a class="pa" href="#academia-${a.id}">${esc(a.nombre)}</a></h2>
       <span class="at-r">${ls.length > 1 ? 'Líderes' : 'Líder'}</span>
       <div class="lideres" ${admin ? `data-lider="${a.id}"` : ''}>
-        ${ls.length ? ls.map((l, i) => `<span class="lider-n">${esc(l)}${admin ? `<button type="button" class="x" aria-label="Quitar a ${esc(l)} como líder de ${esc(a.nombre)}" onclick="quitarLider(${a.id},${i})">×</button>` : ''}</span>`).join('') : `<span class="gris chico">Sin líder</span>`}
+        ${ls.length ? ls.map((l, i) => `<span class="lider-n">${esc(nc(l))}${admin ? `<button type="button" class="x" aria-label="Quitar a ${esc(l)} como líder de ${esc(a.nombre)}" onclick="quitarLider(${a.id},${i})">×</button>` : ''}</span>`).join('') : `<span class="gris chico">Sin líder</span>`}
         ${admin ? `<span class="hueco-l">${ls.length ? 'Suelta aquí otro líder' : 'Suelta aquí al líder'}</span>` : ''}
         ${admin && profes().length ? `<select class="mas-lider" aria-label="${ls.length ? 'Agregar otro líder a' : 'Elegir líder de'} ${esc(a.nombre)}" onchange="if(this.value)ponerLider(${a.id},+this.value)"><option value="">${ls.length ? '+ Otro líder' : '+ Elegir líder'}</option>${[...profes()].sort(porNombre).filter(p => !ls.some(l => mismoNombre(l, p.nombre) || norm(l) === norm(p.nombre))).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>` : ''}
       </div>
       ${admin && elegido ? `<button type="button" class="suave mini pon-l" onclick="ponerLider(${a.id},${elegido.id})">Hacer líder</button>` : ''}
       ${eq.length || puede ? `<span class="at-r rot-c">Equipo <b>${eq.length}</b></span>` : ''}
-      ${eq.length ? `<ul class="equipo">${eq.map(p => `<li class="chip-p" data-prof="${p.id}" data-de="${a.id}" ${puede ? 'data-mueve' : ''} title="${esc(p.correo)}">${puede ? '<span class="asa" aria-hidden="true"></span>' : ''}${retrato(p.nombre, 'mini')}<span>${esc(p.nombre)}</span>${puede ? `<button type="button" class="x" aria-label="Quitar a ${esc(p.nombre)} de ${esc(a.nombre)}" onclick="quitarProfesor(${p.id},${a.id})">×</button>` : ''}</li>`).join('')}</ul>`
+      ${eq.length ? `<ul class="equipo">${eq.map(p => `<li class="chip-p" data-prof="${p.id}" data-de="${a.id}" ${puede ? 'data-mueve' : ''} title="${esc(p.correo)}">${puede ? '<span class="asa" aria-hidden="true"></span>' : ''}${retrato(p.nombre, 'mini')}<span>${esc(nc(p.nombre))}</span>${puede ? `<button type="button" class="x" aria-label="Quitar a ${esc(p.nombre)} de ${esc(a.nombre)}" onclick="quitarProfesor(${p.id},${a.id})">×</button>` : ''}</li>`).join('')}</ul>`
         : ''}
       ${puede && !eq.length ? '<p class="hueco">Suelta aquí a un profesor</p>' : ''}
       ${puede && elegido && !dentro ? `<button type="button" class="pon" onclick="ponerProfesor(${elegido.id},${a.id})">Poner aquí</button>` : ''}
@@ -2061,7 +2062,7 @@ function vPef() {
   const lugar = (p, [campo, rot]) => { const x = profDe(p[campo]), libres = [...profes()].sort(porNombre).filter(q => !LUGARES.some(([c]) => p[c] === q.id));
     return `<div class="lugar ${x ? 'lleno' : ''}" ${dir ? `data-slot="${campo}" data-pef="${p.id}"` : ''}>
       <span class="at-r">${rot}</span>
-      ${x ? `<span class="lugar-p">${retrato(x.nombre, 'mini')}<b title="${esc(x.nombre)}">${esc(x.nombre)}</b>${dir ? `<button type="button" class="x" aria-label="Quitar a ${esc(x.nombre)} como ${rot.toLowerCase()} de ${esc(p.titulo)}" onclick="asignarPef(${p.id},'${campo}',null)">×</button>` : ''}</span>`
+      ${x ? `<span class="lugar-p">${retrato(x.nombre, 'mini')}<b title="${esc(x.nombre)}">${esc(nc(x.nombre))}</b>${dir ? `<button type="button" class="x" aria-label="Quitar a ${esc(x.nombre)} como ${rot.toLowerCase()} de ${esc(p.titulo)}" onclick="asignarPef(${p.id},'${campo}',null)">×</button>` : ''}</span>`
         : dir && profes().length ? `<select class="mas-lider" aria-label="Asignar ${rot.toLowerCase()} a ${esc(p.titulo)}" onchange="if(this.value)asignarPef(${p.id},'${campo}',+this.value)"><option value="">Asignar ${rot.toLowerCase()}…</option>${libres.map(q => `<option value="${q.id}">${esc(q.nombre)}</option>`).join('')}</select>`
         : '<span class="at-0 falta">Sin asignar</span>'}
     </div>`; };
@@ -2081,7 +2082,7 @@ function vPef() {
     ${profes().length > 6 ? `<input class="busca-p" type="search" placeholder="Buscar profesor" aria-label="Buscar profesor" value="${esc(buscaPef)}" oninput="buscaPef=this.value;filtraBanco('prof',this.value)">` : ''}
     ${profes().length ? `<ul class="lista-p">${[...profes()].sort(porNombre).map(x => { const c = carga(x.id), n = norm(x.nombre + ' ' + x.correo);
       return `<li class="tarjeta-p" data-prof="${x.id}" data-de="" data-mueve data-n="${esc(n)}" ${q && !n.includes(q) ? 'hidden' : ''}><span class="asa" aria-hidden="true"></span>${retrato(x.nombre, 'mini')}
-        <span class="elige"><b>${esc(x.nombre)}</b><span class="clave ${c.a + c.s ? '' : 'gris'}">${c.a + c.s ? `${c.a} ${c.a === 1 ? 'asesoría' : 'asesorías'} · ${c.s} como sinodal` : 'Sin proyectos'}</span></span></li>`; }).join('')}</ul>
+        <span class="elige"><b>${esc(nc(x.nombre))}</b><span class="clave ${c.a + c.s ? '' : 'gris'}">${c.a + c.s ? `${c.a} ${c.a === 1 ? 'asesoría' : 'asesorías'} · ${c.s} como sinodal` : 'Sin proyectos'}</span></span></li>`; }).join('')}</ul>
       <p class="chico gris pista-p">Arrastra a un profesor al lugar de asesor o sinodal, o elígelo en el lugar vacío del proyecto.</p>`
       : '<p class="gris chico">El banco de profesores está vacío. Dalos de alta en Academias → Tablero.</p>'}
   </section>`;
@@ -2555,7 +2556,7 @@ function tarjetaAct(a) {
       <h2>${esc(a.titulo)}</h2>
       <dl class="act-d">
         ${a.lugar ? `<div><dt>${a.tipo === 'viaje' ? 'Destino' : 'Dónde'}</dt><dd>${esc(a.lugar)}</dd></div>` : ''}
-        ${profesDeAct(a).length ? `<div><dt>${profesDeAct(a).length === 1 ? 'Responsable' : 'Responsables'}</dt><dd>${profesDeAct(a).map(x => esc(x.nombre)).join(' · ')}</dd></div>` : ''}
+        ${profesDeAct(a).length ? `<div><dt>${profesDeAct(a).length === 1 ? 'Responsable' : 'Responsables'}</dt><dd>${profesDeAct(a).map(x => esc(nc(x.nombre))).join(' · ')}</dd></div>` : ''}
         ${m ? `<div><dt>Materia</dt><dd><a href="javascript:abrir('${m.clave}')">${esc(m.nombre)}</a></dd></div>` : ''}
         ${a.tipo === 'viaje' ? `<div><dt>Revalida</dt><dd>${rv ? esc(rv) : '<span class="gris">No revalida</span>'}</dd></div>` : ''}
       </dl>
@@ -2807,7 +2808,7 @@ function fichaEtq(m, edita) {
       : `<span class="etq-n">${puntos(x.nivel)}${NIVELES[x.nivel]}</span>`}</li>`).join('')}</ul>` : '<p class="gris">Sin etiquetas</p>'}
     ${edita ? `<form class="alta corta" data-f="etq" onsubmit="addEtqMateria(event)"><input type="text" name="etiqueta" required list="etq-lm" placeholder="Etiqueta, p. ej. Conceptualización" aria-label="Etiqueta" autocomplete="off"><select name="nivel" aria-label="Nivel">${[1, 2, 3].map(k => `<option value="${k}">${k} · ${NIVELES[k]}</option>`).join('')}</select><button class="suave">Agregar</button></form>${listaEtq('etq-lm')}` : ''}
     <p class="chico gris" style="margin-top:8px">Niveles: 1 introduce · 2 desarrolla · 3 domina.</p>
-    ${edita && es.length ? `<h3>Profesores que aplican</h3>${aplican.length ? `<ul class="filas-p">${aplican.map(o => `<li class="persona">${retrato(o.p.nombre, 'mini')}<span><b>${esc(o.p.nombre)}</b><span class="clave">${o.c.length} de ${es.length} · ${o.c.map(x => esc(x.e.nombre)).join(', ')}</span></span></li>`).join('')}</ul>` : '<p class="gris">Ningún profesor tiene estas etiquetas todavía.</p>'}` : ''}`;
+    ${edita && es.length ? `<h3>Profesores que aplican</h3>${aplican.length ? `<ul class="filas-p">${aplican.map(o => `<li class="persona">${retrato(o.p.nombre, 'mini')}<span><b>${esc(nc(o.p.nombre))}</b><span class="clave">${o.c.length} de ${es.length} · ${o.c.map(x => esc(x.e.nombre)).join(', ')}</span></span></li>`).join('')}</ul>` : '<p class="gris">Ningún profesor tiene estas etiquetas todavía.</p>'}` : ''}`;
 }
 /* Progresión: qué trae ya el alumno al terminar cada semestre. Sale sola de las etiquetas: por cada una,
    el nivel más alto alcanzado hasta ese semestre. Relleno = sube en ese semestre; contorno = ya lo traía.
@@ -2902,7 +2903,7 @@ function vPremios() {
   const con = porProf.filter(o => o.ps.length), sin = porProf.filter(o => !o.ps.length), sueltos = deAnio.filter(p => !profesDePremio(p).length);
   const panel = () => `<section class="ats prem-panel" aria-label="Premios por profesor">
       ${con.map(o => `<article class="at">
-        <div class="prem-cab">${retrato(o.x.nombre, 'mini')}<h2>${esc(o.x.nombre)}</h2><span class="prem-n">${o.ps.length}</span></div>
+        <div class="prem-cab">${retrato(o.x.nombre, 'mini')}<h2>${esc(nc(o.x.nombre))}</h2><span class="prem-n">${o.ps.length}</span></div>
         <ul class="prem-l">${o.ps.map(renglon).join('')}</ul>
         <p class="chico pef-ac"><a href="javascript:void 0" onclick="premioProf='${o.x.id}';premioVista='tabla';pintar()">Ver en tabla</a></p>
       </article>`).join('')}
@@ -3367,7 +3368,7 @@ function vJunta(j) {
       ${j.firmas.length ? `<ul class="lista firmas-l">${j.firmas.map(f => `<li>${insignia(retrato(f.nombre || f.correo || '', 'mini'))}<span>${esc(f.nombre || f.correo || '')}<span class="clave">${f.nombre ? esc(f.correo || '') + ' · ' : ''}${fecha(f.firmado_en)}</span></span></li>`).join('')}</ul>` : '<p class="gris">Nadie ha firmado</p>'}
       ${!firme && YO.rol !== 'escolares' ? `<button style="margin-top:14px" onclick="firmar()">Firmar minuta</button>` : ''}` : ''}
     <h2 style="margin-top:28px">Convocados <span class="gris">${cs.length}</span></h2>
-    ${cs.length ? `<ul class="filas">${cs.map(c => `<li data-conv="${esc(c.nombre)}" data-correo="${esc(c.correo || '')}" class="${enSala(j, c) ? 'en-sala' : ''}"><span>${esc(c.nombre)}<span class="clave">${esc(c.rol)}${c.correo && c.correo !== c.nombre ? ' · ' + esc(c.correo) : ''}</span></span><span class="chico conv-e"><i class="punto">En la sala</i>${j.cerrada ? `<span class="${firmo(j, c) ? '' : 'gris'}">${firmo(j, c) ? 'Firmó' : 'Sin firmar'}</span>` : asistio(j, c) ? '<span class="gris asis">Asistió</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="gris">Sin líder ni profesores registrados en esta academia</p>'}
+    ${cs.length ? `<ul class="filas">${cs.map(c => `<li data-conv="${esc(c.nombre)}" data-correo="${esc(c.correo || '')}" class="${enSala(j, c) ? 'en-sala' : ''}"><span>${esc(nc(c.nombre))}<span class="clave">${esc(c.rol)}${c.correo && c.correo !== c.nombre ? ' · ' + esc(c.correo) : ''}</span></span><span class="chico conv-e"><i class="punto">En la sala</i>${j.cerrada ? `<span class="${firmo(j, c) ? '' : 'gris'}">${firmo(j, c) ? 'Firmó' : 'Sin firmar'}</span>` : asistio(j, c) ? '<span class="gris asis">Asistió</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="gris">Sin líder ni profesores registrados en esta academia</p>'}
   </section></div>`;
 }
 
@@ -3398,7 +3399,7 @@ function vDictamen() {
     const c = continuidad(a.id), m21 = mats(LDG).filter(m => m.academia === a.id), mvn = mats(LDVN).filter(m => academiaDe(m) === a.id);
     const conEq = new Set(m21.map(m => eqDe(m.clave)?.a).filter(Boolean)), suma = mvn.filter(m => !conEq.has(m.clave)), n = dec.filter(x => x.academia === a.id).length;
     return `<details class="acad" ${abiertas.has(a.id) ? 'open' : ''} ontoggle="this.open?abiertas.add(${a.id}):abiertas.delete(${a.id})">
-      <summary><span><b>${a.id} ${esc(a.nombre)}</b></span><span>${esc(a.lider)}</span>
+      <summary><span><b>${a.id} ${esc(a.nombre)}</b></span><span>${esc(lideresDe(a).map(nc).join(' y '))}</span>
         <span>${c ? `<span class="unidades">${['Directa', 'Parcial', 'Sin equivalencia'].map(t => `<i class="u ${claseTipo(t)}" title="${t}"></i>`.repeat(m21.filter(m => eqDe(m.clave).tipo === t).length)).join('')}</span>` : '<span class="gris">Sin plan analítico</span>'}</span>
         <span>${barraCont(c)}</span><span class="${S.dictamen[a.id] ? '' : 'gris'}">${S.dictamen[a.id] || 'Por definir'}</span></summary>
       <div class="acad-det">
