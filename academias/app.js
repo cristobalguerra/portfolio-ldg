@@ -71,10 +71,10 @@ function traer() {
     t('profesores').order('nombre'), t('academia_profesores'), t('pef_proyectos').order('id'), t('premios').order('anio', { ascending: false }).order('id', { ascending: false }),
     t('etiquetas').order('nombre'), t('materia_etiquetas'), t('profesor_etiquetas'), t('alcances'), t('proyectos').order('id'), t('actividades').order('fecha'),
     t('usuarios').order('correo'), t('invitaciones').order('correo'),
-    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones'), t('junta_asistencia').order('entro'), t('sugerencias').order('id', { ascending: false }), t('actividad_alumnos').order('id'), t('workshop'), t('workshop_mesas')]);
+    t('pef_notas'), t('pef_puntos'), t('pef_encargos'), t('pef_bitacora').order('id'), t('pef_firmas').order('firmado_en'), t('pef_postulaciones'), t('junta_asistencia').order('entro'), t('sugerencias').order('id', { ascending: false }), t('actividad_alumnos').order('id'), t('workshop'), t('workshop_mesas'), t('oferta')]);
 }
 async function cargarRemoto() { armar(await traer()); }
-function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo, asi, sug, alu, ws, wsm]) {
+function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm, et, me, pe, al, py, ag, us, inv, evN, evP, evE, evB, evF, evPo, asi, sug, alu, ws, wsm, of]) {
   const err = [ac, ma, eq, en, ca, re].find(x => x.error);
   if (err) throw err.error;
   S = structuredClone(VACIO);
@@ -115,6 +115,7 @@ function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm,
   AGENDA_OK = !ag.error; S.actividades = AGENDA_OK ? ag.data : [];
   ALU_OK = AGENDA_OK && !!alu && !alu.error; S.actAlumnos = ALU_OK ? alu.data : [];
   WS_OK = !!ws && !ws.error && !!wsm && !wsm.error; S.workshop = WS_OK && ws.data[0] ? ws.data[0] : { fecha: null, inicio: '10:00', fin: '14:00' }; S.wsMesas = WS_OK ? wsm.data : [];
+  OF_OK = !!of && !of.error; S.oferta = OF_OK ? of.data : [];
   SUG_OK = !!sug && !sug.error; S.sugerencias = SUG_OK ? sug.data : [];
   indexar();
   /* la base solo entrega estas dos listas completas a un administrador */
@@ -1376,8 +1377,9 @@ function vAcademia(a) {
   const convoca = puedeConvocar() && (esDireccion() || esMia(a.id));
   const sig = new Date(); sig.setMinutes(0, 0, 0); sig.setHours(sig.getHours() + 1);
   const tarjeta = m => { const cp = captura(m), ok = cp.every(x => x[1]), ps = imparten(m.clave), f = cp.filter(x => !x[1]).map(x => x[0].toLowerCase());
+    if (!seAbre(m.clave)) return `<li><a class="sa-m cerrada" href="javascript:abrir('${m.clave}')"><span class="sa-m1"><span>${cv(m.clave)}${m.semestre != null ? ' · sem. ' + m.semestre : ''}</span></span><b>${esc(m.nombre)}</b><span class="sa-m3"><span>No se abre este semestre</span></span></a></li>`;
     return `<li><a class="sa-m ${ok ? '' : 'pend'}" href="javascript:abrir('${m.clave}')"><span class="sa-m1"><span>${cv(m.clave)}${m.semestre != null ? ' · sem. ' + m.semestre : ''}</span><span class="sa-pts" aria-hidden="true">${cp.map(x => `<i class="${x[1] ? 'on' : ''}"></i>`).join('')}</span></span>
-      <b>${esc(m.nombre)}</b>
+      <b>${esc(temaDe(m.clave) || m.nombre)}</b>${temaDe(m.clave) ? `<span class="sa-tema">${esc(m.nombre)}</span>` : ''}
       <span class="sa-m3">${ps.length ? retrato(ps[0].nombre || ps[0].correo, 'mini') : '<span class="retrato sin mini"></span>'}<span>${ok ? (ps.length ? esc(ps.map(p => p.nombre || p.correo).join(', ')) : 'Sin profesor asignado') : 'Falta: ' + esc(f.join(', '))}</span></span></a></li>`; };
   const banda = hoyJ ? `<section class="sa-j"><div class="sa-j1"><p class="sa-r"><i class="v"></i>Junta hoy</p><b>${esc(hoyJ.titulo)}</b><p>${hora(hoyJ.fecha)}${hoyJ.lugar ? ' · ' + esc(hoyJ.lugar) : ''} · ${hoyJ.minuta || hoyJ.acuerdos.length ? 'minuta en borrador' : 'minuta abierta'}</p></div>
       <div class="sa-vivo" id="sa-vivo" aria-live="polite"></div><a class="sa-entrar" href="javascript:irJunta(${hoyJ.id})">Entrar a la sala</a></section>`
@@ -1392,6 +1394,7 @@ function vAcademia(a) {
     <section><div class="sa-h"><h2>Materias</h2>${ms.some(m => !completa(m)) ? '<span class="sa-r">Con borde negro = falta algo</span>' : ''}<span class="sa-muro"><a href="#muro/${a.id}">Trabajos de alumnos →</a><a href="#revista/${a.id}">Memoria del semestre →</a></span></div>
       ${VER_LDVN ? `<div class="segmento" style="margin-bottom:14px">${op(LDG, 'Plan 2021', d.m21.length)}${op(LDVN, 'LDVN 2027', d.mvn.length)}</div>` : ''}
       ${ms.length ? `<ul class="sa-ms">${ms.map(tarjeta).join('')}</ul>` : '<p class="gris">Esta academia no tiene materias en este plan.</p>'}
+      ${esDireccion() && OF_OK && planAcad === LDG && ms.some(esConc) ? ofertaBloque(ms.filter(esConc)) : ''}
     </section>
     <aside>
       <section><div class="sa-h"><h2>Acuerdos abiertos <span class="gris">${abiertos.length || ''}</span></h2></div>
@@ -1420,7 +1423,22 @@ function vAcademia(a) {
 /* ---------- muro de entregables ----------
    Lo que cada materia sube por parcial, visto en tres niveles: la clase, su academia y todo el programa.
    #muro · #muro/3 · #muro/3/DX1001 */
-const matsAcad = id => mats(LDG).filter(m => academiaDe(m) === id).sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.nombre.localeCompare(b.nombre, 'es'));
+/* oferta del semestre: una materia puede no abrirse, o darse con otro tema; sin fila se abre con su nombre oficial.
+   Lo que no se abre no cuenta en el workshop, los trabajos ni la memoria de ese semestre. Solo dirección lo mueve. */
+let OF_OK = false;
+const ofertaDe = c => (S.oferta || []).find(o => o.materia === c && o.periodo === periodoActual().nombre) || null;
+const seAbre = c => { const o = ofertaDe(c); return !o || o.abierta; };
+const temaDe = c => { const o = ofertaDe(c); return o && o.abierta ? (o.tema || '').trim() : ''; };
+const esConc = m => /^SC-/.test(m.clave);
+async function setOferta(clave, campo, v) {
+  if (!esDireccion() || !OF_OK || !M[clave] || !['abierta', 'tema'].includes(campo)) return;
+  const per = periodoActual().nombre, o = ofertaDe(clave), fila = { materia: clave, periodo: per, abierta: o ? o.abierta : true, tema: o ? o.tema : '', [campo]: campo === 'abierta' ? !!v : String(v).trim().slice(0, 120) };
+  if (await guardar(sb && sb.from('oferta').upsert(fila)) === false) return pintar();
+  S.oferta = [...(S.oferta || []).filter(x => !(x.materia === clave && x.periodo === per)), fila]; if (!sb) guardar(); pintar();
+}
+const ofertaBloque = ms => `<div class="of"><p class="sa-r">Este semestre · ${esc(periodoActual().nombre)}</p><ul>${ms.map(m => { const o = ofertaDe(m.clave), ab = !o || o.abierta;
+  return `<li class="${ab ? '' : 'no'}"><label><input type="checkbox" ${ab ? 'checked' : ''} onchange="setOferta('${m.clave}','abierta',this.checked)"><span>${esc(m.nombre)}</span></label><input type="text" maxlength="120" aria-label="Tema con el que se imparte ${esc(m.nombre)}" placeholder="Se imparte como" value="${esc(o ? o.tema : '')}" ${ab ? '' : 'disabled'} onchange="setOferta('${m.clave}','tema',this.value)"></li>`; }).join('')}</ul></div>`;
+const matsAcad = id => mats(LDG).filter(m => academiaDe(m) === id && seAbre(m.clave)).sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.nombre.localeCompare(b.nombre, 'es'));
 const dePar = (c, pa) => ejemplos(c).filter(e => ejTipo(e) !== 'liga' && (e.parcial || 0) === pa);
 const muTeja = (e, c) => `<button type="button" class="mu-t" onclick="verEjemplo(${e.id},'${c}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : pdfMini(e)}</button>`;
 const muFila = (c, pa, cls = '') => { const es = dePar(c, pa); return `<div class="mu-f ${cls}">${es.length ? es.map(e => muTeja(e, c)).join('') : '<i class="mu-v" aria-hidden="true"></i>'}</div>`; };
@@ -1441,7 +1459,7 @@ function vMuro() {
     return `${miga}<header class="mu-cab"><div><p class="sa-r">Trabajos de alumnos</p><h1>${esc(a.nombre)}</h1>
       <p class="chico gris">${n} ${n === 1 ? 'trabajo' : 'trabajos'} · ${con} de ${ms.length} materias han subido</p></div>
       <div class="acciones-acad"><a class="boton suave" href="#revista/${a.id}">Memoria del semestre</a><a class="boton suave" href="#academia-${a.id}">Sala de la academia</a></div></header>
-      ${ms.length ? `<div class="mu-cols">${ms.map(x => `<article class="mu-m ${total(x.clave) ? '' : 'vacia'}"><h2><a href="#muro/${a.id}/${x.clave}">${esc(x.nombre)}</a></h2><p class="clave">${x.semestre != null ? 'Semestre ' + x.semestre : ''}</p>
+      ${ms.length ? `<div class="mu-cols">${ms.map(x => `<article class="mu-m ${total(x.clave) ? '' : 'vacia'}"><h2><a href="#muro/${a.id}/${x.clave}">${esc(temaDe(x.clave) || x.nombre)}</a></h2><p class="clave">${x.semestre != null ? 'Semestre ' + x.semestre : ''}</p>
         ${pars(x.clave).map(pa => `<p class="mu-p">P${pa}</p>${muFila(x.clave, pa)}`).join('')}</article>`).join('')}</div>` : '<p class="gris">Esta academia no tiene materias.</p>'}`;
   }
   const n = mats(LDG).reduce((t, x) => t + total(x.clave), 0);
@@ -1486,11 +1504,11 @@ function vRevista() {
   pg('', `${r('Academia')}${rvT(...(a.nombre.length > 16 ? revParte(a.nombre) : [a.nombre, '']))}<div class="rv-firma">${ls.length ? `<div class="rv-lfs">${ls.map(n => retrato(n, 'rv-lf')).join('')}</div>` : ''}<b>${ls.length ? esc(ls.join(' y ')) : 'Sin líder asignado'}</b><span>${ls.length > 1 ? 'Líderes' : 'Líder'} de academia · ${mes}</span></div>`, null);
   /* quiénes somos */
   pg('', `${rvT('Quiénes', 'somos')}<ul class="rv-gente ${gente.length > 8 ? 'dos' : ''}">${gente.map(n => `<li>${retrato(n, 'rv-lf')}<span><b>${esc(n)}</b>${ls.some(l => mismoNombre(l, n)) ? '<i>Lidera</i>' : ''}</span></li>`).join('') || '<li><span>Sin profesores asignados.</span></li>'}</ul>`, a.nombre);
-  pg('', `${r('Materias y quién las imparte')}<ul class="rv-lista ${ms.length > 6 ? 'dos' : ''}">${ms.map(m => { const ps = imparten(m.clave); return `<li><b>${esc(m.nombre)}</b><span>${ps.length ? esc(ps.map(p => p.nombre || p.correo).join(', ')) : 'Sin profesor asignado'}</span></li>`; }).join('') || '<li><span>Esta academia no tiene materias.</span></li>'}</ul>`, 'Quiénes somos');
+  pg('', `${r('Materias y quién las imparte')}<ul class="rv-lista ${ms.length > 6 ? 'dos' : ''}">${ms.map(m => { const ps = imparten(m.clave); return `<li><b>${esc(temaDe(m.clave) || m.nombre)}</b><span>${temaDe(m.clave) ? esc(m.nombre) + ' · ' : ''}${ps.length ? esc(ps.map(p => p.nombre || p.correo).join(', ')) : 'Sin profesor asignado'}</span></li>`; }).join('') || '<li><span>Esta academia no abre materias este semestre.</span></li>'}</ul>`, 'Quiénes somos');
   /* un pliego por materia */
   ms.forEach((m, i) => {
     const im = trab(m.clave).find(e => ejTipo(e) === 'imagen') || trab(m.clave)[0];   // si solo hay PDF, abre con su primera página
-    pg('', `${r(`${String(i + 1).padStart(2, '0')}${m.semestre != null ? ' · Semestre ' + m.semestre : ''}`)}${rvT(...revParte(m.nombre))}
+    pg('', `${r(`${String(i + 1).padStart(2, '0')}${m.semestre != null ? ' · Semestre ' + m.semestre : ''}${temaDe(m.clave) ? ' · ' + esc(m.nombre) : ''}`)}${rvT(...revParte(temaDe(m.clave) || m.nombre))}
       ${m.objetivo ? `<p class="rv-x corta">${esc(m.objetivo)}</p>` : ''}
       <div class="rv-img">${im ? (ejTipo(im) === 'imagen' ? `<img src="${esc(ejUrl(im))}" alt="${esc(im.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : pdfMini(im)) : '<span>Aún sin trabajos</span>'}</div>`, a.nombre);
     pg('', `<div class="rv-pars">${pars(m.clave).map(pa => { const es = dePar(m.clave, pa).slice(0, 4);
