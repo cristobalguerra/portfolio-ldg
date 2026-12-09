@@ -289,12 +289,35 @@ function wsMateria(m) {
 }
 const wsHM = t => { const [h, mi] = String(t || '0:0').split(':').map(Number); return h * 60 + (mi || 0); };
 /* lo que le falta a una materia, en palabras: sale al pasar el cursor y lo leen los lectores de pantalla */
-const wsFalta = y => { const f = [];
+const wsFalta = y => { const f = [], pp = y.pa.filter((k, i) => y.celdas[i].some(c => !c.ok));
   if (!y.plan) f.push('plan de clase'); if (!y.ent) f.push('entregables');
-  y.celdas.forEach((g, k) => { const n = g.filter(c => !c.ok); if (n.length) f.push(`parcial ${y.pa[k]}${n[0].quien ? ' de ' + n.map(c => c.quien.split(' ')[0]).join(', ') : ''}`); });
+  if (pp.length) f.push(`trabajos de parcial ${pp.join(', ').replace(/, (\d)$/, ' y $1')}`);
   return f.length ? 'Falta: ' + f.join(' · ') : 'Completa'; };
-const WS_AB = new Set();   // mesas abiertas: se recuerdan entre repintados
-const wsAbre = (id, si) => { si ? WS_AB.add(id) : WS_AB.delete(id); };
+/* nombre corto para proyectar: nombre de pila y primer apellido */
+const wsCorto = n => { const w = n.trim().split(/\s+/), part = x => /^(de|del|la|las|los|y)$/i.test(x || '');
+  if (w.length <= 3) return w.join(' ');   // con tres palabras no se sabe cuál es el apellido: va completo
+  let i = w.length >= 4 && !part(w[1]) ? 2 : 1, ap = [w[i]];
+  while (part(w[i]) && w[i + 1]) ap.push(w[++i]);
+  return w[0] + ' ' + ap.join(' '); };
+/* tres estados de pantalla: una mesa abierta en grande, el tablero proyectado en el salón y un profesor que se está arrastrando */
+let WS_FOCO = null, WS_ENTRA = false, WS_PROY = false, wsArr = null, wsDe = null;
+function wsFoco(id) { WS_FOCO = id; WS_ENTRA = id != null; pintar(); WS_ENTRA = false; if (id != null) document.querySelector('.ws-foco .ws-x')?.focus(); }
+function wsProyecta(si) { WS_PROY = si; WS_FOCO = null; WS_ENTRA = si;
+  if (si) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.();
+  pintar(); WS_ENTRA = false; }
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && WS_PROY) { WS_PROY = false; pintar(); } });
+window.addEventListener('hashchange', () => { WS_FOCO = null; if (WS_PROY) wsProyecta(false); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape' || sel || !D || vista() !== 'workshop') return; if (WS_FOCO != null) wsFoco(null); else if (WS_PROY) wsProyecta(false); });
+/* arrastrar: se toma una cara y se suelta en otra mesa; solo el administrador, y en pantallas táctiles queda «Añadir profesor» */
+const wsLimpia = () => { wsArr = wsDe = null; document.body.classList.remove('ws-arrastra'); document.querySelectorAll('.ws-mesa.suelta').forEach(x => x.classList.remove('suelta')); };
+document.addEventListener('dragstart', e => { const li = e.target.closest?.('[data-wsp]'); if (!li) return;
+  wsArr = +li.dataset.wsp; wsDe = li.dataset.de ? +li.dataset.de : null; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', li.title || ''); document.body.classList.add('ws-arrastra'); });
+document.addEventListener('dragover', e => { if (wsArr == null) return; const m = e.target.closest?.('[data-wsm]');
+  document.querySelectorAll('.ws-mesa.suelta').forEach(x => x !== m && x.classList.remove('suelta'));
+  if (!m || +m.dataset.wsm === wsDe) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; m.classList.add('suelta'); });
+document.addEventListener('drop', e => { if (wsArr == null) return; const m = e.target.closest?.('[data-wsm]'), pid = wsArr, de = wsDe; wsLimpia();
+  if (!m || +m.dataset.wsm === de) return; e.preventDefault(); setMesa(pid, +m.dataset.wsm); });
+document.addEventListener('dragend', wsLimpia);
 function vWorkshop() {
   const w = S.workshop || {}, dir = esDireccion() && WS_OK, as = wsAcads(), yo = miProfesor();
   const gente = profes().map(p => ({ p, mesa: wsMesaDe(p), da: mats(LDG).some(m => wsDa(p, m.clave)) })).filter(x => x.mesa != null || x.da);
@@ -305,30 +328,43 @@ function vWorkshop() {
   const fin = wsHM(w.fin || '14:00'), ahora = new Date(), hoy = hoyISO(), esHoy = w.fecha === hoy, min = ahora.getHours() * 60 + ahora.getMinutes();
   const falta = w.fecha ? Math.round((new Date(w.fecha + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 864e5) : null;
   const cuando = !w.fecha ? '' : esHoy ? ' · Hoy' : falta > 0 ? ` · Faltan ${falta} ${falta === 1 ? 'día' : 'días'}` : '';
-  const horario = WS_BLOQUES.map(([h, t], i) => { const a = wsHM(h), b = i + 1 < WS_BLOQUES.length ? wsHM(WS_BLOQUES[i + 1][0]) : fin;
-    return `<li class="${esHoy && min >= a && min < b ? 'on' : ''}"><b>${h}</b> ${t}</li>`; }).join('');
-  const cara = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${yo && yo.id === p.id ? 'yo' : ''}" title="${esc(p.nombre)}${a && wsLidera(p, a) ? ' · líder' : ''}">${retrato(p.nombre, 'mini')}</li>`;
-  const nombre = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''}">${esc(p.nombre)}${a && wsLidera(p, a) ? ' <small>líder</small>' : ''}</li>`;
+  const horario = `<ol class="ws-hora" aria-label="Horario">${WS_BLOQUES.map(([h, t], i) => { const a = wsHM(h), b = i + 1 < WS_BLOQUES.length ? wsHM(WS_BLOQUES[i + 1][0]) : fin;
+    return `<li class="${esHoy && min >= a && min < b ? 'on' : ''}"><b>${h}</b> ${t}</li>`; }).join('')}<li><b>${w.fin || '14:00'}</b> Fin</li></ol>`;
+  const total = `<div class="ws-total"><div class="ws-barra g" role="img" aria-label="Avance general: ${PCT} por ciento"><i style="width:${PCT}%"></i></div><span class="ws-pct">${PCT}%</span></div>`;
+  const toma = (p, a) => (dir && !WS_PROY ? `draggable="true" data-wsp="${p.id}" data-de="${a ? a.id : ''}"` : '');
+  const cara = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${yo && yo.id === p.id ? 'yo' : ''}" ${toma(p, a)} title="${esc(p.nombre)}${a && wsLidera(p, a) ? ' · líder' : ''}">${retrato(p.nombre, 'mini')}</li>`;
+  const ficha = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''}" ${a ? '' : toma(p, null)} title="${esc(p.nombre)}">${retrato(p.nombre, 'mini')}<span>${esc(p.nombre)}${a && wsLidera(p, a) ? ' <small>líder</small>' : ''}</span></li>`;
   const sienta = a => (!dir ? '' : `<select class="ws-sienta" aria-label="Añadir profesor a ${esc(a.nombre)}" onchange="if(this.value)setMesa(+this.value,${a.id})"><option value="">+ Añadir profesor</option>${gente.filter(g => g.mesa !== a.id).map(g => g.p).sort(porNombre).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>`);
   const fila = y => { const pc = Math.round(100 * y.hechos / y.total), f = wsFalta(y);
-    return `<li class="${y.hechos === y.total ? 'lista' : ''}"><button type="button" class="ws-mat" onclick="abrir('${y.m.clave}')" title="${esc(f)}"><span class="ws-mn">${esc(y.m.nombre)}</span><span class="ws-mini" role="img" aria-label="${esc(f)}"><i style="width:${pc}%"></i></span></button></li>`; };
-  const mesa = x => { const mia = yo && x.gente.some(p => p.id === yo.id);
-    return `<article class="ws-mesa ${mia ? 'mia' : ''} ${x.pct === 100 ? 'lista' : ''}">
-      <header><h2><a href="#academia-${x.a.id}">${esc(x.a.nombre)}</a></h2><span class="ws-pct">${x.pct}%</span></header>
+    return `<li class="${y.hechos === y.total ? 'lista' : ''}"><button type="button" class="ws-mat" onclick="abrir('${y.m.clave}')"><span class="ws-mn">${esc(y.m.nombre)}<small>${esc(f)}</small></span><span class="ws-mini" role="img" aria-label="${pc} por ciento"><i style="width:${pc}%"></i></span></button></li>`; };
+  const esMia = x => !!yo && x.gente.some(p => p.id === yo.id);
+  /* proyectado: lo mismo, en grande y sin nada que tocar, para que cada quien encuentre su mesa desde su lugar */
+  if (WS_PROY) return `<div class="ws-proy ${WS_ENTRA ? 'entra' : ''}"><header><div><p class="sa-r">Workshop de academias</p><h1>${w.fecha ? dia(w.fecha) : 'Workshop'}</h1></div>${horario}
+        <b class="ws-reloj">${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}</b><button type="button" class="boton suave" onclick="wsProyecta(false)">Salir</button></header>
+      ${total}
+      <div class="ws-mesas">${mesas.map(x => `<article class="ws-mesa ${x.pct === 100 ? 'lista' : ''}"><header><h2>${esc(x.a.nombre)}</h2><span class="ws-pct">${x.pct}%</span></header>
+        <div class="ws-barra g" role="img" aria-label="Avance: ${x.pct} por ciento"><i style="width:${x.pct}%"></i></div>
+        <ul class="ws-caras">${x.gente.map(p => cara(p, x.a)).join('')}</ul>
+        <p class="ws-quien">${x.gente.map(p => esc(wsCorto(p.nombre))).join(' · ')}</p></article>`).join('')}</div></div>`;
+  const mesa = x => `<article class="ws-mesa ${esMia(x) ? 'mia' : ''} ${x.pct === 100 ? 'lista' : ''}" data-wsm="${x.a.id}" tabindex="0" role="button" aria-label="Abrir la mesa de ${esc(x.a.nombre)}" onclick="wsFoco(${x.a.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();wsFoco(${x.a.id})}">
+      <header><h2>${esc(x.a.nombre)}</h2><span class="ws-pct">${x.pct}%</span></header>
       <div class="ws-barra" role="img" aria-label="Avance: ${x.pct} por ciento"><i style="width:${x.pct}%"></i></div>
       <ul class="ws-caras">${x.gente.length ? x.gente.map(p => cara(p, x.a)).join('') : '<li class="vacia">Sin profesores todavía</li>'}</ul>
-      <details ${WS_AB.has(x.a.id) ? 'open' : ''} ontoggle="wsAbre(${x.a.id},this.open)"><summary>Profesores y materias</summary>
-        <ul class="ws-nombres">${x.gente.map(p => nombre(p, x.a)).join('')}</ul>${sienta(x.a)}
-        <ul class="ws-mats">${x.ms.length ? x.ms.map(fila).join('') : '<li class="gris chico">Esta academia no tiene materias.</li>'}</ul>
-      </details>
-    </article>`; };
+    </article>`;
+  const f = WS_FOCO != null ? mesas.find(x => x.a.id === WS_FOCO) : null;
+  const foco = !f ? '' : `<div class="ws-velo" onclick="wsFoco(null)"></div>
+    <section class="ws-foco ${WS_ENTRA ? 'entra' : ''}" role="dialog" aria-modal="true" aria-label="Mesa de ${esc(f.a.nombre)}">
+      <header><div><h2>${esc(f.a.nombre)}</h2><a class="chico" href="#academia-${f.a.id}">Ver la academia</a></div><span class="ws-pct">${f.pct}%</span><button type="button" class="ws-x" onclick="wsFoco(null)" aria-label="Cerrar">×</button></header>
+      <div class="ws-barra g" role="img" aria-label="Avance: ${f.pct} por ciento"><i style="width:${f.pct}%"></i></div>
+      <div class="ws-foco-c"><div><h3>Profesores</h3><ul class="ws-gente">${f.gente.length ? f.gente.map(p => ficha(p, f.a)).join('') : '<li class="vacia">Sin profesores todavía</li>'}</ul>${sienta(f.a)}</div>
+        <div><h3>Materias</h3><ul class="ws-mats">${f.ms.length ? f.ms.map(fila).join('') : '<li class="gris chico">Esta academia no tiene materias.</li>'}</ul></div></div>
+    </section>`;
   return `<header class="mu-cab ws-cab"><div><p class="sa-r">Workshop de academias${cuando}</p><h1>${w.fecha ? dia(w.fecha) : 'Workshop'}</h1></div>
-      <div class="acciones-acad">${dir ? `<label class="ws-fecha"><span>Fecha</span><input type="date" value="${esc(w.fecha || '')}" onchange="setWorkshop('fecha',this.value)"></label>` : ''}<a class="boton suave" href="#muro">Ver los trabajos</a></div></header>
+      <div class="acciones-acad">${dir ? `<label class="ws-fecha"><span>Fecha</span><input type="date" value="${esc(w.fecha || '')}" onchange="setWorkshop('fecha',this.value)"></label>` : ''}<a class="boton suave" href="#muro">Ver los trabajos</a><button type="button" class="boton" onclick="wsProyecta(true)">Proyectar</button></div></header>
     ${!WS_OK ? '<p class="nota-p">El workshop todavía no está activado en la base.</p>' : ''}
-    <ol class="ws-hora" aria-label="Horario">${horario}<li><b>${w.fin || '14:00'}</b> Fin</li></ol>
-    <div class="ws-total"><div class="ws-barra g" role="img" aria-label="Avance general: ${PCT} por ciento"><i style="width:${PCT}%"></i></div><span class="ws-pct">${PCT}%</span></div>
+    ${horario}${total}
     <div class="ws-mesas">${mesas.map(mesa).join('')}</div>
-    ${sinMesa.length ? `<section class="ws-sin"><h2>Sin mesa</h2><ul class="ws-nombres">${sinMesa.map(g => nombre(g.p, null)).join('')}</ul></section>` : ''}`;
+    ${sinMesa.length ? `<section class="ws-sin"><h2>Sin mesa</h2><ul class="ws-gente">${sinMesa.map(g => ficha(g.p, null)).join('')}</ul></section>` : ''}${foco}`;
 }
 async function setWorkshop(campo, v) {
   if (!esDireccion() || !['fecha', 'inicio', 'fin'].includes(campo)) return;
@@ -341,11 +377,13 @@ async function setMesa(pid, aid) {
   if (await guardar(sb && sb.from('workshop_mesas').upsert({ profesor_id: pid, academia_id: aid })) === false) return;
   S.wsMesas = [...(S.wsMesas || []).filter(x => x.profesor_id !== pid), { profesor_id: pid, academia_id: aid }]; if (!sb) guardar(); pintar();
 }
+let wsTic = 0;
 /* con el tablero abierto, los datos se vuelven a pedir cada minuto; no interrumpe si hay una ficha abierta o se está escribiendo */
 setInterval(async () => {
-  if (!sb || !D || vista() !== 'workshop' || sel || document.hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
-  try { armar(await traer()); pintar(); } catch (e) { /* sin red: se intenta en el siguiente minuto */ }
-}, 60000);
+  if (!sb || !D || vista() !== 'workshop' || sel || wsArr != null || document.hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+  if (!WS_PROY && ++wsTic % 3) return;   // proyectado se refresca cada 20 segundos; en la vista normal, cada minuto
+  try { armar(await traer()); pintar(); } catch (e) { /* sin red: se intenta en la siguiente vuelta */ }
+}, 20000);
 
 /* ---------- vista previa: el dueño mira la plataforma como otra persona ---------- */
 /* Solo cambia lo que la pantalla enseña. Mientras dura, ninguna escritura sale hacia la base. */

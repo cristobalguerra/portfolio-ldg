@@ -2153,12 +2153,6 @@ header.acta-firma { justify-content: flex-end; }
 .ws-caras li.lid { margin-right: 8px; }
 .ws-caras li.yo .retrato.mini { box-shadow: 0 0 0 2px var(--campo), 0 0 0 4px var(--amarillo); }
 .ws-caras li.vacia { margin: 0; color: var(--gris); font-size: .8rem; }
-.ws-mesa details { margin-top: 12px; }
-.ws-mesa summary { cursor: pointer; font-size: .78rem; color: var(--gris); }
-.ws-mesa summary:hover { color: var(--tinta); }
-.ws-nombres { list-style: none; margin: 10px 0 8px; padding: 0; font-size: .84rem; line-height: 1.5; }
-.ws-nombres li.lid { font-weight: 700; }
-.ws-nombres small { font-family: var(--mono); font-size: .64rem; font-weight: 400; text-transform: uppercase; color: var(--gris); margin-left: 4px; }
 .ws-sienta { width: 100%; margin: 2px 0 6px; font: inherit; font-size: .8rem; padding: 6px 8px; border: 1px dashed var(--borde-control); border-radius: var(--r-s, 8px); background: transparent; color: var(--gris); }
 .ws-mats { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--linea); }
 .ws-mats li { border-bottom: 1px solid var(--linea); }
@@ -2171,7 +2165,67 @@ header.acta-firma { justify-content: flex-end; }
 .ws-mini i { display: block; height: 100%; background: var(--tinta); }
 .ws-sin { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--linea); }
 .ws-sin h2 { margin: 0 0 4px; font-size: 1rem; }
-.ws-sin .ws-nombres { display: flex; flex-wrap: wrap; gap: 2px 18px; }
 @media (max-width: 700px) {
   .ws-mesas { grid-template-columns: 1fr; }
 }
+
+/* la mesa se toca para abrirla en grande; el administrador arrastra caras de una mesa a otra */
+.ws-mesas .ws-mesa[data-wsm] { cursor: pointer; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.ws-mesas .ws-mesa[data-wsm]:hover { border-color: var(--tinta); transform: translateY(-2px); }
+.ws-mesas .ws-mesa[data-wsm]:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+[data-wsp] { cursor: grab; }
+[data-wsp] img { pointer-events: none; }
+body.ws-arrastra .ws-mesa[data-wsm] { border-style: dashed; }
+.ws-mesa.suelta { border-color: var(--tinta) !important; border-style: solid !important; box-shadow: 0 0 0 3px var(--amarillo); transform: scale(1.02); }
+.ws-gente { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+.ws-gente li { display: flex; align-items: center; gap: 10px; font-size: .9rem; line-height: 1.2; }
+.ws-gente .retrato.mini { width: 34px; height: 34px; flex: none; font-size: .66rem !important; }
+.ws-gente li.lid { font-weight: 700; }
+.ws-gente small { font-family: var(--mono); font-size: .64rem; font-weight: 400; text-transform: uppercase; color: var(--gris); margin-left: 4px; }
+.ws-gente li.vacia { color: var(--gris); }
+.ws-sin .ws-gente { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+.ws-velo { position: fixed; inset: 0; z-index: 7; background: rgba(0, 0, 0, .55); }
+.ws-foco { position: fixed; z-index: 8; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; background: var(--campo); border: 1px solid var(--tinta); padding: 26px 28px 28px; }
+.ws-foco.entra { animation: ws-abre .22s ease-out; }
+@keyframes ws-abre { from { opacity: 0; transform: translate(-50%, -48%) scale(.96); } }
+.ws-foco > header { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: start; margin-bottom: 14px; }
+.ws-foco h2 { margin: 0 0 2px; font-size: 1.8rem; line-height: 1.05; }
+.ws-foco .ws-pct { font-size: 1.1rem; color: var(--tinta); padding-top: 6px; }
+.ws-x { background: none; border: 0; color: var(--gris); font-size: 1.6rem; line-height: 1; padding: 2px 8px; cursor: pointer; }
+.ws-x:hover { color: var(--tinta); }
+.ws-foco-c { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 32px; margin-top: 22px; }
+.ws-foco h3 { margin: 0 0 6px; font-family: var(--mono); font-size: .68rem; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: var(--gris); }
+.ws-foco .ws-mat { grid-template-columns: minmax(0, 1fr) 64px; padding: 9px 2px; }
+.ws-foco .ws-mn { font-size: .92rem; }
+.ws-mn small { display: block; font-size: .74rem; color: var(--gris); margin-top: 2px; }
+html:has(.ws-foco), html:has(.ws-proy) { overflow: hidden; }
+/* proyectado en el salón */
+.ws-proy { position: fixed; inset: 0; z-index: 30; overflow-y: auto; background: var(--fondo); padding: 3.2vh 3vw 4vh; font-size: clamp(16px, 1.25vw, 26px); }
+.ws-proy.entra { animation: ws-proy .3s ease-out; }
+@keyframes ws-proy { from { opacity: 0; } }
+.ws-proy > header { display: grid; grid-template-columns: auto 1fr auto auto; gap: 3vw; align-items: end; margin-bottom: 2.4vh; }
+.ws-proy h1 { margin: 0; font-size: 3em; line-height: 1; }
+.ws-proy .ws-hora { margin: 0; font-size: 1em; gap: .3em 1.6em; justify-content: flex-end; }
+.ws-proy .ws-hora b { font-size: .85em; }
+.ws-proy .ws-hora li.on { padding: .1em .5em; font-weight: 700; }
+.ws-reloj { font-family: var(--mono); font-size: 2.2em; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.ws-proy .ws-total { margin-bottom: 3vh; }
+.ws-proy .ws-total .ws-pct { font-size: 1.6em; }
+.ws-proy .ws-barra.g { height: .9em; }
+.ws-proy .ws-mesas { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4vw; }
+.ws-proy .ws-mesa { padding: 1.3em; }
+.ws-proy .ws-mesa h2 { font-size: 1.5em; }
+.ws-proy .ws-mesa .ws-pct { font-size: 1.1em; color: var(--tinta); }
+.ws-proy .ws-barra i { transition: width 1.2s ease; }
+.ws-proy .ws-caras { margin-top: 1.1em; padding-left: .4em; }
+.ws-proy .ws-caras li { margin-left: -.4em; }
+.ws-proy .ws-caras .retrato.mini { width: 2.6em; height: 2.6em; font-size: .8em !important; }
+.ws-quien { margin: .8em 0 0; font-size: .82em; line-height: 1.35; color: var(--gris); }
+@media (max-width: 1100px) { .ws-proy .ws-mesas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .ws-foco { padding: 20px 16px; }
+  .ws-foco-c { grid-template-columns: 1fr; gap: 20px; }
+  .ws-proy > header { grid-template-columns: 1fr auto; }
+  .ws-proy .ws-mesas { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .ws-foco.entra, .ws-proy.entra { animation: none; } .ws-mesas .ws-mesa[data-wsm] { transition: none; } }
