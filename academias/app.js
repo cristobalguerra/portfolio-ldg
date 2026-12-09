@@ -1462,16 +1462,13 @@ function vRevista() {
   const per = periodoActual().nombre.split(' '), trab = c => ejemplos(c).filter(e => ejTipo(e) !== 'liga'), mes = new Date().toLocaleString('es-MX', { month: 'long', year: 'numeric' });
   const base = todo ? 4 : 0;   // la memoria completa abre con cuatro páginas propias: portada, programa, contenido y competencias
   const P = [], hoja = (cls, cuerpo, pie, num) => `<div class="rv-p ${cls}">${cuerpo}${pie == null ? '' : `<footer class="rv-pie"><span>${esc(pie)}</span><b>${num}</b></footer>`}</div>`;
-  /* en cada página de una academia va, arriba a la derecha, quién la lidera: foto chica y nombre */
-  let lid = '';
-  const pg = (cls, cuerpo, pie) => P.push(hoja(cls, cuerpo + (pie == null ? '' : lid), pie, base + P.length + 1));
+  const pg = (cls, cuerpo, pie) => P.push(hoja(cls, cuerpo, pie, base + P.length + 1));
   const r = t => `<p class="rv-r">${t}</p>`;
   const portada = `${r('Memoria de cierre')}<div class="rv-c ama">${rvT(per[0], per[1])}</div><img class="rv-tag" src="/assets/udem-tag.png" alt="UDEM"><div class="rv-logos bl"><img class="ldg" src="/assets/ldg-udem.png" alt="Licenciatura en Diseño Gráfico · UDEM"><img class="ead" src="/assets/ead-negro.svg" alt="Escuela de Arte y Diseño · Universidad de Monterrey"></div>`;
   const acads = todo ? D.academias.filter(x => matsAcad(x.id).length) : [una], inicio = [];
   acads.forEach((a, nCap) => {
   inicio.push((base + P.length) / 2);
   const ms = matsAcad(a.id), j = revCierre(a.id), ls = lideresDe(a);
-  lid = ls.length ? `<div class="rv-lid" aria-label="Lidera la academia"><span>${ls.map(n => retrato(n, 'rv-lf')).join('')}<b>${esc(ls.length > 1 ? ls.map(wsCorto).join(' y ') : ls[0])}</b></span></div>` : '';   // dos líderes: una sola pastilla, nombres cortos
   const nTrab = ms.reduce((t, m) => t + trab(m.clave).length, 0);
   const nProf = new Set(ms.flatMap(m => imparten(m.clave).map(p => p.nombre || p.correo))).size;
   /* portada; en la memoria completa cada academia abre con su número de capítulo */
