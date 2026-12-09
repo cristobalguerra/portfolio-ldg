@@ -1525,7 +1525,7 @@ function vRevista() {
   return `<p class="volver">${todo ? '<a href="#academias">Academias</a> <span class="gris">/</span> Memoria completa del semestre' : `<a href="#academia-${una.id}">${esc(una.nombre)}</a> <span class="gris">/</span> Memoria del semestre <span class="gris">/</span> <a href="#revista">Ver la memoria completa</a>`}</p>
     <div class="rv" id="rv" data-n="${pl.length}"><div class="rv-hojas">${pl.map((x, i) => `<section class="rv-pliego ${i === revPag ? 'on' : ''}" aria-hidden="${i !== revPag}">${x}</section>`).join('')}</div>
     <div class="rv-nav"><button type="button" id="rv-a" onclick="revIr(-1)" aria-label="Pliego anterior">←</button><span id="rv-n" aria-live="polite"></span><button type="button" id="rv-s" onclick="revIr(1)" aria-label="Pliego siguiente">→</button>
-      <span class="rv-ay">Se hojea con las flechas del teclado</span><button type="button" class="suave rv-fs" id="rv-fs" onclick="revPantalla()">Pantalla completa</button></div>
+      <span class="rv-ay"></span><button type="button" class="suave rv-fs" id="rv-fs" onclick="revPantalla()">Pantalla completa</button></div>
     <div class="rv-tira" id="rv-tira" aria-label="Todos los pliegos"></div></div>`;
 }
 const revSalta = k => revIr(k - revPag);
