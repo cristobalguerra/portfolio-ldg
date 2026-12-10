@@ -1044,7 +1044,8 @@ function pintarFicha() {
     ${(() => { const ps = imparten(sel), todos = puedeMateria(m);
       const lista = es => (es.length ? `<ul class="ejs">${es.map(e => `<li class="ej">
       <button type="button" class="ej-v" onclick="verEjemplo(${e.id})" aria-label="Ver ${esc(e.titulo || 'ejemplo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : `<span class="ej-doc">${ejTipo(e) === 'pdf' ? 'PDF' : 'Liga'}</span>`}</button>
-      <span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${e.concurso ? `<span class="ej-c">Candidato · ${esc(e.concurso)}</span>` : ''}${edCurso ? `<button type="button" class="suave mini" onclick="candidatoEjemplo(${e.id})">${e.concurso ? 'Cambiar concurso' : 'Candidato a concurso'}</button><button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : `<p class="gris chico">${edCurso ? 'Nada todavía' : 'Sin trabajos'}</p>`);
+      ${edCurso ? `<input type="text" class="ej-in" maxlength="120" value="${esc(e.titulo || '')}" placeholder="Título" aria-label="Título del trabajo" onchange="setEjemplo(${e.id},'titulo',this.value)"><textarea class="ej-in" rows="2" maxlength="400" placeholder="Qué es y qué se pidió" aria-label="Descripción del trabajo" onchange="setEjemplo(${e.id},'nota',this.value)">${esc(e.nota || '')}</textarea>`
+        : `<span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${e.nota ? `<span class="ej-n">${esc(e.nota)}</span>` : ''}`}${e.concurso ? `<span class="ej-c">Candidato · ${esc(e.concurso)}</span>` : ''}${edCurso ? `<button type="button" class="suave mini" onclick="candidatoEjemplo(${e.id})">${e.concurso ? 'Cambiar concurso' : 'Candidato a concurso'}</button><button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : `<p class="gris chico">${edCurso ? 'Nada todavía' : 'Sin trabajos'}</p>`);
       const sube = (pa, k) => `<label class="boton-foto">Subir<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this,${pa},${k})"></label><button type="button" class="suave mini" onclick="ligaEjemplo(${pa},${k})">Pegar liga</button>`;
       return [...pars(sel), 0].map(pa => { const es = ejemplos(sel).filter(e => (e.parcial || 0) === pa); if (!pa && !es.length) return '';
         const cab = `<p class="ej-ph"><b>${pa ? 'Parcial ' + pa : 'Sin parcial'}</b>${es.length ? `<span>${es.length}</span>` : ''}`;
@@ -1292,6 +1293,15 @@ async function ligaEjemplo(parcial = null, k = -1) {
   pintar(); aviso('Liga guardada', true);
 }
 /* un trabajo que ya está subido se puede señalar como candidato a un concurso; se ven juntos en Premios */
+/* título y descripción de un trabajo: los escribe quien lo sube; se ven en la ficha y al abrir el trabajo */
+async function setEjemplo(id, campo, v) {
+  const c = sel, e = ejemplos(c).find(x => x.id === id);
+  if (!e || !M[c] || !puedeCurso(M[c]) || !['titulo', 'nota'].includes(campo)) return;
+  const valor = v.trim().replace(/\s+/g, ' ').slice(0, campo === 'titulo' ? 120 : 400);
+  if (valor === (e[campo] || '')) return;
+  if (sb) { const up = await sb.from('ejemplos').update({ [campo]: valor }).eq('id', id); if (up.error) return aviso('No se guardó: ' + up.error.message); }
+  e[campo] = valor; if (!sb) guardar(); else guardado();
+}
 async function candidatoEjemplo(id) {
   const c = sel, e = ejemplos(c).find(x => x.id === id);
   if (!e || !M[c] || !puedeCurso(M[c])) return;
@@ -1328,7 +1338,7 @@ async function verEjemplo(id, clave = sel) {
   let v = $('visor');
   if (!v) {
     v = document.createElement('div'); v.id = 'visor'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', 'Vista previa del ejemplo');
-    v.innerHTML = '<div class="visor-b"><p class="visor-t"></p><span class="visor-n"></span><button type="button" class="suave mini" data-v="-1" aria-label="Ejemplo anterior">←</button><button type="button" class="suave mini" data-v="1" aria-label="Ejemplo siguiente">→</button><a class="visor-a" target="_blank" rel="noopener">Abrir aparte</a><button type="button" class="mini" data-v="0">Cerrar</button></div><div class="visor-c"></div>';
+    v.innerHTML = '<div class="visor-b"><p class="visor-t"></p><span class="visor-n"></span><button type="button" class="suave mini" data-v="-1" aria-label="Ejemplo anterior">←</button><button type="button" class="suave mini" data-v="1" aria-label="Ejemplo siguiente">→</button><a class="visor-a" target="_blank" rel="noopener">Abrir aparte</a><button type="button" class="mini" data-v="0">Cerrar</button></div><p class="visor-d" hidden></p><div class="visor-c"></div>';
     v.addEventListener('click', ev => { const d = ev.target.closest('[data-v]'); if (d) { const k = +d.dataset.v; if (!k) cerrarVisor(); else pasoVisor(k); } else if (ev.target.classList.contains('visor-c')) cerrarVisor(); });
     document.body.appendChild(v);
   }
@@ -1336,6 +1346,7 @@ async function verEjemplo(id, clave = sel) {
   visorEj = { id, clave };
   const vistos = lista.filter(x => ejTipo(x) !== 'liga'), i = vistos.findIndex(x => x.id === id);
   v.querySelector('.visor-t').textContent = e.titulo || 'Ejemplo';
+  const vd = v.querySelector('.visor-d'); if (vd) { vd.textContent = e.nota || ''; vd.hidden = !e.nota; }
   v.querySelector('.visor-n').textContent = vistos.length > 1 ? `${i + 1} de ${vistos.length}` : '';
   for (const b of v.querySelectorAll('[data-v="-1"], [data-v="1"]')) b.hidden = vistos.length < 2;
   const abre = v.querySelector('.visor-a'); abre.href = url; abre.hidden = /^data:/.test(url);
@@ -1564,7 +1575,7 @@ const ofertaBloque = ms => `<div class="of"><p class="sa-r">Este semestre · ${e
   return `<li class="${ab ? '' : 'no'}"><label><input type="checkbox" ${ab ? 'checked' : ''} onchange="setOferta('${m.clave}','abierta',this.checked)"><span>${esc(m.nombre)}</span></label><input type="text" maxlength="120" aria-label="Tema con el que se imparte ${esc(m.nombre)}" placeholder="Se imparte como" value="${esc(o ? o.tema : '')}" ${ab ? '' : 'disabled'} onchange="setOferta('${m.clave}','tema',this.value)"></li>`; }).join('')}</ul></div>`;
 const matsAcad = id => mats(LDG).filter(m => academiaDe(m) === id && seAbre(m.clave)).sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.nombre.localeCompare(b.nombre, 'es'));
 const dePar = (c, pa) => ejemplos(c).filter(e => ejTipo(e) !== 'liga' && (e.parcial || 0) === pa);
-const muTeja = (e, c) => `<button type="button" class="mu-t" onclick="verEjemplo(${e.id},'${c}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : pdfMini(e)}</button>`;
+const muTeja = (e, c) => `<button type="button" class="mu-t" title="${esc([e.titulo, e.nota].filter(Boolean).join(' — '))}" onclick="verEjemplo(${e.id},'${c}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : pdfMini(e)}</button>`;
 const muFila = (c, pa, cls = '') => { const es = dePar(c, pa); return `<div class="mu-f ${cls}">${es.length ? es.map(e => muTeja(e, c)).join('') : '<i class="mu-v" aria-hidden="true"></i>'}</div>`; };
 /* los trabajos de un parcial, repartidos por quien imparte: primero el profesor 1, luego el 2… y al final los que nadie firmó */
 const muGrupos = (c, pa) => { const es = dePar(c, pa), ps = imparten(c).filter((x, i, xs) => xs.findIndex(y => nomProf(y) === nomProf(x)) === i);
