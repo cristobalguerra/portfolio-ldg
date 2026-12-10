@@ -2465,9 +2465,7 @@ textarea.minuta.choque { border-color: #C0392B; box-shadow: 0 0 0 2px rgba(192,5
 /* memoria: rejilla acomodada por el formato de cada imagen (la arma rvAjusta) */
 .rv-full.aj, .rv-t + .rv-full.aj { display: flex; flex-direction: column; justify-content: center; align-items: center; }
 .rv-t + .rv-full.aj { justify-content: flex-start; align-items: flex-start; }
-.rv-full.aj .rv-fila { display: flex; justify-content: center; max-width: 100%; min-height: 0; flex: none; }
-.rv-full.aj button { height: 100%; width: auto; flex: none; grid-column: auto !important; }
-.rv-full.aj button img { object-fit: cover; }
+.rv-full.aj .rv-fila { display: flex; justify-content: center; width: 100%; min-height: 0; flex: none; }
 
 /* sala de academia: secciones plegables */
 h2.pleg { cursor: pointer; user-select: none; display: flex; align-items: baseline; gap: 8px; }
@@ -2489,3 +2487,19 @@ textarea.ej-in { min-height: 44px; }
 .visor-d { flex: none; margin: 0; padding: 0 16px 10px; max-width: 900px; font-size: .9rem; line-height: 1.4; color: rgba(255, 255, 255, .82); }
 
 .ej-qp { margin-left: auto; }
+
+/* memoria: cada trabajo es una figura (imagen completa + título y descripción); nada se recorta */
+.rv-full { container-type: inline-size; }
+.rv-full figure { margin: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.rv-full figure > button { flex: 1; width: 100%; }
+.rv-full.n3 figure:first-child { grid-column: 1 / -1; } .rv-t + .rv-full.n3 figure:first-child { grid-column: auto; }
+.rv-full.aj figure { display: block; flex: none; }
+.rv-full.aj figure > button { display: block; width: 100%; height: auto; }
+.rv-full.aj button img, .rv-full button img { object-fit: contain; }
+.rv-t + .rv-full.aj .rv-fila { justify-content: flex-start; }
+.rv-full figcaption { flex: none; height: var(--cap, 3.6em); overflow: hidden; padding-top: calc(var(--u)*.45); font-size: max(calc(var(--u)*1), 10.5px); line-height: 1.25; color: #111; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: left; }
+.rv-full figcaption b { font-weight: 700; } .rv-full figcaption b + span::before { content: ' · '; } .rv-full figcaption span { color: #5F5D57; }
+.rv-img img { object-fit: contain; object-position: left bottom; } .rv-img:has(img) { background: none; }
+.rv-par button { background: none; } .rv-par button img { object-fit: contain; object-position: left bottom; }
+/* ficha: mover un trabajo antes o después */
+.ej-mv { display: flex; gap: 4px; } .ej-mv button { padding: 2px 8px; } .ej-mv button:disabled { opacity: .3; cursor: default; }

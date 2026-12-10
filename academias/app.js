@@ -100,6 +100,7 @@ function armar([ac, ma, eq, en, ca, re, im, cu, ej, ju, acu, fi, pr, mi, pf, pm,
   for (const r of im.data) (S.imparte[r.materia] = S.imparte[r.materia] || []).push({ nombre: r.nombre, correo: r.correo });
   for (const r of cu.data) S.curso[r.materia] = { cliente: r.cliente, plan: r.plan, parciales: r.parciales === 2 ? 2 : 3 };
   for (const r of ej.data) (S.ejemplos[r.materia] = S.ejemplos[r.materia] || []).push(r);
+  for (const c in S.ejemplos) S.ejemplos[c].sort((a, b) => ejOrd(a) - ejOrd(b));
   ASIS_OK = !!asi && !asi.error; LISTA_OK = !!li && !li.error;
   const aMano = id => (LISTA_OK ? li.data.filter(x => x.junta === id).map(x => ({ ...x, manual: true })) : []);
   S.juntas = ju.data.map(j => ({ ...j, acuerdos: acu.data.filter(a => a.junta === j.id), firmas: fi.data.filter(f => f.junta === j.id), asistencia: [...(ASIS_OK ? asi.data.filter(x => x.junta === j.id) : []), ...aMano(j.id)] }));
@@ -1042,8 +1043,9 @@ function pintarFicha() {
     ${puedeMateria(m) ? `<div class="campo par-n"><span>Parciales este periodo</span><span class="segmento" role="group" aria-label="Parciales este periodo">${[3, 2].map(n => `<button type="button" class="${nPar(sel) === n ? 'on' : ''}" aria-pressed="${nPar(sel) === n}" onclick="setParciales(${n})">${n}</button>`).join('')}</span></div>`
       : edCurso ? `<p class="chico gris" style="margin:-4px 0 10px">${nPar(sel) === 2 ? 'Esta materia tuvo 2 parciales.' : '¿Solo fueron 2 parciales? Pídele al líder de la academia que lo cambie.'}</p>` : ''}
     ${(() => { const ps = imparten(sel), todos = puedeMateria(m);
-      const lista = es => (es.length ? `<ul class="ejs">${es.map(e => `<li class="ej">
+      const lista = es => (es.length ? `<ul class="ejs">${es.map((e, i) => `<li class="ej">
       <button type="button" class="ej-v" onclick="verEjemplo(${e.id})" aria-label="Ver ${esc(e.titulo || 'ejemplo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : `<span class="ej-doc">${ejTipo(e) === 'pdf' ? 'PDF' : 'Liga'}</span>`}</button>
+      ${edCurso && es.length > 1 ? `<span class="ej-mv"><button type="button" class="suave mini" ${i ? '' : 'disabled'} onclick="moverEjemplo(${e.id},-1)" aria-label="Mover antes">←</button><button type="button" class="suave mini" ${i < es.length - 1 ? '' : 'disabled'} onclick="moverEjemplo(${e.id},1)" aria-label="Mover después">→</button></span>` : ''}
       ${edCurso ? `<input type="text" class="ej-in" maxlength="120" value="${esc(e.titulo || '')}" placeholder="Título" aria-label="Título del trabajo" onchange="setEjemplo(${e.id},'titulo',this.value)"><textarea class="ej-in" rows="2" maxlength="400" placeholder="Qué es y qué se pidió" aria-label="Descripción del trabajo" onchange="setEjemplo(${e.id},'nota',this.value)">${esc(e.nota || '')}</textarea>`
         : `<span class="ej-t">${esc(e.titulo || 'Sin título')}</span>${e.nota ? `<span class="ej-n">${esc(e.nota)}</span>` : ''}`}${e.concurso ? `<span class="ej-c">Candidato · ${esc(e.concurso)}</span>` : ''}${edCurso ? `<button type="button" class="suave mini" onclick="candidatoEjemplo(${e.id})">${e.concurso ? 'Cambiar concurso' : 'Candidato a concurso'}</button><button type="button" class="suave mini" onclick="quitarEjemplo(${e.id})">Quitar</button>` : ''}</li>`).join('')}</ul>` : `<p class="gris chico">${edCurso ? 'Nada todavía' : 'Sin trabajos'}</p>`);
       const sube = (pa, k) => `<label class="boton-foto">Subir<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onchange="subirEjemplos(this,${pa},${k})"></label><button type="button" class="suave mini" onclick="ligaEjemplo(${pa},${k})">Pegar liga</button>`;
@@ -1143,6 +1145,7 @@ const pars = c => (nPar(c) === 3 || (S.ejemplos[c] || []).some(e => e.parcial ==
 /* en cada parcial, cada profesor sube hasta tres trabajos */
 const EJ_TOPE = 3;
 const cupo = (c, pa, x) => EJ_TOPE - (S.ejemplos[c] || []).filter(e => (e.parcial || 0) === pa && ejDe(e, x)).length;
+const ejOrd = e => e.orden ?? e.id;   // sin orden propio, el de subida
 const ejemplos = c => S.ejemplos[c] || [];
 const fecha = (f, hora = true) => new Date(f).toLocaleString('es-MX', hora ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' });
 
@@ -1299,6 +1302,19 @@ async function ligaEjemplo(parcial = null, k = -1) {
 }
 /* un trabajo que ya está subido se puede señalar como candidato a un concurso; se ven juntos en Premios */
 /* título y descripción de un trabajo: los escribe quien lo sube; se ven en la ficha y al abrir el trabajo */
+/* reacomodar: el trabajo cambia de lugar con su vecino dentro de su parcial y su profesor; el primero abre la página de la memoria */
+async function moverEjemplo(id, d) {
+  const c = sel, todos = ejemplos(c), e = todos.find(x => x.id === id);
+  if (!e || !M[c] || !puedeCurso(M[c])) return;
+  const g = todos.filter(x => (x.parcial || 0) === (e.parcial || 0) && (x.profesor || '') === (e.profesor || '')), i = g.indexOf(e), o = g[i + d];
+  if (!o) return;
+  const a = ejOrd(e), b = ejOrd(o);
+  if (sb) { const r = await Promise.all([sb.from('ejemplos').update({ orden: b }).eq('id', e.id), sb.from('ejemplos').update({ orden: a }).eq('id', o.id)]);
+    const mal = r.find(x => x.error); if (mal) return aviso('No se guardó: ' + mal.error.message); }
+  e.orden = b; o.orden = a; todos.sort((x, y) => ejOrd(x) - ejOrd(y));
+  if (!sb) guardar(); else guardado();
+  pintar();
+}
 async function setEjemplo(id, campo, v) {
   const c = sel, e = ejemplos(c).find(x => x.id === id);
   if (!e || !M[c] || !puedeCurso(M[c]) || !['titulo', 'nota'].includes(campo)) return;
@@ -1645,22 +1661,25 @@ const rvRazon = b => { const i = b.querySelector('img'), c = b.querySelector('ca
 function rvAjusta() {
   document.querySelectorAll('.rv-par > div').forEach(d => d.querySelectorAll('button').forEach(b => { b.style.flex = rvRazon(b).toFixed(3) + ' 1 0'; }));
   document.querySelectorAll('.rv-full').forEach(el => {
-    const bs = [...el.querySelectorAll('button')], n = bs.length, W = el.clientWidth, H = el.clientHeight;
-    if (n < 2 || !W || !H) return;
-    const rs = bs.map(rvRazon), g = Math.max(2, W * 0.016);
+    const fs = [...el.querySelectorAll('figure')], n = fs.length, W = el.clientWidth, H = el.clientHeight;
+    if (!n || !W || !H) return;
+    const rs = fs.map(rvRazon), g = Math.max(2, W * 0.016), u = (el.closest('.rv-pliego')?.clientWidth || W * 2) / 100;
+    const cap = fs.some(f => f.querySelector('figcaption')) ? Math.max(3.6 * u, 34) : 0;   // dos renglones de texto bajo cada imagen
     let mejor = null;
     for (let m = 0; m < 1 << (n - 1); m++) {          // cada bit decide si después de esa imagen hay salto de fila
       const filas = [[]]; rs.forEach((r, i) => { filas[filas.length - 1].push(i); if (i < n - 1 && m >> i & 1) filas.push([]); });
-      const hs = filas.map(f => (W - g * (f.length - 1)) / f.reduce((t, i) => t + rs[i], 0)), libre = H - g * (filas.length - 1);
-      const k = Math.min(1, libre / hs.reduce((t, h) => t + h, 0)), area = filas.reduce((t, f, j) => t + (hs[j] * k) ** 2 * f.reduce((u, i) => u + rs[i], 0), 0);
+      const hs = filas.map(f => (W - g * (f.length - 1)) / f.reduce((t, i) => t + rs[i], 0)), libre = H - g * (filas.length - 1) - cap * filas.length;
+      if (libre <= 0) continue;
+      const k = Math.min(1, libre / hs.reduce((t, h) => t + h, 0)), area = filas.reduce((t, f, j) => t + (hs[j] * k) ** 2 * f.reduce((v, i) => v + rs[i], 0), 0);
       if (!mejor || area > mejor.area) mejor = { area, filas, hs: hs.map(h => h * k) };
     }
-    const firma = mejor.filas.map((f, j) => f.join(',') + ':' + Math.round(mejor.hs[j])).join('|');
+    if (!mejor) return;
+    const firma = W + 'x' + H + '/' + Math.round(cap) + '/' + rs.map(r => r.toFixed(2)).join(',') + '/' + mejor.filas.map((f, j) => f.join(',') + ':' + Math.round(mejor.hs[j])).join('|');
     if (el.dataset.aj === firma) return;
-    el.dataset.aj = firma; el.classList.add('aj'); el.style.gap = (g / H * 100).toFixed(3) + '%';
+    el.dataset.aj = firma; el.classList.add('aj'); el.style.gap = (g / H * 100).toFixed(3) + '%'; el.style.setProperty('--cap', (cap / W * 100).toFixed(3) + 'cqw');
     const viejas = [...el.querySelectorAll('.rv-fila')];
-    mejor.filas.forEach((f, j) => { const fila = document.createElement('div'); fila.className = 'rv-fila'; fila.style.height = (mejor.hs[j] / H * 100).toFixed(3) + '%'; fila.style.gap = (g / W * 100).toFixed(3) + '%';
-      f.forEach(i => { bs[i].style.aspectRatio = rs[i].toFixed(4); fila.appendChild(bs[i]); }); el.appendChild(fila); });
+    mejor.filas.forEach((f, j) => { const fila = document.createElement('div'); fila.className = 'rv-fila'; fila.style.gap = (g / W * 100).toFixed(3) + '%';
+      f.forEach(i => { fs[i].style.width = (mejor.hs[j] * rs[i] / W * 100).toFixed(3) + '%'; fs[i].querySelector('button').style.aspectRatio = rs[i].toFixed(4); fila.appendChild(fs[i]); }); el.appendChild(fila); });
     viejas.forEach(v => v.remove());
   });
 }
@@ -1700,7 +1719,7 @@ function vRevista() {
     pg('', `<div class="rv-pars">${pars(m.clave).map(pa => { const es = dePar(m.clave, pa).slice(0, 4);
       return `<div class="rv-par"><b>P${pa}</b><div>${es.length ? es.map(e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="" loading="lazy">` : pdfMini(e)}</button>`).join('') : '<i>Nada todavía</i>'}</div></div>`; }).join('')}</div>`, 'Trabajos de alumnos');
     /* un pliego por parcial que sí tiene trabajos: a la izquierda el rótulo y el primer trabajo, a la derecha los demás; completos, sin recortar */
-    const teja = e => `<button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="${esc(e.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : pdfMini(e)}</button>`;
+    const teja = e => `<figure><button type="button" onclick="verEjemplo(${e.id},'${m.clave}')" aria-label="Ver ${esc(e.titulo || 'trabajo')}">${ejTipo(e) === 'imagen' ? `<img src="${esc(ejUrl(e))}" alt="${esc(e.titulo || 'Trabajo de ' + m.nombre)}" loading="lazy">` : pdfMini(e)}</button>${e.titulo || e.nota ? `<figcaption>${e.titulo ? `<b>${esc(e.titulo)}</b>` : ''}${e.nota ? `<span>${esc(e.nota)}</span>` : ''}</figcaption>` : ''}</figure>`;
     const rejilla = es => `<div class="rv-full n${es.length}">${es.map(teja).join('')}</div>`;
     const ps = imparten(m.clave);
     pars(m.clave).forEach(pa => { const todos = dePar(m.clave, pa); if (!todos.length) return;
