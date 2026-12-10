@@ -2487,3 +2487,5 @@ h2.pleg:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 3px;
 textarea.ej-in { min-height: 44px; }
 .ej-n { font-size: .78rem; line-height: 1.3; color: var(--gris); overflow-wrap: anywhere; }
 .visor-d { flex: none; margin: 0; padding: 0 16px 10px; max-width: 900px; font-size: .9rem; line-height: 1.4; color: rgba(255, 255, 255, .82); }
+
+.ej-qp { margin-left: auto; }

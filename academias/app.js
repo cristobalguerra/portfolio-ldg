@@ -1052,7 +1052,7 @@ function pintarFicha() {
         if (!ps.length || !pa) return `<div class="ej-p">${cab}${edCurso && pa ? sube(pa, -1) : ''}</p>${lista(es)}</div>`;
         const sueltos = es.filter(e => !ps.some(x => ejDe(e, x)));
         return `<div class="ej-p">${cab}</p>${ps.map((x, k) => { const mios = es.filter(e => ejDe(e, x));
-          return `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">${esc(x.nombre ? nc(x.nombre) : nomProf(x))}</span>${mios.length ? `<span>${mios.length}</span>` : ''}${edCurso && (todos || esMiCorreo(x.correo)) ? (cupo(sel, pa, x) > 0 ? sube(pa, k) : `<span class="gris">${EJ_TOPE} de ${EJ_TOPE}</span>`) : ''}</p>${lista(mios)}</div>`; }).join('')}
+          return `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">${esc(x.nombre ? nc(x.nombre) : nomProf(x))}</span>${mios.length ? `<span>${mios.length}</span>` : ''}${edCurso && (todos || esMiCorreo(x.correo)) ? (cupo(sel, pa, x) > 0 ? sube(pa, k) : `<span class="gris">${EJ_TOPE} de ${EJ_TOPE}</span>`) : ''}${todos && pa === pars(sel)[0] ? `<button type="button" class="suave mini ej-qp" onclick="quitarImparte(${k},true)">Quitar de la materia</button>` : ''}</p>${lista(mios)}</div>`; }).join('')}
           ${sueltos.length ? `<div class="ej-prof"><p class="ej-ph"><span class="ej-pn">Sin profesor</span><span>${sueltos.length}</span></p>${lista(sueltos)}</div>` : ''}</div>`; }).join(''); })()}
     ${edCurso ? '<p class="ayuda" style="margin-top:8px">Imágenes o PDF, hasta 50 MB cada uno. Puedes elegir varios. Si pesa más, súbelo a Drive y usa «Pegar liga»; revisa que cualquiera con la liga pueda verlo.</p>' : ''}
     ${ac ? `<p class="chico" style="margin-top:8px"><a href="#muro/${ac.id}/${sel}" onclick="sel=null">Ver los trabajos de esta materia</a></p>` : ''}
@@ -1162,7 +1162,12 @@ async function addImparte(ev) {
   if (imparten(sel).some(p => p.correo === correo)) return aviso('Ese correo ya está en la lista');
   await setImparte([...imparten(sel), { nombre: f.nombre.value.trim(), correo }]); seguir('imparte');
 }
-function quitarImparte(i) { setImparte(imparten(sel).filter((_, k) => k !== i)); }
+function quitarImparte(i, pregunta) {
+  const x = imparten(sel)[i]; if (!x || !M[sel] || !puedeMateria(M[sel])) return;
+  const n = ejemplos(sel).filter(e => ejDe(e, x)).length;
+  if (pregunta && !confirm(`¿Quitar a ${nomProf(x)} de ${M[sel].nombre}?${n ? `\n${n === 1 ? 'Su trabajo se queda' : `Sus ${n} trabajos se quedan`} en la materia como «Sin profesor».` : ''}`)) return;
+  setImparte(imparten(sel).filter((_, k) => k !== i));
+}
 async function addEntregable(ev) {
   ev.preventDefault();
   const f = ev.target, c = sel;
