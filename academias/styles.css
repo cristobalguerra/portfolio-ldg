@@ -2160,6 +2160,17 @@ header.acta-firma { justify-content: flex-end; }
 .ws-mats li.lista .ws-mn { color: var(--gris); }
 .ws-mini { display: block; height: 5px; background: var(--linea); }
 .ws-mini i { display: block; height: 100%; background: var(--tinta); }
+.ws-mats li { display: flex; align-items: center; gap: 8px; }
+.ws-mats li > .ws-mat { flex: 1; min-width: 0; }
+.ws-mats li > span.ws-mat { cursor: default; color: var(--gris); }
+.ws-nd { flex: none; white-space: nowrap; }
+.ws-foco h3.ws-ndh { margin-top: 18px; }
+.ws-pl { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px 28px; }
+.ws-pl > li > b { display: block; font-size: .92rem; padding-bottom: 6px; border-bottom: 1px solid var(--linea); }
+.ws-pl ul { list-style: none; margin: 0; padding: 0; }
+.ws-pl ul li { padding: 7px 0; border-bottom: 1px solid var(--linea); font-size: .86rem; line-height: 1.25; }
+.ws-pl ul li:last-child { border-bottom: 0; }
+.ws-pl small { display: block; margin-top: 2px; font-size: .76rem; color: var(--gris); }
 .ws-sin { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--linea); }
 .ws-sin h2 { margin: 0 0 4px; font-size: 1rem; }
 @media (max-width: 700px) {

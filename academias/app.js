@@ -367,6 +367,24 @@ const wsFalta = y => { const f = [], pp = y.pa.filter((k, i) => y.celdas[i].some
   if (!y.plan) f.push('plan de clase'); if (!y.ent) f.push('entregables');
   if (pp.length) f.push(`trabajos de parcial ${pp.join(', ').replace(/, (\d)$/, ' y $1')}`);
   return f.length ? 'Falta: ' + f.join(' · ') : 'Completa'; };
+/* workshop cerrado: lo que quedó sin llenar pasa a ser tarea de quien lo captura.
+   Plan de clase y entregables son del líder de la academia; los trabajos de cada parcial, de quien imparte; sin profesor asignado, también del líder. */
+const wsCerrado = () => !!(S.workshop || {}).cerrado_en;
+const wsPar = ks => `trabajos de parcial ${ks.join(', ').replace(/, (\d)$/, ' y $1')}`;
+function wsPend() {
+  return wsAcads().flatMap(a => matsAcad(a.id).map(wsMateria).filter(y => y.hechos < y.total).map(y => { const lid = [], por = {};
+    if (!y.plan) lid.push('plan de clase'); if (!y.ent) lid.push('entregables');
+    y.pa.forEach((k, i) => y.celdas[i].forEach(c => { if (!c.ok) (por[c.quien] = por[c.quien] || []).push(k); }));
+    return { a, y, lid, por }; }));
+}
+/* las tareas de quien tiene la sesión: salen en su bandeja mientras no las llene */
+function wsMias() {
+  if (!wsCerrado()) return [];
+  return wsPend().map(({ a, y, lid, por }) => { const lider = YO.rol === 'lider' && esMia(a.id), que = lider ? [...lid] : [];
+    const ks = [...new Set([...imparten(y.m.clave).filter(p => esMiCorreo(p.correo)).flatMap(p => por[nomProf(p)] || []), ...(lider ? por[''] || [] : [])])].sort();
+    if (ks.length) que.push(wsPar(ks));
+    return { m: y.m, que }; }).filter(x => x.que.length);
+}
 /* nombre corto: los nombres de pila y solo el primer apellido. El nombre completo queda para las firmas y las listas de administración.
    Se quita el último apellido con sus partículas («de Robles», «del Río»); con tres palabras, «José Luis Carrera» ya trae un solo apellido */
 const nc = n => { const w = String(n || '').trim().split(/\s+/), part = x => /^(de|del|la|las|los|y|da|di|van|von)$/i.test(x || '');
@@ -418,7 +436,7 @@ function presencia() {
     .subscribe(st => { if (st === 'SUBSCRIBED') canal.track(yo); });
 }
 function vWorkshop() {
-  const w = S.workshop || {}, dir = esDireccion() && WS_OK, as = wsAcads(), yo = miProfesor();
+  const w = S.workshop || {}, cer = wsCerrado(), adm = esDireccion() && WS_OK, dir = adm && !cer, as = wsAcads(), yo = miProfesor();
   const gente = profes().map(p => ({ p, mesa: wsMesaDe(p), da: mats(LDG).some(m => wsDa(p, m.clave)) })).filter(x => x.mesa != null || x.da);
   const sinMesa = gente.filter(x => x.mesa == null);
   const mesas = as.map(a => { const ms = matsAcad(a.id).map(wsMateria), h = ms.reduce((s, x) => s + x.hechos, 0), t = ms.reduce((s, x) => s + x.total, 0);
@@ -426,7 +444,7 @@ function vWorkshop() {
   const H = mesas.reduce((s, x) => s + x.h, 0), T = mesas.reduce((s, x) => s + x.t, 0), PCT = T ? Math.round(100 * H / T) : 0;
   const fin = wsHM(w.fin || '14:00'), ahora = new Date(), hoy = hoyISO(), esHoy = w.fecha === hoy, min = ahora.getHours() * 60 + ahora.getMinutes();
   const falta = w.fecha ? Math.round((new Date(w.fecha + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 864e5) : null;
-  const cuando = !w.fecha ? '' : esHoy ? ' · Hoy' : falta > 0 ? ` · Faltan ${falta} ${falta === 1 ? 'día' : 'días'}` : '';
+  const cuando = cer ? ` · Cerrado el ${fecha(w.cerrado_en, false)}` : !w.fecha ? '' : esHoy ? ' · Hoy' : falta > 0 ? ` · Faltan ${falta} ${falta === 1 ? 'día' : 'días'}` : '';
   const BL = wsBloques();
   const horario = `<ol class="ws-hora" aria-label="Horario">${BL.map(([h, t], i) => { const a = wsHM(h), b = i + 1 < BL.length ? wsHM(BL[i + 1][0]) : fin;
     return `<li class="${esHoy && min >= a && min < b ? 'on' : ''}"><b>${esc(h)}</b> ${esc(t)}</li>`; }).join('')}<li><b>${esc(w.fin || '14:00')}</b> Fin</li>${dir && !WS_PROY ? `<li><button type="button" class="suave mini" onclick="WS_EDITA=!WS_EDITA;pintar()">${WS_EDITA ? 'Listo' : 'Editar horario'}</button></li>` : ''}</ol>` +
@@ -438,7 +456,16 @@ function vWorkshop() {
   const ficha = (p, a) => `<li class="${a && wsLidera(p, a) ? 'lid' : ''} ${wsOn(p)}" data-c="${esc(wsC(p))}" ${a ? '' : toma(p, null)} title="${esc(p.nombre)}">${retrato(p.nombre, 'mini')}<span>${esc(nc(p.nombre))}${a && wsLidera(p, a) ? ' <small>líder</small>' : ''}</span></li>`;
   const sienta = a => (!dir ? '' : `<select class="ws-sienta" aria-label="Añadir profesor a ${esc(a.nombre)}" onchange="if(this.value)setMesa(+this.value,${a.id})"><option value="">+ Añadir profesor</option>${gente.filter(g => g.mesa !== a.id).map(g => g.p).sort(porNombre).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>`);
   const fila = y => { const pc = Math.round(100 * y.hechos / y.total), f = wsFalta(y);
-    return `<li class="${y.hechos === y.total ? 'lista' : ''}"><button type="button" class="ws-mat" onclick="abrir('${y.m.clave}')"><span class="ws-mn">${esc(y.m.nombre)}<small>${esc(f)}</small></span><span class="ws-mini" role="img" aria-label="${pc} por ciento"><i style="width:${pc}%"></i></span></button></li>`; };
+    return `<li class="${y.hechos === y.total ? 'lista' : ''}"><button type="button" class="ws-mat" onclick="abrir('${y.m.clave}')"><span class="ws-mn">${esc(y.m.nombre)}<small>${esc(f)}</small></span><span class="ws-mini" role="img" aria-label="${pc} por ciento"><i style="width:${pc}%"></i></span></button>${adm && OF_OK ? `<button type="button" class="suave mini ws-nd" onclick="wsNoSeDio('${y.m.clave}',true)">No se dio</button>` : ''}</li>`; };
+  const noDio = a => { const ms = adm && OF_OK ? mats(LDG).filter(m => academiaDe(m) === a.id && !seAbre(m.clave)) : [];
+    return ms.length ? `<h3 class="ws-ndh">No se dieron este semestre</h3><ul class="ws-mats">${ms.map(m => `<li><span class="ws-mat"><span class="ws-mn">${esc(m.nombre)}</span></span><button type="button" class="suave mini ws-nd" onclick="wsNoSeDio('${m.clave}',false)">Sí se dio</button></li>`).join('')}</ul>` : ''; };
+  /* cerrado: lo pendiente, agrupado por quien lo tiene que llenar */
+  const pendientes = () => { const de = new Map(), pon = (n, m, q) => { if (!de.has(n)) de.set(n, []); de.get(n).push({ m, q }); };
+    wsPend().forEach(({ a, y, lid, por }) => { const ls = lideresDe(a), lider = ls.length ? ls.join(' y ') : `Líder de ${a.nombre}`;
+      if (lid.length) pon(lider, y.m, lid.join(' · '));
+      Object.entries(por).forEach(([n, ks]) => pon(n || lider, y.m, wsPar(ks) + (n ? '' : ' · sin profesor asignado'))); });
+    const xs = [...de].sort((x, y) => x[0].localeCompare(y[0], 'es'));
+    return `<section class="ws-sin ws-pend"><h2>Pendientes <span class="gris">${xs.reduce((s, x) => s + x[1].length, 0)}</span></h2>${xs.length ? `<ul class="ws-pl">${xs.map(([n, ts]) => `<li><b>${esc(n)}</b><ul>${ts.map(t => `<li><a href="javascript:abrir('${t.m.clave}')">${esc(t.m.nombre)}</a><small>${esc(t.q)}</small></li>`).join('')}</ul></li>`).join('')}</ul>` : '<p class="gris chico">Todo quedó capturado.</p>'}</section>`; };
   const esMia = x => !!yo && x.gente.some(p => p.id === yo.id);
   /* el líder va aparte, en grande y con su nombre; el resto de la mesa, en caras chicas */
   const lider = x => { const ls = x.gente.filter(p => wsLidera(p, x.a));
@@ -463,14 +490,26 @@ function vWorkshop() {
       <header><div><h2>${esc(f.a.nombre)}</h2><a class="chico" href="#academia-${f.a.id}">Ver la academia</a></div><span class="ws-pct">${f.pct}%</span><button type="button" class="ws-x" onclick="wsFoco(null)" aria-label="Cerrar">×</button></header>
       <div class="ws-barra g" role="img" aria-label="Avance: ${f.pct} por ciento"><i style="width:${f.pct}%"></i></div>
       <div class="ws-foco-c"><div><h3>Profesores</h3><ul class="ws-gente">${f.gente.length ? f.gente.map(p => ficha(p, f.a)).join('') : '<li class="vacia">Sin profesores todavía</li>'}</ul>${sienta(f.a)}</div>
-        <div><h3>Materias</h3><ul class="ws-mats">${f.ms.length ? f.ms.map(fila).join('') : '<li class="gris chico">Esta academia no tiene materias.</li>'}</ul></div></div>
+        <div><h3>Materias</h3><ul class="ws-mats">${f.ms.length ? f.ms.map(fila).join('') : '<li class="gris chico">Esta academia no tiene materias.</li>'}</ul>${noDio(f.a)}</div></div>
     </section>`;
   return `<header class="mu-cab ws-cab"><div><p class="sa-r">Workshop de academias${cuando}</p><h1>${w.fecha ? dia(w.fecha) : 'Workshop'}</h1></div>
-      <div class="acciones-acad">${dir ? `<label class="ws-fecha"><span>Fecha</span><input type="date" value="${esc(w.fecha || '')}" onchange="setWorkshop('fecha',this.value)"></label>` : ''}<a class="boton suave" href="#muro">Ver los trabajos</a><a class="boton suave" href="#revista">Memoria completa</a><button type="button" class="boton" onclick="wsProyecta(true)">Proyectar</button></div></header>
+      <div class="acciones-acad">${dir ? `<label class="ws-fecha"><span>Fecha</span><input type="date" value="${esc(w.fecha || '')}" onchange="setWorkshop('fecha',this.value)"></label>` : ''}<a class="boton suave" href="#muro">Ver los trabajos</a><a class="boton suave" href="#revista">Memoria completa</a>${cer ? (adm ? '<button type="button" class="boton suave" onclick="wsCierra(false)">Reabrir</button>' : '') : `${dir ? '<button type="button" class="boton suave" onclick="wsCierra(true)">Cerrar workshop</button>' : ''}<button type="button" class="boton" onclick="wsProyecta(true)">Proyectar</button>`}</div></header>
     ${!WS_OK ? '<p class="nota-p">El workshop todavía no está activado en la base.</p>' : ''}
-    ${horario}${total}
+    ${cer ? '' : horario}${total}
     <div class="ws-mesas">${mesas.map(mesa).join('')}</div>
-    ${sinMesa.length ? `<section class="ws-sin"><h2>Sin mesa</h2><ul class="ws-gente">${sinMesa.map(g => ficha(g.p, null)).join('')}</ul></section>` : ''}${foco}`;
+    ${cer ? pendientes() : ''}${sinMesa.length && !cer ? `<section class="ws-sin"><h2>Sin mesa</h2><ul class="ws-gente">${sinMesa.map(g => ficha(g.p, null)).join('')}</ul></section>` : ''}${foco}`;
+}
+/* cerrar no borra nada: el tablero deja de moverse y lo que falta le aparece a cada quien en su bandeja */
+async function wsCierra(si) {
+  if (!esDireccion() || !WS_OK) return;
+  if (si && !confirm('¿Cerrar el workshop? Lo que falta queda como tarea de quien lo captura.')) return;
+  const cerrado_en = si ? new Date().toISOString() : null;
+  if (await guardar(sb && sb.from('workshop').update({ cerrado_en }).eq('id', 1)) === false) return;
+  S.workshop = { ...(S.workshop || {}), cerrado_en }; if (!sb) guardar(); WS_FOCO = null; pintar();
+}
+function wsNoSeDio(clave, si) {
+  if (si && !confirm(`¿Quitar «${M[clave].nombre}» de este semestre? Sus datos se conservan; deja de contar en el workshop, los trabajos y la memoria.`)) return;
+  setOferta(clave, 'abierta', !si);
 }
 async function setWorkshop(campo, v) {
   if (!esDireccion() || !['fecha', 'inicio', 'fin'].includes(campo)) return;
@@ -725,6 +764,7 @@ function vInicio() {
   const avance = (n, t, rot) => t ? `<div class="bj-av2"><div class="bj-barra"><i style="width:${Math.round(n / t * 100)}%"></i></div><p><b>${n}</b> de ${t} ${rot}</p></div>` : '';
   const datos = xs => `<dl class="bj-dl">${xs.filter(x => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   const TIPO_B = { pef: 'PEF', juntas: 'Juntas', malla: 'Materias', agenda: 'Agenda' };
+  const wsT = wsMias();   // con el workshop cerrado, lo que quedó sin llenar y le toca a esta persona
   const items = [
     ...misPts.map(([k, n]) => { const t = pefs().filter(p => p.periodo === perN && p.etapa === 'pef').reduce((s, p) => s + p.alumnos.length, 0);
       return { id: 'pt-' + k, tipo: 'pef', pend: n > 0, titulo: COMPS[k], de: `Lo capturas tú · ${esc(perN)}`, previa: n ? `Faltan ${n} ${pl(n, 'alumno', 'alumnos')}` : 'Completo', lado: esc(perN),
@@ -745,7 +785,9 @@ function vInicio() {
           cuerpo: datos([['Materia', esc(m.nombre)], ['La pide', pide], ['Junta', esc(j.titulo)], ['Respuesta', a.revision ? 'La tomaron' + (a.revision_nota ? ' · ' + esc(a.revision_nota) : '') : '']]) +
             (a.revision ? '' : `<form class="alta rv-f" onsubmit="revisaAcuerdo(event,${a.id})"><input type="text" name="nota" maxlength="200" placeholder="Nota" aria-label="Nota" style="flex:1"><button name="r" value="tomada">La tomamos</button><button name="r" value="no_procede" class="suave">No procede</button></form>`),
           ir: `href="javascript:irJunta(${j.id})"`, boton: 'Ver la junta' }; }),
-    ...[...mias, ...deAcad].filter(m => faltantes(m).length).map(m => ({ id: 'ma-' + m.clave, tipo: 'malla', pend: true, titulo: esc(m.nombre), de: `${cv(m.clave)}${m.semestre != null ? ' · semestre ' + m.semestre : ''}${imparto(m.clave) ? ' · la impartes' : ''}`, lado: m.clave,
+    ...wsT.map(x => ({ id: 'ws-' + x.m.clave, tipo: 'malla', pend: true, titulo: esc(x.m.nombre), de: `Pendiente del workshop · ${cv(x.m.clave)}`, lado: x.m.clave,
+      previa: `Falta: ${x.que.map(esc).join(' · ')}`, cuerpo: `<p>Quedó pendiente del workshop y te toca capturarlo:</p><ul class="bj-pts">${x.que.map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, ir: `href="javascript:abrir('${x.m.clave}')"`, boton: 'Abrir la ficha' })),
+    ...[...mias, ...deAcad].filter(m => faltantes(m).length && !wsT.some(x => x.m.clave === m.clave)).map(m => ({ id: 'ma-' + m.clave, tipo: 'malla', pend: true, titulo: esc(m.nombre), de: `${cv(m.clave)}${m.semestre != null ? ' · semestre ' + m.semestre : ''}${imparto(m.clave) ? ' · la impartes' : ''}`, lado: m.clave,
       previa: `Falta: ${faltantes(m).map(esc).join(', ')}`, cuerpo: `<p>A la ficha le falta esto para quedar completa:</p><ul class="bj-pts">${faltantes(m).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, ir: `href="javascript:abrir('${m.clave}')"`, boton: 'Abrir la ficha' })),
     ...proximas.map(j => { const f = new Date(j.fecha), cuando = `${f.toLocaleString('es-MX', { weekday: 'long' })} · ${f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`;
       return { id: 'ju-' + j.id, tipo: 'juntas', pend: false, titulo: esc(j.titulo), de: `${juntaHoy(j) ? 'Junta hoy' : 'Junta'} · ${j.academia_id == null ? 'Todas las academias' : esc(A[j.academia_id]?.nombre || '')}`, lado: corto(j.fecha), previa: `${cuando}${j.lugar ? ' · ' + esc(j.lugar) : ''}`,
