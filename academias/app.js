@@ -461,9 +461,9 @@ function vWorkshop() {
     return ms.length ? `<h3 class="ws-ndh">No se dieron este semestre</h3><ul class="ws-mats">${ms.map(m => `<li><span class="ws-mat"><span class="ws-mn">${esc(m.nombre)}</span></span><button type="button" class="suave mini ws-nd" onclick="wsNoSeDio('${m.clave}',false)">Sí se dio</button></li>`).join('')}</ul>` : ''; };
   /* cerrado: lo pendiente, agrupado por quien lo tiene que llenar */
   const pendientes = () => { const de = new Map(), pon = (n, m, q) => { if (!de.has(n)) de.set(n, []); de.get(n).push({ m, q }); };
-    wsPend().forEach(({ a, y, lid, por }) => { const ls = lideresDe(a), lider = ls.length ? ls.join(' y ') : `Líder de ${a.nombre}`;
-      if (lid.length) pon(lider, y.m, lid.join(' · '));
-      Object.entries(por).forEach(([n, ks]) => pon(n || lider, y.m, wsPar(ks) + (n ? '' : ' · sin profesor asignado'))); });
+    wsPend().forEach(({ a, y, lid, por }) => { const ls = lideresDe(a).map(l => profes().find(p => p.nombre === l || mismoNombre(l, p.nombre))?.nombre || l), lids = ls.length ? ls : [`Líder de ${a.nombre}`];
+      if (lid.length) lids.forEach(l => pon(l, y.m, lid.join(' · ')));
+      Object.entries(por).forEach(([n, ks]) => (n ? [n] : lids).forEach(q => pon(q, y.m, wsPar(ks) + (n ? '' : ' · sin profesor asignado')))); });
     const xs = [...de].sort((x, y) => x[0].localeCompare(y[0], 'es'));
     return `<section class="ws-sin ws-pend"><h2>Pendientes <span class="gris">${xs.reduce((s, x) => s + x[1].length, 0)}</span></h2>${xs.length ? `<ul class="ws-pl">${xs.map(([n, ts]) => `<li><b>${esc(n)}</b><ul>${ts.map(t => `<li><a href="javascript:abrir('${t.m.clave}')">${esc(t.m.nombre)}</a><small>${esc(t.q)}</small></li>`).join('')}</ul></li>`).join('')}</ul>` : '<p class="gris chico">Todo quedó capturado.</p>'}</section>`; };
   const esMia = x => !!yo && x.gente.some(p => p.id === yo.id);
