@@ -212,6 +212,14 @@ html:not(.cerrado) .puerta{display:none}
 .sol-c span:not(.estado){color:var(--ink-soft)}
 .sol-c time,.adm-fila time{font-family:var(--mono);font-size:12px;color:var(--ink-dim);text-transform:uppercase;white-space:nowrap}
 .hoja section p.sol-nota{margin-top:10px;padding-left:14px;border-left:2px solid var(--accent);color:var(--ink)}
+summary.sol-c{cursor:pointer;list-style:none}
+summary.sol-c::-webkit-details-marker{display:none}
+summary.sol-c:hover b,details[open] > summary.sol-c b{color:var(--accent)}
+summary.sol-c:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.sol-det{padding:18px 0 4px}
+.sol-resp{margin-top:12px;padding-left:14px;border-left:2px solid var(--accent)}
+.sol-resp span{font-family:var(--mono);font-size:11px;text-transform:uppercase;color:var(--ink-soft)}
+.hoja section .sol-resp p{margin-top:4px;color:var(--ink);white-space:pre-line}
 .vacio{color:var(--ink-dim)}
 .adm-barra{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;margin-bottom:22px}
 .adm-tabs{display:flex;flex-wrap:wrap;gap:8px}
