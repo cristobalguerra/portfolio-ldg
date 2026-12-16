@@ -313,27 +313,41 @@
       var rs = vals(res).filter(function(m){ return m.ab + m.ce; }).sort(porAb);
       var as = vals(al).filter(function(a){ return a.n > 1; }).sort(function(a, b){ return b.dup - a.dup || b.n - a.n; });
       var nDup = as.reduce(function(m, a){ return m + a.dup; }, 0);
-      var cifra = function(attr, num, rot){ return '<' + (attr ? 'button type="button" ' + attr : 'div') + ' class="cifra"><b>' + num + '</b><span>' + rot + '</span></' + (attr ? 'button' : 'div') + '>'; };
-      /* filas con barra: por atender y atendidas, a la misma escala dentro de cada bloque */
+      /* recibidas por día, últimas dos semanas */
+      var porDia = {}, tira = [], hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+      todas.forEach(function(x){ var k = new Date(x.creado).toDateString(); porDia[k] = (porDia[k] || 0) + 1; });
+      for(var d = 13; d >= 0; d--){ var f = new Date(hoy); f.setDate(f.getDate() - d); tira.push({ n: porDia[f.toDateString()] || 0, t: f.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('.', '') }); }
+      var topeDia = tira.reduce(function(m, x){ return Math.max(m, x.n); }, 1);
+      /* filas con barra: por atender y atendidas, a la misma escala dentro de cada mosaico */
       var filas = function(xs, attr){
         var tope = xs.reduce(function(m, x){ return Math.max(m, x.ab + x.ce); }, 1), pct = function(v){ return (v / tope * 100).toFixed(1) + '%'; };
-        return '<ul class="barras">' + xs.map(function(m){
-          return '<li><button type="button" ' + attr + '="' + esc(m.k) + '" data-rot="' + esc(m.t) + '" title="' + esc(m.t) + ': ' + m.ab + ' por atender, ' + m.ce + ' atendidas"><span class="b-t">' + esc(m.t) + '</span><span class="b-v"><b>' + m.ab + '</b> de ' + (m.ab + m.ce) + '</span>'
+        return '<ul class="bt-filas">' + xs.map(function(m){
+          return '<li><button type="button" class="bt-fila" ' + attr + '="' + esc(m.k) + '" data-rot="' + esc(m.t) + '" title="' + esc(m.t) + ': ' + m.ab + ' por atender, ' + m.ce + ' atendidas"><span class="b-t">' + esc(m.t) + '</span><span class="b-v"><b>' + m.ab + '</b> / ' + (m.ab + m.ce) + '</span>'
             + '<span class="b-p">' + (m.ab ? '<i class="m-ab" style="width:' + pct(m.ab) + '"></i>' : '') + (m.ce ? '<i class="m-ce" style="width:' + pct(m.ce) + '"></i>' : '') + '</span></button></li>'; }).join('') + '</ul>';
       };
+      var ley = '<p class="bt-ley"><span><i class="m-ab"></i>Por atender</span><span><i class="m-ce"></i>Atendidas</span></p>';
       var ks = Object.keys(ESTADOS).filter(function(k){ return est[k]; });
-      return '<details class="panel"' + (verPanel ? ' open' : '') + '><summary><b>Resumen</b></summary>'
-        + (total ? '<div class="avance"><p class="av-cab"><b>' + nAb + '</b><span>por atender de ' + total + '</span><span class="av-pct">' + Math.round(nCer / total * 100) + '% atendidas</span></p>'
-          + '<div class="av-barra">' + ks.map(function(k){ return '<button type="button" class="s-' + k + '" data-e="' + k + '" style="flex:' + est[k] + ' 1 0" title="' + esc(ESTADOS[k]) + ': ' + est[k] + '" aria-label="' + esc(ESTADOS[k]) + ': ' + est[k] + '"></button>'; }).join('') + '</div>'
-          + '<p class="av-ley">' + ks.map(function(k){ return '<button type="button" data-e="' + k + '"><i class="s-' + k + '"></i>' + esc(ESTADOS[k]) + '<b>' + est[k] + '</b></button>'; }).join('') + '</p></div>' : '')
-        + '<div class="cifras">' + cifra('data-e="espera"', todas.filter(espera).length, 'Mensajes sin responder') + cifra('data-r="-"', ab.filter(function(x){ return !x.responsable; }).length, 'Sin responsable')
-        + cifra('data-v="1"', ab.filter(esVieja).length, 'Más de 3 días esperando') + cifra('', nAb ? dias + (dias === 1 ? ' día' : ' días') : '—', 'La más antigua por atender') + '</div>'
-        + '<p class="leyenda"><span><i class="m-ab"></i>Por atender</span><span><i class="m-ce"></i>Atendidas</span></p>'
-        + '<div class="panel-tres"><div><h3>Por responsable</h3>' + (rs.length ? filas(rs, 'data-r') : '<p class="vacio">Sin solicitudes.</p>') + '</div>'
-        + '<div><h3>Por tipo</h3>' + (ts.length ? filas(ts, 'data-t') : '<p class="vacio">Sin solicitudes.</p>') + '</div>'
-        + '<div><h3>Materias que más se repiten</h3>' + (ms.length ? filas(ms, 'data-m') : '<p class="vacio">Ninguna materia se repite.</p>') + '</div>'
-        + '<div><h3>Alumnos con varias por atender' + (nDup ? '<span>' + nDup + (nDup === 1 ? ' posible duplicada' : ' posibles duplicadas') + '</span>' : '') + '</h3>'
-        + (as.length ? '<ul class="repite">' + as.slice(0, 6).map(function(a){ return '<li><button type="button" data-a="' + esc(a.k) + '" data-rot="' + esc(a.t) + '"><span class="b-t">' + esc(a.t) + '</span>' + (a.dup ? '<span class="dup">Misma materia y tipo</span>' : '') + '<span class="b-v"><b>' + a.n + '</b></span></button></li>'; }).join('') + '</ul>' : '<p class="vacio">Nadie tiene más de una por atender.</p>')
+      var nEsp = todas.filter(espera).length, nSin = ab.filter(function(x){ return !x.responsable; }).length, nVie = ab.filter(esVieja).length;
+      var inic = function(t){ return String(t || '').trim().split(/\s+/).slice(0, 2).map(function(w){ return w.charAt(0); }).join('').toUpperCase(); };
+      return '<details class="panel"' + (verPanel ? ' open' : '') + '><summary><b>Resumen</b></summary><div class="bento">'
+        + '<div class="bt bt-hero"><div class="bt-top"><p class="bt-hola">Hola, <span>' + esc(NOMBRES[yo] || 'coordinación') + '</span></p>'
+          + '<div class="bt-der"><p class="bt-rot">Por atender</p><button type="button" class="bt-num" data-e="abiertas">' + nAb + '</button><p class="bt-mini">de ' + total + ' · <b>' + (total ? Math.round(nCer / total * 100) : 0) + '%</b> atendidas</p></div></div>'
+          + '<div class="tira">' + tira.map(function(x){ return '<i data-dia="' + esc(x.t + ' · ' + x.n + (x.n === 1 ? ' recibida' : ' recibidas')) + '" title="' + esc(x.t + ': ' + x.n) + '" style="height:' + (x.n ? 14 + x.n / topeDia * 86 : 4).toFixed(0) + '%;opacity:' + (x.n ? (.4 + x.n / topeDia * .6).toFixed(2) : .25) + '"></i>'; }).join('') + '</div>'
+          + '<p class="tira-pie"><span>' + esc(tira[0].t) + '</span><span class="tira-rot">Recibidas por día</span><span>Hoy</span></p></div>'
+        + '<div class="bt bt-est"><h3>Estados</h3><p class="bt-cifra">' + total + '</p>'
+          + '<div class="seg">' + ks.map(function(k){ return '<button type="button" class="s-' + k + '" data-e="' + k + '" style="flex:' + est[k] + ' 1 0" title="' + esc(ESTADOS[k]) + ': ' + est[k] + '" aria-label="' + esc(ESTADOS[k]) + ': ' + est[k] + '"></button>'; }).join('') + '</div>'
+          + '<ul class="seg-ley">' + ks.map(function(k){ return '<li><button type="button" class="seg-b" data-e="' + k + '"><i class="s-' + k + '"></i><span>' + esc(ESTADOS[k]) + '</span><b>' + est[k] + '</b></button></li>'; }).join('') + '</ul></div>'
+        + '<div class="bt bt-acento"><h3>Requieren acción</h3>'
+          + '<button type="button" class="ac-num" data-e="espera">' + nEsp + '</button><p class="ac-rot">' + (nEsp === 1 ? 'mensaje sin responder' : 'mensajes sin responder') + '</p>'
+          + '<ul class="ac-lista"><li><button type="button" class="ac-fila" data-r="-"><span>Sin responsable</span><b>' + nSin + '</b></button></li>'
+          + '<li><button type="button" class="ac-fila" data-v="1"><span>Más de 3 días esperando</span><b>' + nVie + '</b></button></li>'
+          + '<li><span class="ac-fila"><span>Posibles duplicadas</span><b>' + nDup + '</b></span></li>'
+          + '<li><span class="ac-fila"><span>La más antigua</span><b>' + (nAb ? dias + (dias === 1 ? ' día' : ' días') : '—') + '</b></span></li></ul></div>'
+        + '<div class="bt bt-2"><h3>Por responsable</h3>' + (rs.length ? ley + filas(rs, 'data-r') : '<p class="vacio">Sin solicitudes.</p>') + '</div>'
+        + '<div class="bt"><h3>Por tipo</h3>' + (ts.length ? filas(ts, 'data-t') : '<p class="vacio">Sin solicitudes.</p>') + '</div>'
+        + '<div class="bt bt-2"><h3>Materias que más se repiten</h3>' + (ms.length ? filas(ms, 'data-m') : '<p class="vacio">Ninguna materia se repite.</p>') + '</div>'
+        + '<div class="bt bt-2"><h3>Alumnos con varias por atender</h3>'
+          + (as.length ? '<ul class="bt-gente">' + as.slice(0, 5).map(function(a){ return '<li><button type="button" class="bt-persona" data-a="' + esc(a.k) + '" data-rot="' + esc(a.t) + '"><i>' + esc(inic(a.t)) + '</i><span class="g-t"><b>' + esc(a.t) + '</b><small' + (a.dup ? ' class="dup"' : '') + '>' + (a.dup ? 'Misma materia y tipo' : 'Asuntos distintos') + '</small></span><span class="g-n">' + a.n + '</span></button></li>'; }).join('') + '</ul>' : '<p class="vacio">Nadie tiene más de una por atender.</p>')
         + '</div></div></details>';
     }
     function pinta(){
@@ -383,6 +397,7 @@
       else if(t.classList.contains('adm-fila')){ abierta = abierta === t.dataset.id ? null : t.dataset.id; pinta(); }
       else if(t.id === 'adm-csv') csv(todas.filter(pasa), notas);
     });
+    caja.addEventListener('mouseover', function(ev){ var r = caja.querySelector('.tira-rot'), b = ev.target.closest && ev.target.closest('[data-dia]'); if(r) r.textContent = b ? b.dataset.dia : 'Recibidas por día'; });
     caja.addEventListener('toggle', function(ev){ if(ev.target.classList && ev.target.classList.contains('panel')) verPanel = ev.target.open; }, true);
     caja.addEventListener('change', function(ev){ if(ev.target.id === 'adm-tipo'){ fTipo = ev.target.value; pinta(); } else if(ev.target.id === 'adm-grupo'){ agrupa = ev.target.value; pinta(); } else if(ev.target.id === 'adm-resp'){ fResp = ev.target.value; abierta = null; pinta(); } });
     caja.addEventListener('submit', function(ev){
