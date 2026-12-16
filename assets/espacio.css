@@ -252,6 +252,8 @@ body.papel .hoja .panel button:not(#salir):not(.q1):not(.q2):not(.q3),body.papel
 .bt{display:flex;flex-direction:column;min-width:0;padding:20px;border:1px solid var(--line);border-radius:26px;background:var(--sup,#1C1C1E);color:var(--ink)}
 .bt-hero,.bt-2{grid-column:span 2}
 .bt-acento{grid-row:span 2}
+.bt-4{grid-column:1 / -1}
+.bt-4 .bt-gente{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px 16px}
 body.papel .hoja .panel .bt h3,.hoja .bt h3,.bt h3{font-size:13px;font-weight:500;color:var(--ink-soft);margin:0 0 14px;letter-spacing:0}
 .bt-top{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-start}
 .hoja .bt p.bt-hola,.bt-hola{font-size:clamp(26px,3vw,34px);font-weight:600;line-height:1.1;letter-spacing:-.03em;margin:0;color:var(--ink)}

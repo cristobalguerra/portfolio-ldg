@@ -330,7 +330,7 @@
       var nEsp = todas.filter(espera).length, nSin = ab.filter(function(x){ return !x.responsable; }).length, nVie = ab.filter(esVieja).length;
       var inic = function(t){ return String(t || '').trim().split(/\s+/).slice(0, 2).map(function(w){ return w.charAt(0); }).join('').toUpperCase(); };
       return '<details class="panel"' + (verPanel ? ' open' : '') + '><summary><b>Resumen</b></summary><div class="bento">'
-        + '<div class="bt bt-hero"><div class="bt-top"><p class="bt-hola">Hola, <span>' + esc(NOMBRES[yo] || 'coordinación') + '</span></p>'
+        + '<div class="bt bt-hero"><div class="bt-top"><p class="bt-hola">Solicitudes</p>'
           + '<div class="bt-der"><p class="bt-rot">Por atender</p><button type="button" class="bt-num" data-e="abiertas">' + nAb + '</button><p class="bt-mini">de ' + total + ' · <b>' + (total ? Math.round(nCer / total * 100) : 0) + '%</b> atendidas</p></div></div>'
           + '<div class="tira">' + tira.map(function(x){ return '<i data-dia="' + esc(x.t + ' · ' + x.n + (x.n === 1 ? ' recibida' : ' recibidas')) + '" title="' + esc(x.t + ': ' + x.n) + '" style="height:' + (x.n ? 14 + x.n / topeDia * 86 : 4).toFixed(0) + '%;opacity:' + (x.n ? (.4 + x.n / topeDia * .6).toFixed(2) : .25) + '"></i>'; }).join('') + '</div>'
           + '<p class="tira-pie"><span>' + esc(tira[0].t) + '</span><span class="tira-rot">Recibidas por día</span><span>Hoy</span></p></div>'
@@ -343,10 +343,9 @@
           + '<li><button type="button" class="ac-fila" data-v="1"><span>Más de 3 días esperando</span><b>' + nVie + '</b></button></li>'
           + '<li><span class="ac-fila"><span>Posibles duplicadas</span><b>' + nDup + '</b></span></li>'
           + '<li><span class="ac-fila"><span>La más antigua</span><b>' + (nAb ? dias + (dias === 1 ? ' día' : ' días') : '—') + '</b></span></li></ul></div>'
-        + '<div class="bt bt-2"><h3>Por responsable</h3>' + (rs.length ? ley + filas(rs, 'data-r') : '<p class="vacio">Sin solicitudes.</p>') + '</div>'
-        + '<div class="bt"><h3>Por tipo</h3>' + (ts.length ? filas(ts, 'data-t') : '<p class="vacio">Sin solicitudes.</p>') + '</div>'
+        + '<div class="bt"><h3>Por tipo</h3>' + (ts.length ? ley + filas(ts, 'data-t') : '<p class="vacio">Sin solicitudes.</p>') + '</div>'
         + '<div class="bt bt-2"><h3>Materias que más se repiten</h3>' + (ms.length ? filas(ms, 'data-m') : '<p class="vacio">Ninguna materia se repite.</p>') + '</div>'
-        + '<div class="bt bt-2"><h3>Alumnos con varias por atender</h3>'
+        + '<div class="bt bt-4"><h3>Alumnos con varias por atender</h3>'
           + (as.length ? '<ul class="bt-gente">' + as.slice(0, 5).map(function(a){ return '<li><button type="button" class="bt-persona" data-a="' + esc(a.k) + '" data-rot="' + esc(a.t) + '"><i>' + esc(inic(a.t)) + '</i><span class="g-t"><b>' + esc(a.t) + '</b><small' + (a.dup ? ' class="dup"' : '') + '>' + (a.dup ? 'Misma materia y tipo' : 'Asuntos distintos') + '</small></span><span class="g-n">' + a.n + '</span></button></li>'; }).join('') + '</ul>' : '<p class="vacio">Nadie tiene más de una por atender.</p>')
         + '</div></div></details>';
     }
