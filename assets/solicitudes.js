@@ -9,7 +9,7 @@
   /* quién de la coordinación lleva cada solicitud: se guarda el correo, se muestra el nombre */
   var NOMBRES = { 'cristobal.guerra@udem.edu':'Cristóbal', 'rosa.quiroz@udem.edu':'Rosy', 'elena.degasperin@udem.edu':'Elena', 'abril.garza@udem.edu':'Abril' };
   var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
-  var ESTADOS = { recibida:'Recibida', revision:'En revisión', falta:'Falta algo', resuelta:'Resuelta', rechazada:'No procede' };
+  var ESTADOS = { recibida:'Recibida', revision:'En revisión', falta:'Con respuesta', resuelta:'Resuelta', rechazada:'No procede' };
   var ABIERTAS = ['recibida','revision','falta'];
   /* la conversación de un caso vive mientras está abierto; al resolverlo o declararlo improcedente se cierra */
   var cerrada = function(x){ return ABIERTAS.indexOf(x.estado) < 0; };
