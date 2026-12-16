@@ -78,6 +78,7 @@
       avisoCrear: function(o){ var a; try { a = JSON.parse(localStorage.getItem(K + '-avisos')) || {}; } catch(e){ a = {}; } a['a' + Date.now()] = o; localStorage.setItem(K + '-avisos', JSON.stringify(a)); oyentes.forEach(function(f){ f(); }); return Promise.resolve(); },
       avisoQuitar: function(id){ var a; try { a = JSON.parse(localStorage.getItem(K + '-avisos')) || {}; } catch(e){ a = {}; } delete a[id]; localStorage.setItem(K + '-avisos', JSON.stringify(a)); oyentes.forEach(function(f){ f(); }); return Promise.resolve(); },
       lote: function(ids, c){ var t = leer(); ids.forEach(function(id){ if(t[id]) Object.assign(t[id], c); }); guardar(t); return Promise.resolve(); },
+      turnos: function(cb){ var f = function(){ try { cb(JSON.parse(localStorage.getItem(K + '-turnos'))); } catch(e){ cb(null); } }; oyentes.push(f); f(); },
       notas: function(cb){ var f = function(){ try { cb(JSON.parse(localStorage.getItem(K + '-notas')) || {}); } catch(e){ cb({}); } }; oyentes.push(f); f(); },
       actualizar: function(id, c, nota){ var t = leer(), ns; try { ns = JSON.parse(localStorage.getItem(K + '-notas')) || {}; } catch(e){ ns = {}; } if(nota) ns[id] = nota; else delete ns[id]; localStorage.setItem(K + '-notas', JSON.stringify(ns)); Object.assign(t[id], c); guardar(t); return Promise.resolve(); }
     };
@@ -103,6 +104,7 @@
     decir: function(id, msg){ return firebase.database().ref('solicitudesMensajes/' + id).push(msg); },
     /* comunicados de coordinación: los lee cualquier sesión UDEM, los escribe coordinación */
     avisos: function(cb){ firebase.database().ref('solicitudesAvisos').on('value', function(s){ cb(lista(s.val())); }, function(){ cb([]); }); },
+    turnos: function(cb){ firebase.database().ref('solicitudesTurnos').on('value', function(s){ cb(s.val()); }, function(){ cb(null); }); },
     avisoCrear: function(o){ return firebase.database().ref('solicitudesAvisos').push(o); },
     avisoQuitar: function(id){ return firebase.database().ref('solicitudesAvisos/' + id).remove(); },
     /* varias a la vez, en una sola escritura; las notas no se tocan */
@@ -267,7 +269,7 @@
     $('quien').textContent = u.email;
     var caja = $('adm');
     if(!esAdmin(u)){ caja.innerHTML = '<p class="vacio">Esta vista es de la coordinación del programa.</p>'; return; }
-    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, agrupa = 'materia', gs = [], msgs = {}, fMat = '', fMatT = '', fAl = '', fAlT = '', fViejo = false, verPanel = true, imgs = {}, notas = {}, yo = (u.email || '').toLowerCase();
+    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, agrupa = 'materia', gs = [], msgs = {}, fMat = '', fMatT = '', fAl = '', fAlT = '', fViejo = false, turnos = null, fTurno = '', fTurnoT = '', verPanel = true, imgs = {}, notas = {}, yo = (u.email || '').toLowerCase();
     var pasaResp = function(x){ return !fResp || (fResp === '-' ? !x.responsable : x.responsable === fResp); };
     /* el alumno escribió y nadie de coordinación le ha contestado */
     var espera = function(x){ var ms = msgs[x.id] || [], ult = ms[ms.length - 1]; return !!ult && ult.de === 'alumno' && !cerrada(x); };
@@ -275,7 +277,8 @@
     /* por atender: le toca a coordinación; «Con respuesta» espera al alumno y no cuenta aquí, aunque su conversación siga abierta */
     var abiertaX = function(x){ return x.estado === 'recibida' || x.estado === 'revision'; };
     var esVieja = function(x){ return abiertaX(x) && Date.now() - new Date(x.creado).getTime() > 3 * 864e5; };
-    var pasaFoco = function(x){ return (!fMat || materiaDe(x).k === fMat) && (!fAl || quienEs(x) === fAl) && (!fViejo || esVieja(x)); };
+    var turnoDe = function(x){ return turnos && turnos.alumnos ? turnos.alumnos[String(x.correo || '').trim().toLowerCase().replace(/\./g, ',')] || '' : ''; };
+    var pasaFoco = function(x){ return (!fTurno || turnoDe(x) === fTurno) && (!fMat || materiaDe(x).k === fMat) && (!fAl || quienEs(x) === fAl) && (!fViejo || esVieja(x)); };
     var pasa = function(x){ return pasaFoco(x) && (!fTipo || x.tipo === fTipo) && pasaResp(x) && (fEstado === 'todas' || (fEstado === 'espera' ? espera(x) : fEstado === 'abiertas' ? abiertaX(x) : x.estado === fEstado)); };
     /* grupos de la lista: por materia o por tipo, los más cargados primero */
     function grupos(xs){
@@ -329,11 +332,34 @@
       var ks = Object.keys(ESTADOS).filter(function(k){ return est[k]; });
       var nEsp = todas.filter(espera).length, nSin = ab.filter(function(x){ return !x.responsable; }).length, nVie = ab.filter(esVieja).length;
       var inic = function(t){ return String(t || '').trim().split(/\s+/).slice(0, 2).map(function(w){ return w.charAt(0); }).join('').toUpperCase(); };
-      return '<details class="panel"' + (verPanel ? ' open' : '') + '><summary><b>Resumen</b></summary><div class="bento">'
+      var tHTML = '';
+      if(turnos && turnos.turnos){
+        var zona = { timeZone: 'America/Monterrey' }, ahora = Date.now(), porK = {};
+        var hora = function(ms){ return new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: zona.timeZone }); };
+        var fecha = function(ms){ return new Date(ms).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short', timeZone: zona.timeZone }).replace(/[.,]/g, '').replace(/ de /g, ' '); };
+        var tk = Object.keys(turnos.turnos).map(function(k){ var t = turnos.turnos[k]; return porK[k] = { k: k, ini: new Date(t.ini).getTime(), fin: new Date(t.fin).getTime(), n: t.n || 0, casos: 0, als: {} }; }).sort(function(a, b){ return a.ini - b.ini || a.fin - b.fin; });
+        todas.forEach(function(x){ var t = porK[turnoDe(x)]; if(t && x.estado !== 'duplicada'){ t.casos++; t.als[quienEs(x)] = 1; } });
+        tk.forEach(function(t){ t.na = Object.keys(t.als).length; t.rango = hora(t.ini) + '–' + hora(t.fin); t.rot = fecha(t.ini) + ' · ' + t.rango; });
+        var suma = function(xs, f){ return xs.reduce(function(m, x){ return m + f(x); }, 0); }, pl = function(n, a, b){ return n + ' ' + (n === 1 ? a : b); };
+        var ya = tk.filter(function(t){ return t.ini <= ahora; }), totAl = suma(tk, function(t){ return t.n; }), yaAl = suma(ya, function(t){ return t.n; }), yaCasos = suma(ya, function(t){ return t.casos; }), yaNa = suma(ya, function(t){ return t.na; });
+        var curso = tk.filter(function(t){ return t.ini <= ahora && ahora < t.fin; }), sigue = tk.filter(function(t){ return t.ini > ahora; })[0], tope = tk.reduce(function(m, t){ return Math.max(m, t.n); }, 1);
+        var dds = [], dAct = null;
+        tk.forEach(function(t){ var f = fecha(t.ini); if(!dAct || dAct.f !== f){ dAct = { f: f, ts: [] }; dds.push(dAct); } dAct.ts.push(t); });
+        var linea = function(et, t){ return '<li><span>' + et + '</span><b>' + esc(t.rot) + '</b><em>' + pl(t.n, 'alumno', 'alumnos') + ' · ' + pl(t.casos, 'caso', 'casos') + '</em></li>'; };
+        tHTML = '<div class="bt bt-4 bt-turnos"><h3>Turnos de inscripción</h3><div class="tu">'
+          + '<div class="tu-izq"><p class="tu-pct">' + (totAl ? Math.round(yaAl / totAl * 100) : 0) + '<span>%</span></p><p class="tu-sub">ya tuvo turno para hacer horario · ' + yaAl + ' de ' + totAl + '</p>'
+          + '<p class="tu-sub">De esos ' + yaAl + ', llegaron <b>' + pl(yaCasos, 'caso', 'casos') + '</b> de <b>' + pl(yaNa, 'alumno', 'alumnos') + '</b>' + (yaAl ? ' (' + Math.round(yaNa / yaAl * 100) + '%)' : '') + '</p>'
+          + '<ul class="tu-avisos">' + (curso.length ? curso.map(function(t){ return linea('Ahora', t); }).join('') : '<li><span>Ahora</span><b>Sin turnos abriendo</b></li>') + (sigue ? linea('Sigue', sigue) : '') + '</ul></div>'
+          + '<div class="tu-der"><div class="tu-dias">' + dds.map(function(d){ return '<div class="tu-dia" style="flex:' + d.ts.length + ' 1 0"><div class="tu-barras">' + d.ts.map(function(t){
+              var txt = t.rot + ' · ' + pl(t.n, 'alumno', 'alumnos') + ' · ' + pl(t.casos, 'caso', 'casos');
+              return '<button type="button" class="tu-b' + (t.ini > ahora ? ' tu-fut' : '') + (t.ini <= ahora && ahora < t.fin ? ' tu-hoy' : '') + '" data-tu="' + esc(t.k) + '" data-rot="' + esc(t.rot) + '" data-dia="' + esc(txt) + '" title="' + esc(txt) + '" aria-label="' + esc(txt) + '" style="height:' + (12 + t.n / tope * 88).toFixed(0) + '%">' + (t.na ? '<i style="height:' + Math.min(100, t.na / (t.n || 1) * 100).toFixed(0) + '%"></i>' : '') + '</button>'; }).join('') + '</div><p>' + esc(d.f) + '</p></div>'; }).join('') + '</div>'
+          + '<p class="tira-pie"><span class="bt-ley"><span><i class="m-ce"></i>Alumnos del turno</span><span><i class="m-ab"></i>Con solicitud</span></span><span class="tira-rot" data-base=""></span></p></div></div></div>';
+      }
+      return '<details class="panel"' + (verPanel ? ' open' : '') + '><summary><b>Resumen</b></summary><div class="bento">' + tHTML
         + '<div class="bt bt-hero"><div class="bt-top"><p class="bt-hola">Hola, <span>Coordinación LDG</span></p>'
           + '<div class="bt-der"><p class="bt-rot">Por atender</p><button type="button" class="bt-num" data-e="abiertas">' + nAb + '</button><p class="bt-mini">de ' + total + ' · <b>' + (total ? Math.round(nCer / total * 100) : 0) + '%</b> atendidas</p></div></div>'
           + '<div class="tira">' + tira.map(function(x){ return '<i data-dia="' + esc(x.t + ' · ' + x.n + (x.n === 1 ? ' recibida' : ' recibidas')) + '" title="' + esc(x.t + ': ' + x.n) + '" style="height:' + (x.n ? 14 + x.n / topeDia * 86 : 4).toFixed(0) + '%;opacity:' + (x.n ? (.4 + x.n / topeDia * .6).toFixed(2) : .25) + '"></i>'; }).join('') + '</div>'
-          + '<p class="tira-pie"><span>' + esc(tira[0].t) + '</span><span class="tira-rot">Recibidas por día</span><span>Hoy</span></p></div>'
+          + '<p class="tira-pie"><span>' + esc(tira[0].t) + '</span><span class="tira-rot" data-base="Recibidas por día">Recibidas por día</span><span>Hoy</span></p></div>'
         + '<div class="bt bt-est"><h3>Estados</h3><p class="bt-cifra">' + total + '</p>'
           + '<div class="seg">' + ks.map(function(k){ return '<button type="button" class="s-' + k + '" data-e="' + k + '" style="flex:' + est[k] + ' 1 0" title="' + esc(ESTADOS[k]) + ': ' + est[k] + '" aria-label="' + esc(ESTADOS[k]) + ': ' + est[k] + '"></button>'; }).join('') + '</div>'
           + '<ul class="seg-ley">' + ks.map(function(k){ return '<li><button type="button" class="seg-b" data-e="' + k + '"><i class="s-' + k + '"></i><span>' + esc(ESTADOS[k]) + '</span><b>' + est[k] + '</b></button></li>'; }).join('') + '</ul></div>'
@@ -353,7 +379,7 @@
       var n = function(f){ return todas.filter(function(x){ return pasaFoco(x) && (!fTipo || x.tipo === fTipo) && pasaResp(x) && f(x); }).length; };
       var tabs = [['abiertas','Por atender', n(abiertaX)], ['espera','Sin responder', n(espera)]].concat(Object.keys(ESTADOS).map(function(k){ return [k, ESTADOS[k], n(function(x){ return x.estado === k; })]; })).concat([['todas','Todas', n(function(){ return true; })]]);
       var xs = todas.filter(pasa);
-      caja.innerHTML = panel() + (fMat || fAl || fViejo ? '<p class="foco">' + (fViejo ? '<button type="button" class="suave" data-quita="v" aria-label="Quitar filtro de antigüedad">Más de 3 días ×</button>' : '') + (fMat ? '<button type="button" class="suave" data-quita="m" aria-label="Quitar filtro de materia">' + esc(fMatT) + ' ×</button>' : '') + (fAl ? '<button type="button" class="suave" data-quita="a" aria-label="Quitar filtro de alumno">' + esc(fAlT) + ' ×</button>' : '') + '</p>' : '') + '<div class="adm-barra"><div class="adm-tabs" role="group" aria-label="Filtrar por estado">' + tabs.map(function(t){ return '<button type="button" data-e="' + t[0] + '" aria-pressed="' + (fEstado === t[0]) + '">' + esc(t[1]) + '<span>' + t[2] + '</span></button>'; }).join('') + '</div>'
+      caja.innerHTML = panel() + (fMat || fAl || fViejo || fTurno ? '<p class="foco">' + (fTurno ? '<button type="button" class="suave" data-quita="t" aria-label="Quitar filtro de turno">Turno ' + esc(fTurnoT) + ' ×</button>' : '') + (fViejo ? '<button type="button" class="suave" data-quita="v" aria-label="Quitar filtro de antigüedad">Más de 3 días ×</button>' : '') + (fMat ? '<button type="button" class="suave" data-quita="m" aria-label="Quitar filtro de materia">' + esc(fMatT) + ' ×</button>' : '') + (fAl ? '<button type="button" class="suave" data-quita="a" aria-label="Quitar filtro de alumno">' + esc(fAlT) + ' ×</button>' : '') + '</p>' : '') + '<div class="adm-barra"><div class="adm-tabs" role="group" aria-label="Filtrar por estado">' + tabs.map(function(t){ return '<button type="button" data-e="' + t[0] + '" aria-pressed="' + (fEstado === t[0]) + '">' + esc(t[1]) + '<span>' + t[2] + '</span></button>'; }).join('') + '</div>'
         + '<label class="campo en-linea"><span>Tipo</span><select id="adm-tipo"><option value="">Todos</option>' + Object.keys(TIPOS).map(function(k){ return '<option value="' + k + '"' + (fTipo === k ? ' selected' : '') + '>' + esc(TIPOS[k].nombre) + '</option>'; }).join('') + '</select></label>'
         + '<label class="campo en-linea"><span>Responsable</span><select id="adm-resp"><option value="">Todos</option><option value="' + esc(yo) + '"' + (fResp === yo ? ' selected' : '') + '>Yo</option><option value="-"' + (fResp === '-' ? ' selected' : '') + '>Sin responsable</option>' + ADMINS.filter(function(c){ return c !== yo; }).map(function(c){ return '<option value="' + c + '"' + (fResp === c ? ' selected' : '') + '>' + esc(NOMBRES[c]) + '</option>'; }).join('') + '</select></label>'
         + '<label class="campo en-linea"><span>Agrupar</span><select id="adm-grupo"><option value="materia"' + (agrupa === 'materia' ? ' selected' : '') + '>Por materia</option><option value="tipo"' + (agrupa === 'tipo' ? ' selected' : '') + '>Por tipo</option><option value=""' + (!agrupa ? ' selected' : '') + '>Sin agrupar</option></select></label>'
@@ -385,18 +411,19 @@
     }
     caja.addEventListener('click', function(ev){
       var t = ev.target.closest('button'); if(!t) return;
-      if(t.closest('.panel')){ fMat = fAl = fResp = fTipo = ''; fViejo = false; abierta = null; }
+      if(t.closest('.panel')){ fMat = fAl = fResp = fTipo = fTurno = ''; fViejo = false; abierta = null; }
       if(t.dataset.e){ fEstado = t.dataset.e; abierta = null; pinta(); }
       else if(t.dataset.r){ fResp = t.dataset.r; fEstado = 'abiertas'; pinta(); }
       else if(t.dataset.t){ fTipo = t.dataset.t; fEstado = 'todas'; pinta(); }
+      else if(t.dataset.tu){ fTurno = t.dataset.tu; fTurnoT = t.dataset.rot; fEstado = 'todas'; pinta(); }
       else if(t.dataset.v){ fViejo = true; fEstado = 'abiertas'; pinta(); }
       else if(t.dataset.m){ fMat = t.dataset.m; fMatT = t.dataset.rot; fEstado = 'todas'; pinta(); }
       else if(t.dataset.a){ fAl = t.dataset.a; fAlT = t.dataset.rot; fEstado = 'abiertas'; agrupa = ''; pinta(); }
-      else if(t.dataset.quita){ if(t.dataset.quita === 'm') fMat = ''; else if(t.dataset.quita === 'v') fViejo = false; else fAl = ''; pinta(); }
+      else if(t.dataset.quita){ if(t.dataset.quita === 'm') fMat = ''; else if(t.dataset.quita === 't') fTurno = ''; else if(t.dataset.quita === 'v') fViejo = false; else fAl = ''; pinta(); }
       else if(t.classList.contains('adm-fila')){ abierta = abierta === t.dataset.id ? null : t.dataset.id; pinta(); }
       else if(t.id === 'adm-csv') csv(todas.filter(pasa), notas);
     });
-    caja.addEventListener('mouseover', function(ev){ var r = caja.querySelector('.tira-rot'), b = ev.target.closest && ev.target.closest('[data-dia]'); if(r) r.textContent = b ? b.dataset.dia : 'Recibidas por día'; });
+    caja.addEventListener('mouseover', function(ev){ var b = ev.target.closest && ev.target.closest('[data-dia]'); [].forEach.call(caja.querySelectorAll('.tira-rot'), function(r){ r.textContent = b && r.closest('.bt').contains(b) ? b.dataset.dia : r.dataset.base; }); });
     caja.addEventListener('toggle', function(ev){ if(ev.target.classList && ev.target.classList.contains('panel')) verPanel = ev.target.open; }, true);
     caja.addEventListener('change', function(ev){ if(ev.target.id === 'adm-tipo'){ fTipo = ev.target.value; pinta(); } else if(ev.target.id === 'adm-grupo'){ agrupa = ev.target.value; pinta(); } else if(ev.target.id === 'adm-resp'){ fResp = ev.target.value; abierta = null; pinta(); } });
     caja.addEventListener('submit', function(ev){
@@ -441,6 +468,7 @@
         store.avisoQuitar(t.dataset.quitar).catch(function(){ alert('No se pudo quitar.'); });
       });
     }
+    store.turnos(function(t){ turnos = t; if(!ocupado()) pinta(); });
     store.notas(function(ns){ notas = ns; if(!ocupado()) pinta(); }, function(){});
     store.mensajesTodos(function(r){
       msgs = r;
