@@ -9,7 +9,7 @@
 <link rel="icon" href="/assets/favicon.svg?v=5" type="image/svg+xml">
 <link rel="icon" href="/assets/favicon-32.png?v=5" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/assets/favicon-180.png?v=5">
-<link rel="stylesheet" href="/assets/espacio.css?v=20261205g">
+<link rel="stylesheet" href="/assets/espacio.css?v=20261216a">
 <link rel="stylesheet" href="/assets/ldvn.css?v=20261205b">
 <link rel="stylesheet" href="/assets/hoja.css?v=20261205h">
 <script>document.documentElement.classList.add('js','egel-locked');</script>
@@ -57,15 +57,16 @@
 
 <main class="hoja">
   <p class="volver"><a href="/estudiantes/">← Estudiantes</a></p>
-  <div class="cabeza"><div><h1 class="display">Solicitudes</h1><p class="bajada">Prerrequisitos y bajas de materia. Aquí mismo ves en qué va cada una.</p></div>
+  <div class="cabeza"><div><h1 class="display">Solicitudes</h1><p class="bajada">Prerrequisitos, bajas de materia y otros asuntos. Aquí mismo ves en qué va cada una.</p></div>
     <p class="sesion"><a href="/estudiantes/solicitudes/admin/" id="a-admin" hidden>Vista de coordinación</a><span id="quien"></span><button type="button" id="salir">Salir</button></p></div>
 <section><h2>Nueva</h2>
 <form id="sol-form" class="sol-form">
-  <label class="campo" for="sol-tipo"><span>Tipo de solicitud</span><select id="sol-tipo" name="tipo"><option value="prerrequisito">Prerrequisito</option><option value="baja">Baja de materia</option></select></label>
+  <label class="campo" for="sol-tipo"><span>Tipo de solicitud</span><select id="sol-tipo" name="tipo"><option value="prerrequisito">Prerrequisito</option><option value="baja">Baja de materia</option><option value="otro">Otro</option></select></label>
   <div class="par"><label class="campo" for="sol-nombre"><span>Nombre completo</span><input id="sol-nombre" name="nombre" maxlength="120" autocomplete="name" required></label>
   <label class="campo" for="sol-mat"><span>Matrícula</span><input id="sol-mat" name="matricula" inputmode="numeric" pattern="[0-9]{5,9}" maxlength="9" required></label>
   <label class="campo" for="sol-sem"><span>Semestre</span><select id="sol-sem" name="semestre" required><option value="">Elige</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label></div>
   <div id="sol-campos"></div>
+  <label class="campo" for="sol-img"><span>Imagen (opcional)</span><input id="sol-img" name="imagen" type="file" accept="image/jpeg,image/png,image/webp"></label>
   <p class="sol-pie"><button>Enviar solicitud</button><span id="sol-aviso" role="status" aria-live="polite"></span></p>
 </form></section>
 <section id="sol-mias"><h2>Mis solicitudes</h2><ul id="sol-lista" class="sol-lista"></ul></section>
@@ -110,6 +111,6 @@
   addEventListener('resize', close);
 })();
 </script>
-<script src="/assets/solicitudes.js?v=20261205b"></script>
+<script src="/assets/solicitudes.js?v=20261216a"></script>
 </body>
 </html>
