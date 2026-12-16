@@ -35,6 +35,7 @@
   var $ = function(id){ return document.getElementById(id); };
   var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); };
   var dia = function(iso){ var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('es-MX', { day:'numeric', month:'short' }); };
+  var momento = function(iso){ var d = new Date(iso); return isNaN(d) ? '' : dia(iso) + ' · ' + d.toLocaleTimeString('es-MX', { hour:'2-digit', minute:'2-digit', hour12:false }); };
   var esAdmin = function(u){ return !!u && ADMINS.indexOf((u.email || '').toLowerCase()) >= 0; };
   var lista = function(obj){ return Object.keys(obj || {}).map(function(k){ var x = obj[k]; x.id = k; return x; }).sort(function(a, b){ return a.creado < b.creado ? 1 : -1; }); };
 
@@ -149,7 +150,7 @@
     });
     store.mias(u.uid, function(xs){
       $('sol-lista').innerHTML = xs.length ? xs.map(function(x){
-        return '<li><div class="sol-c">' + chip(x.estado) + '<b>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + '</b><span>' + esc((x.datos || {}).materia || (x.datos || {}).asunto || '') + '</span><time>' + dia(x.creado) + '</time></div></li>'; }).join('') : '<li class="vacio">Aún no has enviado ninguna.</li>';
+        return '<li><div class="sol-c">' + chip(x.estado) + '<b>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + '</b><span>' + esc((x.datos || {}).materia || (x.datos || {}).asunto || '') + '</span><time>' + momento(x.creado) + '</time></div></li>'; }).join('') : '<li class="vacio">Aún no has enviado ninguna.</li>';
     }, function(){ $('sol-lista').innerHTML = '<li class="vacio">No se pudieron cargar tus solicitudes.</li>'; });
   }
 
@@ -171,13 +172,13 @@
         + '<button type="button" class="suave" id="adm-csv">Descargar CSV</button></div>'
         + (xs.length ? '<ul class="adm-lista">' + xs.map(function(x){
             var ab = abierta === x.id;
-            return '<li class="' + (ab ? 'abierta' : '') + '"><button type="button" class="adm-fila" data-id="' + esc(x.id) + '" aria-expanded="' + ab + '">' + chip(x.estado) + '<b>' + esc(x.nombre) + '</b><span>' + esc(x.matricula) + '</span><span>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + ' · ' + esc((x.datos || {}).materia || (x.datos || {}).asunto || '') + '</span><span class="resp' + (x.responsable ? '' : ' sin') + '">' + esc(x.responsable ? (NOMBRES[x.responsable] || x.responsable) : 'Sin responsable') + '</span><time>' + dia(x.creado) + '</time></button>'
+            return '<li class="' + (ab ? 'abierta' : '') + '"><button type="button" class="adm-fila" data-id="' + esc(x.id) + '" aria-expanded="' + ab + '">' + chip(x.estado) + '<b>' + esc(x.nombre) + '</b><span>' + esc(x.matricula) + '</span><span>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + ' · ' + esc((x.datos || {}).materia || (x.datos || {}).asunto || '') + '</span><span class="resp' + (x.responsable ? '' : ' sin') + '">' + esc(x.responsable ? (NOMBRES[x.responsable] || x.responsable) : 'Sin responsable') + '</span><time>' + momento(x.creado) + '</time></button>'
               + (ab ? '<div class="adm-det"><dl class="pares"><div><dt>Correo</dt><dd><a href="mailto:' + esc(x.correo) + '">' + esc(x.correo) + '</a></dd></div><div><dt>Semestre</dt><dd>' + esc(x.semestre || '') + '</dd></div></dl>' + datos(x)
                 + (x.adjunto ? '<p class="adm-adj" data-adj="' + esc(x.id) + '">' + (imgs[x.id] ? '<img src="' + esc(imgs[x.id]) + '" alt="Imagen adjunta">' : '') + '</p>' : '')
                 + '<form class="adm-form" data-id="' + esc(x.id) + '"><label class="campo"><span>Estado</span><select name="estado">' + Object.keys(ESTADOS).map(function(k){ return '<option value="' + k + '"' + (x.estado === k ? ' selected' : '') + '>' + esc(ESTADOS[k]) + '</option>'; }).join('') + '</select></label>'
                 + '<label class="campo"><span>Responsable</span><select name="responsable"><option value="">Sin responsable</option>' + ADMINS.map(function(c){ return '<option value="' + c + '"' + ((x.responsable || yo) === c ? ' selected' : '') + '>' + esc(NOMBRES[c]) + '</option>'; }).join('') + '</select></label>'
                 + '<label class="campo"><span>Nota interna</span><textarea name="nota" rows="3" maxlength="1500">' + esc(notas[x.id] || '') + '</textarea></label>'
-                + '<p class="adm-pie"><button>Guardar</button>' + (x.atendio ? '<span>Última atención: ' + esc(x.atendio) + ' · ' + dia(x.actualizado) + '</span>' : '') + '</p></form></div>' : '') + '</li>'; }).join('') + '</ul>'
+                + '<p class="adm-pie"><button>Guardar</button>' + (x.atendio ? '<span>Última atención: ' + esc(x.atendio) + ' · ' + momento(x.actualizado) + '</span>' : '') + '</p></form></div>' : '') + '</li>'; }).join('') + '</ul>'
           : '<p class="vacio">Ninguna con ese filtro.</p>');
       var hueco = caja.querySelector('[data-adj]');
       if(hueco && !imgs[hueco.dataset.adj]){

@@ -202,7 +202,7 @@ html:not(.cerrado) .puerta{display:none}
 .sol-lista li:first-child{border-top:0;padding-top:0}
 .sol-c{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:6px 14px;align-items:center}
 .sol-c span:not(.estado){color:var(--ink-soft)}
-.sol-c time,.adm-fila time{font-family:var(--mono);font-size:12px;color:var(--ink-dim);text-transform:uppercase}
+.sol-c time,.adm-fila time{font-family:var(--mono);font-size:12px;color:var(--ink-dim);text-transform:uppercase;white-space:nowrap}
 .hoja section p.sol-nota{margin-top:10px;padding-left:14px;border-left:2px solid var(--accent);color:var(--ink)}
 .vacio{color:var(--ink-dim)}
 .adm-barra{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;margin-bottom:22px}
