@@ -11,15 +11,29 @@
   var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
   var ESTADOS = { recibida:'Recibida', revision:'En revisión', falta:'Falta algo', resuelta:'Resuelta', rechazada:'No procede' };
   var ABIERTAS = ['recibida','revision','falta'];
+  /* materias de los dos planes, por semestre: [clave, nombre, semestre]. Las de salida terminal no llevan clave. */
+  var MATERIAS = [["DG1231","Herramientas Digitales para el Diseño",1],["DM1001","Herramientas digitales para diseño",1],["DM1003","Contexto cultural del diseño",1],["DM1006","Estudio de diseño visual",1],["DM1020","Visualización y pensamiento de diseño",1],["DX1001","Estudio Experimental",1],["DX1003","Dibujo y Representación",1],["DX1005","Fundamentos de la Cultura Visual",1],["DX2147","Estudio de Introducción a la Composición Visual",1],["DG3126","Medios Impresos y Digitales",2],["DM1007","Estudio de forma color y estructura",2],["DM1010","Ilustración aplicada",2],["DM1016","Lenguaje y significado en el diseño",2],["DM1021","Principios de la tipografía",2],["DX1041","Desarrollo de Concepto y Narrativa",2],["DX2146","Estudio de Fundamentos del Diseño Gráfico",2],["DX2242","Filosofía e Historia del Diseño Gráfico",2],["DX2244","Ilustración",2],["DX2246","Introducción a la Tipografía",2],["DG2341","Fotografía Profesional de Objeto",3],["DG3125","Iconografía y Signos",3],["DG3127","Texto Tipográfico",3],["DM2007","Dirección de arte para medios audiovisuales e interactivos",3],["DM2009","Diseño de identidad forma y significado",3],["DM2018","Fotografía para diseño",3],["DM2019","Fundamentos de diseño de información",3],["DM2029","Tipografía aplicada",3],["DX2141","Estudio de Diseño de Identidad de Marca",3],["DX2245","Imagen en Movimiento",3],["DM2008","Diseño empaque",4],["DM2013","Estudio de información y visualización",4],["DM2032","Producción de diseño y prototipos",4],["DX1043","Diseño de Letra",4],["DX1044","Diseño de Publicaciones",4],["DX1252","Empaque y Marca",4],["DX2144","Estudio de Diseño Informativo",4],["DX2322","Métodos de Investigación para el Diseño Gráfico",4],["DM2024","Materiales experimentales",5],["DM3014","Estudio de marca y sistemas visuales",5],["DM3021","Portafolio profesional",5],["DX2145","Estudio de Estrategia Publicitaria",5],["DX2243","Gestión y Operación de Proyectos de Diseño",5],["DX2321","Mercadotecnia y Comunicación de Marca",5],["DX2323","Programación para Diseñadores",5],["DM2012","Estrategia de negocios para arte y diseño",6],["DM3009","Diseño de experiencia",6],["DM3011","Diseño de interfaz",6],["DM3013","Estudio de diseño de interacción",6],["DX1042","Diseño de Experiencia",6],["DX1045","Diseño para Medios Digitales",6],["DX2142","Estudio de Diseño de Interacción",6],["DM4013","Diseño estratégico y de servicios",7],["DM4046","Prácticas profesionales (Diseño Visual y Negocios Creativos)",7],["DX1251","Diseño Sustentable",7],["DX2143","Estudio de Diseño de Servicios",7],["DX2324","Seminario de Tendencias de Diseño",7],["DX4012","Metodologías de investigación y creación para el arte y diseño",7],["","Intervención Espacial: Iluminación, Sonido y Materiales",7],["","Contexto del Diseño para los Negocios",7],["","Diseño Especulativo",7],["DM4020","Estudio integral de diseño y negocios",8],["DM4100","Programa de Evaluación Final I (Diseño Visual y Negocios Creativos)",8],["DX2241","Estudio Integral de Diseño",8],["DX3031","Diseño participativo",8],["DX3441","Prácticas Profesionales Intensivas",8],["DX3442","Programa de Evaluación Final I",8],["","Espacios Efímeros",8],["","Creación de Nuevos Productos y Servicios",8],["","Programación de Objetos Interactivos",8],["DM5100","Programa de Evaluación Final II (Diseño Visual y Negocios Creativos)",9],["DX3443","Programa de Evaluación Final II",9],["","Escaparatismo",9],["","Diseño de Estrategias para Emprendimiento",9],["","Diseño y Prototipos de Estudios Interactivos",9]];
+  var FUERA = ['Estudios generales (tronco común)','Cocurricular'];
+  var etiqueta = function(m){ return (m[0] ? m[0] + ' ' : '') + m[1]; };
+  var CLAVE = /^(D[XGM]\d{4})\b/;
+  /* a qué grupo cae una solicitud: por clave si la trae; si no, por el texto antes del primer « · » */
+  function materiaDe(x){
+    var t = String((x.datos || {}).materia || '').trim(); if(!t) return { k: '', t: 'Sin materia' };
+    var c = (t.match(CLAVE) || [])[1], m = c && MATERIAS.filter(function(y){ return y[0] === c; })[0];
+    if(m) return { k: c, t: etiqueta(m) };
+    var base = t.split(' · ')[0].replace(/\s+/g, ' ').trim();
+    if(/^estudios generales/i.test(base)) base = FUERA[0];
+    return { k: base.toLowerCase(), t: base };
+  }
   var TIPOS = {
     prerrequisito: { nombre:'Prerrequisito', campos:[
       ['motivo','Motivo','select',['Regreso de intercambio','Viaje académico en el semestre','Error en Trayecto UDEM','Otro'],true],
-      ['materia','Materia que quieres inscribir (clave y nombre)','text',null,true],
+      ['materia','Materia que quieres inscribir','materia',null,true],
       ['requisito','Prerrequisito que te marca','text',null,true],
       ['detalle','Detalle','area',null,false]
     ]},
     baja: { nombre:'Baja de materia', campos:[
-      ['materia','Materia (clave y nombre)','text',null,true],
+      ['materia','Materia','materia',null,true],
       ['profesor','Profesor','text',null,false],
       ['clase','Tipo de baja','select',['Ordinaria','Extraordinaria','Por salud'],true],
       ['beca','¿Tienes beca?','select',['No','Sí'],true],
@@ -28,7 +42,7 @@
     ]},
     otro: { nombre:'Otro', campos:[
       ['asunto','¿De qué se trata?','text',null,true],
-      ['materia','Materia (clave y nombre), si aplica','text',null,false],
+      ['materia','Materia, si aplica','materia',null,false],
       ['detalle','Detalle','area',null,true]
     ]}
   };
@@ -128,6 +142,13 @@
     function pintaCampos(){
       campos.innerHTML = TIPOS[tipo.value].campos.map(function(c){
         var id = 'c-' + c[0], req = c[4] ? ' required' : '';
+        if(c[2] === 'materia'){
+          var sems = {}; MATERIAS.forEach(function(m){ (sems[m[2]] = sems[m[2]] || []).push(m); });
+          return '<label class="campo" for="' + id + '"><span>' + esc(c[1]) + '</span><select id="' + id + '" name="materia_sel"' + req + '><option value="">Elige</option>'
+            + Object.keys(sems).map(function(n){ return '<optgroup label="Semestre ' + n + '">' + sems[n].map(function(m){ return '<option>' + esc(etiqueta(m)) + '</option>'; }).join('') + '</optgroup>'; }).join('')
+            + '<optgroup label="Otras">' + FUERA.map(function(o){ return '<option>' + esc(o) + '</option>'; }).join('') + '<option value="otra">Otra</option></optgroup></select></label>'
+            + '<label class="campo" for="c-materia-otra" id="l-materia-otra" hidden><span>¿Cuál materia?</span><input id="c-materia-otra" name="materia" maxlength="160"></label>';
+        }
         if(c[2] === 'check') return '<label class="marca"><input type="checkbox" name="' + c[0] + '"' + req + '> ' + esc(c[1]) + '</label>';
         var ctl = c[2] === 'select' ? '<select id="' + id + '" name="' + c[0] + '"' + req + '><option value="">Elige</option>' + c[3].map(function(o){ return '<option>' + esc(o) + '</option>'; }).join('') + '</select>'
           : c[2] === 'area' ? '<textarea id="' + id + '" name="' + c[0] + '" rows="4" maxlength="1500"' + req + '></textarea>'
@@ -136,10 +157,19 @@
       }).join('') + (tipo.value === 'baja' ? '<p class="nota">Baja por salud: envía antes el comprobante médico a <a href="mailto:ldg.crgs@udem.edu">ldg.crgs@udem.edu</a>. No lo adjuntes aquí.</p>' : '');
     }
     tipo.addEventListener('change', pintaCampos); pintaCampos();
+    campos.addEventListener('change', function(ev){
+      if(ev.target.name !== 'materia_sel') return;
+      var otra = ev.target.value === 'otra', l = $('l-materia-otra');
+      l.hidden = !otra; form.elements.materia.required = otra; if(otra) form.elements.materia.focus();
+    });
     form.addEventListener('submit', function(ev){
       ev.preventDefault();
       var d = {};
-      TIPOS[tipo.value].campos.forEach(function(c){ var el = form.elements[c[0]]; if(c[2] !== 'check' && el.value.trim()) d[c[0]] = el.value.trim(); });
+      TIPOS[tipo.value].campos.forEach(function(c){
+        if(c[2] === 'check') return;
+        var v = c[2] === 'materia' ? (form.elements.materia_sel.value === 'otra' ? form.elements.materia.value : form.elements.materia_sel.value) : form.elements[c[0]].value;
+        if(v.trim()) d[c[0]] = v.trim();
+      });
       var boton = form.querySelector('button'); boton.disabled = true; aviso.textContent = '';
       var archivo = form.imagen && form.imagen.files[0], malaImagen = false;
       (archivo ? achicar(archivo).catch(function(e){ malaImagen = true; throw e; }) : Promise.resolve(null)).then(function(img){
@@ -159,9 +189,20 @@
     $('quien').textContent = u.email;
     var caja = $('adm');
     if(!esAdmin(u)){ caja.innerHTML = '<p class="vacio">Esta vista es de la coordinación del programa.</p>'; return; }
-    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, imgs = {}, notas = {}, yo = (u.email || '').toLowerCase();
+    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, agrupa = 'materia', imgs = {}, notas = {}, yo = (u.email || '').toLowerCase();
     var pasaResp = function(x){ return !fResp || (fResp === '-' ? !x.responsable : x.responsable === fResp); };
     var pasa = function(x){ return (!fTipo || x.tipo === fTipo) && pasaResp(x) && (fEstado === 'todas' || (fEstado === 'abiertas' ? ABIERTAS.indexOf(x.estado) >= 0 : x.estado === fEstado)); };
+    /* grupos de la lista: por materia o por tipo, los más cargados primero */
+    function grupos(xs){
+      if(!agrupa) return [{ t: '', xs: xs }];
+      var por = {}, orden = [];
+      xs.forEach(function(x){
+        var g = agrupa === 'tipo' ? { k: x.tipo, t: (TIPOS[x.tipo] || {}).nombre || x.tipo } : materiaDe(x);
+        if(!por[g.k]){ por[g.k] = { t: g.t, xs: [] }; orden.push(g.k); }
+        por[g.k].xs.push(x);
+      });
+      return orden.map(function(k){ return por[k]; }).sort(function(a, b){ return b.xs.length - a.xs.length; });
+    }
     function pinta(){
       var n = function(f){ return todas.filter(function(x){ return (!fTipo || x.tipo === fTipo) && pasaResp(x) && f(x); }).length; };
       var tabs = [['abiertas','Por atender', n(function(x){ return ABIERTAS.indexOf(x.estado) >= 0; })]].concat(Object.keys(ESTADOS).map(function(k){ return [k, ESTADOS[k], n(function(x){ return x.estado === k; })]; })).concat([['todas','Todas', n(function(){ return true; })]]);
@@ -169,8 +210,9 @@
       caja.innerHTML = '<div class="adm-barra"><div class="adm-tabs" role="group" aria-label="Filtrar por estado">' + tabs.map(function(t){ return '<button type="button" data-e="' + t[0] + '" aria-pressed="' + (fEstado === t[0]) + '">' + esc(t[1]) + '<span>' + t[2] + '</span></button>'; }).join('') + '</div>'
         + '<label class="campo en-linea"><span>Tipo</span><select id="adm-tipo"><option value="">Todos</option>' + Object.keys(TIPOS).map(function(k){ return '<option value="' + k + '"' + (fTipo === k ? ' selected' : '') + '>' + esc(TIPOS[k].nombre) + '</option>'; }).join('') + '</select></label>'
         + '<label class="campo en-linea"><span>Responsable</span><select id="adm-resp"><option value="">Todos</option><option value="' + esc(yo) + '"' + (fResp === yo ? ' selected' : '') + '>Yo</option><option value="-"' + (fResp === '-' ? ' selected' : '') + '>Sin responsable</option>' + ADMINS.filter(function(c){ return c !== yo; }).map(function(c){ return '<option value="' + c + '"' + (fResp === c ? ' selected' : '') + '>' + esc(NOMBRES[c]) + '</option>'; }).join('') + '</select></label>'
+        + '<label class="campo en-linea"><span>Agrupar</span><select id="adm-grupo"><option value="materia"' + (agrupa === 'materia' ? ' selected' : '') + '>Por materia</option><option value="tipo"' + (agrupa === 'tipo' ? ' selected' : '') + '>Por tipo</option><option value=""' + (!agrupa ? ' selected' : '') + '>Sin agrupar</option></select></label>'
         + '<button type="button" class="suave" id="adm-csv">Descargar CSV</button></div>'
-        + (xs.length ? '<ul class="adm-lista">' + xs.map(function(x){
+        + (xs.length ? grupos(xs).map(function(g){ return (g.t ? '<h3 class="adm-grupo">' + esc(g.t) + '<span>' + g.xs.length + '</span></h3>' : '') + '<ul class="adm-lista">' + g.xs.map(function(x){
             var ab = abierta === x.id;
             return '<li class="' + (ab ? 'abierta' : '') + '"><button type="button" class="adm-fila" data-id="' + esc(x.id) + '" aria-expanded="' + ab + '">' + chip(x.estado) + '<b>' + esc(x.nombre) + '</b><span>' + esc(x.matricula) + '</span><span>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + ' · ' + esc((x.datos || {}).materia || (x.datos || {}).asunto || '') + '</span><span class="resp' + (x.responsable ? '' : ' sin') + '">' + esc(x.responsable ? (NOMBRES[x.responsable] || x.responsable) : 'Sin responsable') + '</span><time>' + momento(x.creado) + '</time></button>'
               + (ab ? '<div class="adm-det"><dl class="pares"><div><dt>Correo</dt><dd><a href="mailto:' + esc(x.correo) + '">' + esc(x.correo) + '</a></dd></div><div><dt>Semestre</dt><dd>' + esc(x.semestre || '') + '</dd></div></dl>' + datos(x)
@@ -178,7 +220,7 @@
                 + '<form class="adm-form" data-id="' + esc(x.id) + '"><label class="campo"><span>Estado</span><select name="estado">' + Object.keys(ESTADOS).map(function(k){ return '<option value="' + k + '"' + (x.estado === k ? ' selected' : '') + '>' + esc(ESTADOS[k]) + '</option>'; }).join('') + '</select></label>'
                 + '<label class="campo"><span>Responsable</span><select name="responsable"><option value="">Sin responsable</option>' + ADMINS.map(function(c){ return '<option value="' + c + '"' + ((x.responsable || yo) === c ? ' selected' : '') + '>' + esc(NOMBRES[c]) + '</option>'; }).join('') + '</select></label>'
                 + '<label class="campo"><span>Nota interna</span><textarea name="nota" rows="3" maxlength="1500">' + esc(notas[x.id] || '') + '</textarea></label>'
-                + '<p class="adm-pie"><button>Guardar</button>' + (x.atendio ? '<span>Última atención: ' + esc(x.atendio) + ' · ' + momento(x.actualizado) + '</span>' : '') + '</p></form></div>' : '') + '</li>'; }).join('') + '</ul>'
+                + '<p class="adm-pie"><button>Guardar</button>' + (x.atendio ? '<span>Última atención: ' + esc(x.atendio) + ' · ' + momento(x.actualizado) + '</span>' : '') + '</p></form></div>' : '') + '</li>'; }).join('') + '</ul>'; }).join('')
           : '<p class="vacio">Ninguna con ese filtro.</p>');
       var hueco = caja.querySelector('[data-adj]');
       if(hueco && !imgs[hueco.dataset.adj]){
@@ -196,7 +238,7 @@
       else if(t.classList.contains('adm-fila')){ abierta = abierta === t.dataset.id ? null : t.dataset.id; pinta(); }
       else if(t.id === 'adm-csv') csv(todas.filter(pasa), notas);
     });
-    caja.addEventListener('change', function(ev){ if(ev.target.id === 'adm-tipo'){ fTipo = ev.target.value; pinta(); } else if(ev.target.id === 'adm-resp'){ fResp = ev.target.value; abierta = null; pinta(); } });
+    caja.addEventListener('change', function(ev){ if(ev.target.id === 'adm-tipo'){ fTipo = ev.target.value; pinta(); } else if(ev.target.id === 'adm-grupo'){ agrupa = ev.target.value; pinta(); } else if(ev.target.id === 'adm-resp'){ fResp = ev.target.value; abierta = null; pinta(); } });
     caja.addEventListener('submit', function(ev){
       ev.preventDefault(); var f = ev.target;
       store.actualizar(f.dataset.id, { estado: f.estado.value, responsable: f.responsable.value || null, atendio: u.email, actualizado: new Date().toISOString() }, f.nota.value.trim())
