@@ -181,9 +181,14 @@ html:not(.cerrado) .puerta{display:none}
 .hoja .nota{font-size:14px}
 .campo input[type=file]{padding:9px 13px;font-size:14px}
 .campo input[type=file]::file-selector-button{font:inherit;margin-right:12px;padding:5px 12px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
-.adm-grupo{display:flex;gap:10px;align-items:baseline;margin:32px 0 10px;font-size:16px;font-weight:600;color:var(--ink)}
+.adm-cab{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;margin:32px 0 10px}
+.adm-lote{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.adm-lote select{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:0;padding:7px 10px;font:inherit;font-size:14px}
+.adm-lote select option{color:#000}
+.adm-lote select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.adm-grupo{display:flex;gap:10px;align-items:baseline;margin:0;font-size:16px;font-weight:600;color:var(--ink)}
 .adm-grupo span{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--accent)}
-.adm-grupo + .adm-lista{margin-top:0}
+.adm-cab + .adm-lista{margin-top:0}
 .adm-adj{margin:0 0 18px;font-size:14px;color:var(--ink-dim)}
 .adm-adj img{display:block;max-width:100%;height:auto;border:1px solid var(--line)}
 .sol-pie,.adm-pie{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}

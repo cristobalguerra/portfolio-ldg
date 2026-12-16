@@ -63,6 +63,7 @@
       todas: function(cb){ var f = function(){ cb(lista(leer())); }; oyentes.push(f); f(); },
       crear: function(o, img){ var t = leer(), id = 'd' + Date.now(); if(img){ o.adjunto = true; try { localStorage.setItem(K + '-img-' + id, img); } catch(e){ return Promise.reject(e); } } t[id] = o; guardar(t); return Promise.resolve(); },
       adjunto: function(id){ return Promise.resolve(localStorage.getItem(K + '-img-' + id)); },
+      lote: function(ids, c){ var t = leer(); ids.forEach(function(id){ if(t[id]) Object.assign(t[id], c); }); guardar(t); return Promise.resolve(); },
       notas: function(cb){ var f = function(){ try { cb(JSON.parse(localStorage.getItem(K + '-notas')) || {}); } catch(e){ cb({}); } }; oyentes.push(f); f(); },
       actualizar: function(id, c, nota){ var t = leer(), ns; try { ns = JSON.parse(localStorage.getItem(K + '-notas')) || {}; } catch(e){ ns = {}; } if(nota) ns[id] = nota; else delete ns[id]; localStorage.setItem(K + '-notas', JSON.stringify(ns)); Object.assign(t[id], c); guardar(t); return Promise.resolve(); }
     };
@@ -77,6 +78,11 @@
       return firebase.database().ref('solicitudesAdjuntos/' + ref.key).set({ uid: o.uid, img: img }).then(function(){ return ref.set(o); });
     },
     adjunto: function(id){ return firebase.database().ref('solicitudesAdjuntos/' + id).child('img').once('value').then(function(s){ return s.val(); }); },
+    /* varias a la vez, en una sola escritura; las notas no se tocan */
+    lote: function(ids, c){
+      var u = {}; ids.forEach(function(id){ Object.keys(c).forEach(function(k){ u['solicitudes/' + id + '/' + k] = c[k]; }); });
+      return firebase.database().ref().update(u);
+    },
     notas: function(cb, mal){ firebase.database().ref('solicitudesNotas').on('value', function(s){ cb(s.val() || {}); }, mal); },
     /* estado y nota se guardan juntos; la nota vive fuera de la solicitud */
     actualizar: function(id, c, nota){
@@ -189,7 +195,7 @@
     $('quien').textContent = u.email;
     var caja = $('adm');
     if(!esAdmin(u)){ caja.innerHTML = '<p class="vacio">Esta vista es de la coordinación del programa.</p>'; return; }
-    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, agrupa = 'materia', imgs = {}, notas = {}, yo = (u.email || '').toLowerCase();
+    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, agrupa = 'materia', gs = [], imgs = {}, notas = {}, yo = (u.email || '').toLowerCase();
     var pasaResp = function(x){ return !fResp || (fResp === '-' ? !x.responsable : x.responsable === fResp); };
     var pasa = function(x){ return (!fTipo || x.tipo === fTipo) && pasaResp(x) && (fEstado === 'todas' || (fEstado === 'abiertas' ? ABIERTAS.indexOf(x.estado) >= 0 : x.estado === fEstado)); };
     /* grupos de la lista: por materia o por tipo, los más cargados primero */
@@ -212,7 +218,10 @@
         + '<label class="campo en-linea"><span>Responsable</span><select id="adm-resp"><option value="">Todos</option><option value="' + esc(yo) + '"' + (fResp === yo ? ' selected' : '') + '>Yo</option><option value="-"' + (fResp === '-' ? ' selected' : '') + '>Sin responsable</option>' + ADMINS.filter(function(c){ return c !== yo; }).map(function(c){ return '<option value="' + c + '"' + (fResp === c ? ' selected' : '') + '>' + esc(NOMBRES[c]) + '</option>'; }).join('') + '</select></label>'
         + '<label class="campo en-linea"><span>Agrupar</span><select id="adm-grupo"><option value="materia"' + (agrupa === 'materia' ? ' selected' : '') + '>Por materia</option><option value="tipo"' + (agrupa === 'tipo' ? ' selected' : '') + '>Por tipo</option><option value=""' + (!agrupa ? ' selected' : '') + '>Sin agrupar</option></select></label>'
         + '<button type="button" class="suave" id="adm-csv">Descargar CSV</button></div>'
-        + (xs.length ? grupos(xs).map(function(g){ return (g.t ? '<h3 class="adm-grupo">' + esc(g.t) + '<span>' + g.xs.length + '</span></h3>' : '') + '<ul class="adm-lista">' + g.xs.map(function(x){
+        + (xs.length ? (gs = grupos(xs)).map(function(g, i){ return (g.t ? '<div class="adm-cab"><h3 class="adm-grupo">' + esc(g.t) + '<span>' + g.xs.length + '</span></h3>'
+              + '<form class="adm-lote" data-g="' + i + '"><select name="estado" aria-label="Estado para todo el grupo"><option value="">Estado</option>' + Object.keys(ESTADOS).map(function(k){ return '<option value="' + k + '">' + esc(ESTADOS[k]) + '</option>'; }).join('') + '</select>'
+              + '<select name="responsable" aria-label="Responsable para todo el grupo"><option value="">Responsable</option>' + ADMINS.map(function(c){ return '<option value="' + c + '">' + esc(NOMBRES[c]) + '</option>'; }).join('') + '<option value="-">Sin responsable</option></select>'
+              + '<button class="suave">Aplicar a ' + (g.xs.length === 1 ? 'esta' : 'las ' + g.xs.length) + '</button></form></div>' : '') + '<ul class="adm-lista">' + g.xs.map(function(x){
             var ab = abierta === x.id;
             return '<li class="' + (ab ? 'abierta' : '') + '"><button type="button" class="adm-fila" data-id="' + esc(x.id) + '" aria-expanded="' + ab + '">' + chip(x.estado) + '<b>' + esc(x.nombre) + '</b><span>' + esc(x.matricula) + '</span><span>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + ' · ' + esc((x.datos || {}).materia || (x.datos || {}).asunto || '') + '</span><span class="resp' + (x.responsable ? '' : ' sin') + '">' + esc(x.responsable ? (NOMBRES[x.responsable] || x.responsable) : 'Sin responsable') + '</span><time>' + momento(x.creado) + '</time></button>'
               + (ab ? '<div class="adm-det"><dl class="pares"><div><dt>Correo</dt><dd><a href="mailto:' + esc(x.correo) + '">' + esc(x.correo) + '</a></dd></div><div><dt>Semestre</dt><dd>' + esc(x.semestre || '') + '</dd></div></dl>' + datos(x)
@@ -241,6 +250,17 @@
     caja.addEventListener('change', function(ev){ if(ev.target.id === 'adm-tipo'){ fTipo = ev.target.value; pinta(); } else if(ev.target.id === 'adm-grupo'){ agrupa = ev.target.value; pinta(); } else if(ev.target.id === 'adm-resp'){ fResp = ev.target.value; abierta = null; pinta(); } });
     caja.addEventListener('submit', function(ev){
       ev.preventDefault(); var f = ev.target;
+      if(f.classList.contains('adm-lote')){
+        var g = gs[+f.dataset.g], c = {};
+        if(f.estado.value) c.estado = f.estado.value;
+        if(f.responsable.value) c.responsable = f.responsable.value === '-' ? null : f.responsable.value;
+        if(!g || !Object.keys(c).length) return;
+        var que = [c.estado ? 'estado «' + ESTADOS[c.estado] + '»' : '', 'responsable' in c ? 'responsable «' + (c.responsable ? NOMBRES[c.responsable] : 'Sin responsable') + '»' : ''].filter(Boolean).join(' y ');
+        if(!confirm('¿Poner ' + que + ' a ' + (g.xs.length === 1 ? 'la solicitud' : 'las ' + g.xs.length + ' solicitudes') + ' de «' + g.t + '»?')) return;
+        c.atendio = u.email; c.actualizado = new Date().toISOString();
+        store.lote(g.xs.map(function(x){ return x.id; }), c).catch(function(){ alert('No se pudo guardar.'); });
+        return;
+      }
       store.actualizar(f.dataset.id, { estado: f.estado.value, responsable: f.responsable.value || null, atendio: u.email, actualizado: new Date().toISOString() }, f.nota.value.trim())
         .catch(function(){ alert('No se pudo guardar.'); });
     });
