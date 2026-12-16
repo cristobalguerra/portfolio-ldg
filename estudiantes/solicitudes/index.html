@@ -57,11 +57,11 @@
 
 <main class="hoja">
   <p class="volver"><a href="/estudiantes/">← Estudiantes</a></p>
-  <div class="cabeza"><div><h1 class="display">Solicitudes</h1><p class="bajada">Prerrequisitos, bajas de materia y otros asuntos. Aquí mismo ves en qué va cada una.</p></div>
+  <div class="cabeza"><div><h1 class="display">Solicitudes</h1><p class="bajada">Prerrequisitos, bajas de materia, sobrecupos y otros asuntos. Aquí mismo ves en qué va cada una.</p></div>
     <p class="sesion"><a href="/estudiantes/solicitudes/admin/" id="a-admin" hidden>Vista de coordinación</a><span id="quien"></span><button type="button" id="salir">Salir</button></p></div>
 <section><h2>Nueva</h2>
 <form id="sol-form" class="sol-form">
-  <label class="campo" for="sol-tipo"><span>Tipo de solicitud</span><select id="sol-tipo" name="tipo"><option value="prerrequisito">Prerrequisito</option><option value="baja">Baja de materia</option><option value="otro">Otro</option></select></label>
+  <label class="campo" for="sol-tipo"><span>Tipo de solicitud</span><select id="sol-tipo" name="tipo"><option value="prerrequisito">Prerrequisito</option><option value="baja">Baja de materia</option><option value="sobrecupo">Sobrecupo</option><option value="otro">Otro</option></select></label>
   <div class="par"><label class="campo" for="sol-nombre"><span>Nombre completo</span><input id="sol-nombre" name="nombre" maxlength="120" autocomplete="name" required></label>
   <label class="campo" for="sol-mat"><span>Matrícula</span><input id="sol-mat" name="matricula" inputmode="numeric" pattern="[0-9]{5,9}" maxlength="9" required></label>
   <label class="campo" for="sol-sem"><span>Semestre</span><select id="sol-sem" name="semestre" required><option value="">Elige</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label></div>
@@ -111,6 +111,6 @@
   addEventListener('resize', close);
 })();
 </script>
-<script src="/assets/solicitudes.js?v=20261216e"></script>
+<script src="/assets/solicitudes.js?v=20261216f"></script>
 </body>
 </html>

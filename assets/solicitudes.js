@@ -1,5 +1,5 @@
 /* ===== Estudiantes · solicitudes =====
-   El alumno envía una solicitud (prerrequisito, baja de materia u otro asunto) y ve en qué va.
+   El alumno envía una solicitud (prerrequisito, baja de materia, sobrecupo u otro asunto) y ve en qué va.
    La coordinación las atiende en /estudiantes/solicitudes/admin/.
    Los datos viven en Firebase (/solicitudes); las notas de coordinación van aparte (/solicitudesNotas) y el alumno no las lee; quién lee y escribe lo deciden las reglas de la base.
    En localhost, «?demo» guarda en este navegador para poder ver el flujo sin tocar la base. */
@@ -39,6 +39,11 @@
       ['beca','¿Tienes beca?','select',['No','Sí'],true],
       ['detalle','Motivo','area',null,true],
       ['bloqueos','No tengo bloqueos','check',null,true]
+    ]},
+    sobrecupo: { nombre:'Sobrecupo', campos:[
+      ['materia','Materia','materia',null,true],
+      ['crn','CRN del grupo','text',null,true],
+      ['detalle','Motivo','area',null,true]
     ]},
     otro: { nombre:'Otro', campos:[
       ['asunto','¿De qué se trata?','text',null,true],
@@ -160,7 +165,7 @@
           : c[2] === 'area' ? '<textarea id="' + id + '" name="' + c[0] + '" rows="4" maxlength="1500"' + req + '></textarea>'
           : '<input id="' + id + '" name="' + c[0] + '" maxlength="160"' + req + '>';
         return '<label class="campo" for="' + id + '"><span>' + esc(c[1]) + '</span>' + ctl + '</label>';
-      }).join('') + (tipo.value === 'baja' ? '<p class="nota">Baja por salud: envía antes el comprobante médico a <a href="mailto:ldg.crgs@udem.edu">ldg.crgs@udem.edu</a>. No lo adjuntes aquí.</p>' : '');
+      }).join('') + (tipo.value === 'sobrecupo' ? '<p class="nota">El sobrecupo es una petición: coordinación revisa si es factible abrir un lugar más en ese grupo.</p>' : '') + (tipo.value === 'baja' ? '<p class="nota">Baja por salud: envía antes el comprobante médico a <a href="mailto:ldg.crgs@udem.edu">ldg.crgs@udem.edu</a>. No lo adjuntes aquí.</p>' : '');
     }
     tipo.addEventListener('change', pintaCampos); pintaCampos();
     campos.addEventListener('change', function(ev){
@@ -268,7 +273,7 @@
     store.todas(function(xs){ todas = xs; pinta(); }, function(){ caja.innerHTML = '<p class="vacio">No se pudieron cargar las solicitudes. Revisa que las reglas de la base estén publicadas.</p>'; });
   }
   function csv(xs, notas){
-    var cols = ['creado','estado','tipo','nombre','matricula','correo','semestre','motivo','asunto','materia','requisito','profesor','clase','beca','detalle','nota','responsable','atendio'];
+    var cols = ['creado','estado','tipo','nombre','matricula','correo','semestre','motivo','asunto','materia','crn','requisito','profesor','clase','beca','detalle','nota','responsable','atendio'];
     var q = function(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
     var filas = [cols.join(',')].concat(xs.map(function(x){ return cols.map(function(c){ return q(c === 'nota' ? notas[x.id] : c in x ? x[c] : (x.datos || {})[c]); }).join(','); }));
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + filas.join('\n')], { type: 'text/csv' })); a.download = 'solicitudes-ldg.csv'; a.click();
