@@ -272,10 +272,11 @@
     /* el alumno escribió y nadie de coordinación le ha contestado */
     var espera = function(x){ var ms = msgs[x.id] || [], ult = ms[ms.length - 1]; return !!ult && ult.de === 'alumno' && !cerrada(x); };
     var quienEs = function(x){ return String(x.matricula || x.correo || x.nombre || '').trim().toLowerCase(); };
-    var abiertaX = function(x){ return !cerrada(x); };
+    /* por atender: le toca a coordinación; «Con respuesta» espera al alumno y no cuenta aquí, aunque su conversación siga abierta */
+    var abiertaX = function(x){ return x.estado === 'recibida' || x.estado === 'revision'; };
     var esVieja = function(x){ return abiertaX(x) && Date.now() - new Date(x.creado).getTime() > 3 * 864e5; };
     var pasaFoco = function(x){ return (!fMat || materiaDe(x).k === fMat) && (!fAl || quienEs(x) === fAl) && (!fViejo || esVieja(x)); };
-    var pasa = function(x){ return pasaFoco(x) && (!fTipo || x.tipo === fTipo) && pasaResp(x) && (fEstado === 'todas' || (fEstado === 'espera' ? espera(x) : fEstado === 'abiertas' ? ABIERTAS.indexOf(x.estado) >= 0 : x.estado === fEstado)); };
+    var pasa = function(x){ return pasaFoco(x) && (!fTipo || x.tipo === fTipo) && pasaResp(x) && (fEstado === 'todas' || (fEstado === 'espera' ? espera(x) : fEstado === 'abiertas' ? abiertaX(x) : x.estado === fEstado)); };
     /* grupos de la lista: por materia o por tipo, los más cargados primero */
     function grupos(xs){
       if(!agrupa) return [{ t: '', xs: xs }];
@@ -313,21 +314,21 @@
       var as = vals(al).filter(function(a){ return a.n > 1; }).sort(function(a, b){ return b.dup - a.dup || b.n - a.n; });
       var nDup = as.reduce(function(m, a){ return m + a.dup; }, 0);
       var cifra = function(attr, num, rot){ return '<' + (attr ? 'button type="button" ' + attr : 'div') + ' class="cifra"><b>' + num + '</b><span>' + rot + '</span></' + (attr ? 'button' : 'div') + '>'; };
-      /* filas con barra: por atender y cerradas, a la misma escala dentro de cada bloque */
+      /* filas con barra: por atender y atendidas, a la misma escala dentro de cada bloque */
       var filas = function(xs, attr){
         var tope = xs.reduce(function(m, x){ return Math.max(m, x.ab + x.ce); }, 1), pct = function(v){ return (v / tope * 100).toFixed(1) + '%'; };
         return '<ul class="barras">' + xs.map(function(m){
-          return '<li><button type="button" ' + attr + '="' + esc(m.k) + '" data-rot="' + esc(m.t) + '" title="' + esc(m.t) + ': ' + m.ab + ' por atender, ' + m.ce + ' cerradas"><span class="b-t">' + esc(m.t) + '</span><span class="b-v"><b>' + m.ab + '</b> de ' + (m.ab + m.ce) + '</span>'
+          return '<li><button type="button" ' + attr + '="' + esc(m.k) + '" data-rot="' + esc(m.t) + '" title="' + esc(m.t) + ': ' + m.ab + ' por atender, ' + m.ce + ' atendidas"><span class="b-t">' + esc(m.t) + '</span><span class="b-v"><b>' + m.ab + '</b> de ' + (m.ab + m.ce) + '</span>'
             + '<span class="b-p">' + (m.ab ? '<i class="m-ab" style="width:' + pct(m.ab) + '"></i>' : '') + (m.ce ? '<i class="m-ce" style="width:' + pct(m.ce) + '"></i>' : '') + '</span></button></li>'; }).join('') + '</ul>';
       };
       var ks = Object.keys(ESTADOS).filter(function(k){ return est[k]; });
       return '<details class="panel"' + (verPanel ? ' open' : '') + '><summary><b>Resumen</b></summary>'
-        + (total ? '<div class="avance"><p class="av-cab"><b>' + nAb + '</b><span>por atender de ' + total + '</span><span class="av-pct">' + Math.round(nCer / total * 100) + '% cerradas</span></p>'
+        + (total ? '<div class="avance"><p class="av-cab"><b>' + nAb + '</b><span>por atender de ' + total + '</span><span class="av-pct">' + Math.round(nCer / total * 100) + '% atendidas</span></p>'
           + '<div class="av-barra">' + ks.map(function(k){ return '<button type="button" class="s-' + k + '" data-e="' + k + '" style="flex:' + est[k] + ' 1 0" title="' + esc(ESTADOS[k]) + ': ' + est[k] + '" aria-label="' + esc(ESTADOS[k]) + ': ' + est[k] + '"></button>'; }).join('') + '</div>'
           + '<p class="av-ley">' + ks.map(function(k){ return '<button type="button" data-e="' + k + '"><i class="s-' + k + '"></i>' + esc(ESTADOS[k]) + '<b>' + est[k] + '</b></button>'; }).join('') + '</p></div>' : '')
         + '<div class="cifras">' + cifra('data-e="espera"', todas.filter(espera).length, 'Mensajes sin responder') + cifra('data-r="-"', ab.filter(function(x){ return !x.responsable; }).length, 'Sin responsable')
         + cifra('data-v="1"', ab.filter(esVieja).length, 'Más de 3 días esperando') + cifra('', nAb ? dias + (dias === 1 ? ' día' : ' días') : '—', 'La más antigua por atender') + '</div>'
-        + '<p class="leyenda"><span><i class="m-ab"></i>Por atender</span><span><i class="m-ce"></i>Cerradas</span></p>'
+        + '<p class="leyenda"><span><i class="m-ab"></i>Por atender</span><span><i class="m-ce"></i>Atendidas</span></p>'
         + '<div class="panel-tres"><div><h3>Por responsable</h3>' + (rs.length ? filas(rs, 'data-r') : '<p class="vacio">Sin solicitudes.</p>') + '</div>'
         + '<div><h3>Por tipo</h3>' + (ts.length ? filas(ts, 'data-t') : '<p class="vacio">Sin solicitudes.</p>') + '</div>'
         + '<div><h3>Materias que más se repiten</h3>' + (ms.length ? filas(ms, 'data-m') : '<p class="vacio">Ninguna materia se repite.</p>') + '</div>'
@@ -337,7 +338,7 @@
     }
     function pinta(){
       var n = function(f){ return todas.filter(function(x){ return pasaFoco(x) && (!fTipo || x.tipo === fTipo) && pasaResp(x) && f(x); }).length; };
-      var tabs = [['abiertas','Por atender', n(function(x){ return ABIERTAS.indexOf(x.estado) >= 0; })], ['espera','Sin responder', n(espera)]].concat(Object.keys(ESTADOS).map(function(k){ return [k, ESTADOS[k], n(function(x){ return x.estado === k; })]; })).concat([['todas','Todas', n(function(){ return true; })]]);
+      var tabs = [['abiertas','Por atender', n(abiertaX)], ['espera','Sin responder', n(espera)]].concat(Object.keys(ESTADOS).map(function(k){ return [k, ESTADOS[k], n(function(x){ return x.estado === k; })]; })).concat([['todas','Todas', n(function(){ return true; })]]);
       var xs = todas.filter(pasa);
       caja.innerHTML = panel() + (fMat || fAl || fViejo ? '<p class="foco">' + (fViejo ? '<button type="button" class="suave" data-quita="v" aria-label="Quitar filtro de antigüedad">Más de 3 días ×</button>' : '') + (fMat ? '<button type="button" class="suave" data-quita="m" aria-label="Quitar filtro de materia">' + esc(fMatT) + ' ×</button>' : '') + (fAl ? '<button type="button" class="suave" data-quita="a" aria-label="Quitar filtro de alumno">' + esc(fAlT) + ' ×</button>' : '') + '</p>' : '') + '<div class="adm-barra"><div class="adm-tabs" role="group" aria-label="Filtrar por estado">' + tabs.map(function(t){ return '<button type="button" data-e="' + t[0] + '" aria-pressed="' + (fEstado === t[0]) + '">' + esc(t[1]) + '<span>' + t[2] + '</span></button>'; }).join('') + '</div>'
         + '<label class="campo en-linea"><span>Tipo</span><select id="adm-tipo"><option value="">Todos</option>' + Object.keys(TIPOS).map(function(k){ return '<option value="' + k + '"' + (fTipo === k ? ' selected' : '') + '>' + esc(TIPOS[k].nombre) + '</option>'; }).join('') + '</select></label>'
