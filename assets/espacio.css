@@ -245,6 +245,32 @@ body.papel .hoja .avisos li,.hoja .avisos li{padding:16px 18px;border:1px solid 
 .adm-av summary{cursor:pointer;display:flex;gap:10px;align-items:baseline}
 .adm-av summary span{font-family:var(--mono);font-size:12px;color:var(--accent)}
 .adm-av form{margin:18px 0 22px;max-width:680px}
+.panel{margin-bottom:32px}
+.panel > summary{cursor:pointer;margin-bottom:16px}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+body.papel .hoja .panel .cifra:not(#salir),.hoja .panel .cifra:not(#salir){display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:0;padding:16px 18px;text-align:left;background:var(--sup,transparent);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-m,0);font:inherit;transform:none}
+body.papel .hoja .panel button.cifra:not(#salir):hover,.hoja .panel button.cifra:not(#salir):hover{background:var(--sup2,transparent);color:var(--ink);border-color:var(--ink-dim)}
+.cifra b{font-size:30px;font-weight:600;line-height:1;letter-spacing:-.02em}
+.cifra span{font-size:13px;color:var(--ink-soft);line-height:1.3}
+.panel-dos{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px 40px;margin-top:28px}
+.panel-dos h3{font-size:15px;font-weight:600;margin:0 0 10px;display:flex;gap:12px;align-items:baseline;justify-content:space-between}
+.panel-dos h3 span{font-size:12px;font-weight:500;color:var(--atencion,var(--ink))}
+.hoja section .leyenda,.leyenda{display:flex;gap:18px;margin:0 0 8px;font-size:12px;color:var(--ink-soft)}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.m-ab{background:#338ced}.m-ce{background:#5a5a5e}
+.barras,.repite{list-style:none;margin:0;padding:0}
+body.papel .hoja .panel-dos li button:not(#salir),.hoja .panel-dos li button:not(#salir){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:baseline;width:100%;margin:0;padding:9px 0;text-align:left;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;font:inherit;font-size:14px;font-weight:400;transform:none}
+body.papel .hoja .panel-dos li button:not(#salir):hover,.hoja .panel-dos li button:not(#salir):hover{background:none;color:var(--ink)}
+.panel-dos li button:hover .b-t{text-decoration:underline;text-underline-offset:3px}
+.b-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.b-v{font-variant-numeric:tabular-nums;color:var(--ink-soft);font-size:13px;white-space:nowrap}
+.b-p{grid-column:1 / -1;display:flex;gap:2px;height:8px}
+.b-p i{display:block;height:100%;min-width:4px;border-radius:0}
+.b-p i:first-child{border-radius:4px 0 0 4px}.b-p i:last-child{border-radius:0 4px 4px 0}.b-p i:only-child{border-radius:4px}
+body.papel .hoja .repite li button:not(#salir),.hoja .repite li button:not(#salir){grid-template-columns:minmax(0,1fr) auto auto}
+.dup{font-size:12px;color:var(--atencion,var(--ink));white-space:nowrap}
+.foco{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+@media (max-width:760px){.panel-dos{grid-template-columns:1fr}}
 .vacio{color:var(--ink-dim)}
 .adm-barra{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;margin-bottom:22px}
 .adm-tabs{display:flex;flex-wrap:wrap;gap:8px}
