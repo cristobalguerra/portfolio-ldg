@@ -234,6 +234,17 @@ body.papel .hoja .chat-hilo li.msg.mio,.hoja .chat-hilo li.msg.mio{border-color:
 .chat-form .campo{margin-bottom:10px}
 .chat-fin{font-family:var(--mono);font-size:11px;text-transform:uppercase;color:var(--ink-dim)}
 .punto{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:8px;vertical-align:middle}
+.avisos{list-style:none;display:grid;gap:12px;margin:0;padding:0}
+body.papel .hoja .avisos li,.hoja .avisos li{padding:16px 18px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--r-s,0)}
+.avisos h3{font-size:17px;font-weight:600;color:var(--ink);margin:0 0 6px}
+.hoja section .avisos p,.avisos p{margin:0;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
+.avisos a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.hoja section .avisos p.aviso-pie,.avisos p.aviso-pie{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-top:10px}
+.avisos time{font-family:var(--mono);font-size:11px;text-transform:uppercase;color:var(--ink-dim)}
+.adm-av{margin-bottom:28px;border:1px solid var(--line);border-radius:var(--r-m,0);padding:14px 18px}
+.adm-av summary{cursor:pointer;display:flex;gap:10px;align-items:baseline}
+.adm-av summary span{font-family:var(--mono);font-size:12px;color:var(--accent)}
+.adm-av form{margin:18px 0 22px;max-width:680px}
 .vacio{color:var(--ink-dim)}
 .adm-barra{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;margin-bottom:22px}
 .adm-tabs{display:flex;flex-wrap:wrap;gap:8px}

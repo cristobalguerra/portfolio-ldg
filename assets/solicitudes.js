@@ -74,6 +74,9 @@
       mensajes: function(id, cb){ var f = function(){ var m; try { m = JSON.parse(localStorage.getItem(K + '-msgs')) || {}; } catch(e){ m = {}; } cb(enOrden(m[id])); }; oyentes.push(f); f(); },
       mensajesTodos: function(cb){ var f = function(){ var m, r = {}; try { m = JSON.parse(localStorage.getItem(K + '-msgs')) || {}; } catch(e){ m = {}; } Object.keys(m).forEach(function(k){ r[k] = enOrden(m[k]); }); cb(r); }; oyentes.push(f); f(); },
       decir: function(id, msg){ var m; try { m = JSON.parse(localStorage.getItem(K + '-msgs')) || {}; } catch(e){ m = {}; } (m[id] = m[id] || {})['m' + Date.now()] = msg; localStorage.setItem(K + '-msgs', JSON.stringify(m)); oyentes.forEach(function(f){ f(); }); return Promise.resolve(); },
+      avisos: function(cb){ var f = function(){ var a; try { a = JSON.parse(localStorage.getItem(K + '-avisos')) || {}; } catch(e){ a = {}; } cb(lista(a)); }; oyentes.push(f); f(); },
+      avisoCrear: function(o){ var a; try { a = JSON.parse(localStorage.getItem(K + '-avisos')) || {}; } catch(e){ a = {}; } a['a' + Date.now()] = o; localStorage.setItem(K + '-avisos', JSON.stringify(a)); oyentes.forEach(function(f){ f(); }); return Promise.resolve(); },
+      avisoQuitar: function(id){ var a; try { a = JSON.parse(localStorage.getItem(K + '-avisos')) || {}; } catch(e){ a = {}; } delete a[id]; localStorage.setItem(K + '-avisos', JSON.stringify(a)); oyentes.forEach(function(f){ f(); }); return Promise.resolve(); },
       lote: function(ids, c){ var t = leer(); ids.forEach(function(id){ if(t[id]) Object.assign(t[id], c); }); guardar(t); return Promise.resolve(); },
       notas: function(cb){ var f = function(){ try { cb(JSON.parse(localStorage.getItem(K + '-notas')) || {}); } catch(e){ cb({}); } }; oyentes.push(f); f(); },
       actualizar: function(id, c, nota){ var t = leer(), ns; try { ns = JSON.parse(localStorage.getItem(K + '-notas')) || {}; } catch(e){ ns = {}; } if(nota) ns[id] = nota; else delete ns[id]; localStorage.setItem(K + '-notas', JSON.stringify(ns)); Object.assign(t[id], c); guardar(t); return Promise.resolve(); }
@@ -98,6 +101,10 @@
     mensajes: function(id, cb){ firebase.database().ref('solicitudesMensajes/' + id).on('value', function(s){ cb(enOrden(s.val())); }, function(){ cb([]); }); },
     mensajesTodos: function(cb){ firebase.database().ref('solicitudesMensajes').on('value', function(s){ var o = s.val() || {}, r = {}; Object.keys(o).forEach(function(k){ r[k] = enOrden(o[k]); }); cb(r); }, function(){ cb({}); }); },
     decir: function(id, msg){ return firebase.database().ref('solicitudesMensajes/' + id).push(msg); },
+    /* comunicados de coordinación: los lee cualquier sesión UDEM, los escribe coordinación */
+    avisos: function(cb){ firebase.database().ref('solicitudesAvisos').on('value', function(s){ cb(lista(s.val())); }, function(){ cb([]); }); },
+    avisoCrear: function(o){ return firebase.database().ref('solicitudesAvisos').push(o); },
+    avisoQuitar: function(id){ return firebase.database().ref('solicitudesAvisos/' + id).remove(); },
     /* varias a la vez, en una sola escritura; las notas no se tocan */
     lote: function(ids, c){
       var u = {}; ids.forEach(function(id){ Object.keys(c).forEach(function(k){ u['solicitudes/' + id + '/' + k] = c[k]; }); });
@@ -156,6 +163,10 @@
     return '<dl class="pares">' + t.campos.filter(function(c){ return c[2] !== 'check' && x.datos && x.datos[c[0]]; }).map(function(c){
       return '<div><dt>' + esc(c[1]) + '</dt><dd>' + esc(x.datos[c[0]]) + '</dd></div>'; }).join('') + '</dl>';
   };
+
+  /* ---------- comunicados ---------- */
+  var conLigas = function(t){ return esc(t).replace(/(https?:\/\/[^\s<]*[^\s<.,;:!?)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); };
+  var avisoHTML = function(a, quitar){ return '<li><h3>' + esc(a.titulo) + '</h3><p>' + conLigas(a.texto) + '</p><p class="aviso-pie"><time>' + momento(a.creado) + '</time>' + (quitar ? '<button type="button" class="suave" data-quitar="' + esc(a.id) + '">Quitar</button>' : '') + '</p></li>'; };
 
   /* ---------- conversación del caso ---------- */
   function chat(x, ms, soyCoord, yo){
@@ -219,6 +230,7 @@
         .catch(function(){ aviso.textContent = malaImagen ? 'No se pudo leer esa imagen. Usa un JPG o PNG.' : 'No se pudo enviar. Inténtalo de nuevo.'; })
         .then(function(){ boton.disabled = false; });
     });
+    store.avisos(function(as){ var sec = $('avisos'); if(!sec) return; sec.hidden = !as.length; $('avisos-lista').innerHTML = as.map(function(a){ return avisoHTML(a, false); }).join(''); });
     var abiertas = {}, mias = [], hilos = {}, oyendo = {}, caja = $('sol-lista');
     caja.addEventListener('toggle', function(ev){ var d = ev.target; if(d.dataset && d.dataset.id) abiertas[d.dataset.id] = d.open; }, true);
     function pintaLista(){
@@ -336,6 +348,23 @@
         .catch(function(){ alert('No se pudo guardar.'); });
     });
     var ocupado = function(){ var a = document.activeElement; return !!a && caja.contains(a) && /^(nota|mensaje)$/.test(a.name || ''); };
+    var cajaAv = $('adm-avisos');
+    if(cajaAv){
+      cajaAv.innerHTML = '<details class="adm-av"><summary><b>Comunicados</b><span id="av-n"></span></summary>'
+        + '<form id="av-form"><label class="campo" for="av-titulo"><span>Título</span><input id="av-titulo" name="titulo" maxlength="120" required></label>'
+        + '<label class="campo" for="av-texto"><span>Texto</span><textarea id="av-texto" name="texto" rows="4" maxlength="1500" required></textarea></label><p class="adm-pie"><button>Publicar</button></p></form>'
+        + '<ul id="av-lista" class="avisos"></ul></details>';
+      store.avisos(function(as){ $('av-n').textContent = as.length || ''; $('av-lista').innerHTML = as.map(function(a){ return avisoHTML(a, true); }).join(''); });
+      cajaAv.addEventListener('submit', function(ev){
+        ev.preventDefault(); var f = ev.target, b = f.querySelector('button'); b.disabled = true;
+        store.avisoCrear({ titulo: f.titulo.value.trim(), texto: f.texto.value.trim(), autor: yo, creado: new Date().toISOString() })
+          .then(function(){ f.reset(); }).catch(function(){ alert('No se pudo publicar.'); }).then(function(){ b.disabled = false; });
+      });
+      cajaAv.addEventListener('click', function(ev){
+        var t = ev.target.closest('[data-quitar]'); if(!t || !confirm('¿Quitar este comunicado? Los alumnos dejarán de verlo.')) return;
+        store.avisoQuitar(t.dataset.quitar).catch(function(){ alert('No se pudo quitar.'); });
+      });
+    }
     store.notas(function(ns){ notas = ns; if(!ocupado()) pinta(); }, function(){});
     store.mensajesTodos(function(r){
       msgs = r;
