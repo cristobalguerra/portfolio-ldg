@@ -267,13 +267,14 @@
     $('quien').textContent = u.email;
     var caja = $('adm');
     if(!esAdmin(u)){ caja.innerHTML = '<p class="vacio">Esta vista es de la coordinación del programa.</p>'; return; }
-    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, agrupa = 'materia', gs = [], msgs = {}, fMat = '', fMatT = '', fAl = '', fAlT = '', verPanel = true, imgs = {}, notas = {}, yo = (u.email || '').toLowerCase();
+    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, agrupa = 'materia', gs = [], msgs = {}, fMat = '', fMatT = '', fAl = '', fAlT = '', fViejo = false, verPanel = true, imgs = {}, notas = {}, yo = (u.email || '').toLowerCase();
     var pasaResp = function(x){ return !fResp || (fResp === '-' ? !x.responsable : x.responsable === fResp); };
     /* el alumno escribió y nadie de coordinación le ha contestado */
     var espera = function(x){ var ms = msgs[x.id] || [], ult = ms[ms.length - 1]; return !!ult && ult.de === 'alumno' && !cerrada(x); };
     var quienEs = function(x){ return String(x.matricula || x.correo || x.nombre || '').trim().toLowerCase(); };
     var abiertaX = function(x){ return !cerrada(x); };
-    var pasaFoco = function(x){ return (!fMat || materiaDe(x).k === fMat) && (!fAl || quienEs(x) === fAl); };
+    var esVieja = function(x){ return abiertaX(x) && Date.now() - new Date(x.creado).getTime() > 3 * 864e5; };
+    var pasaFoco = function(x){ return (!fMat || materiaDe(x).k === fMat) && (!fAl || quienEs(x) === fAl) && (!fViejo || esVieja(x)); };
     var pasa = function(x){ return pasaFoco(x) && (!fTipo || x.tipo === fTipo) && pasaResp(x) && (fEstado === 'todas' || (fEstado === 'espera' ? espera(x) : fEstado === 'abiertas' ? ABIERTAS.indexOf(x.estado) >= 0 : x.estado === fEstado)); };
     /* grupos de la lista: por materia o por tipo, los más cargados primero */
     function grupos(xs){
@@ -288,40 +289,57 @@
     }
     /* resumen: qué falta, qué ya quedó y qué se repite; cada cifra filtra la lista de abajo */
     function panel(){
-      var ab = todas.filter(abiertaX), nAb = ab.length, nCer = todas.length - nAb;
+      var ab = todas.filter(abiertaX), nAb = ab.length, total = todas.length, nCer = total - nAb;
       var viejo = ab.reduce(function(m, x){ return !m || x.creado < m ? x.creado : m; }, '');
       var dias = viejo ? Math.max(0, Math.floor((Date.now() - new Date(viejo).getTime()) / 864e5)) : 0;
-      var mat = {}, al = {};
+      var est = {}, mat = {}, al = {}, tip = {}, res = {};
+      Object.keys(ESTADOS).forEach(function(k){ est[k] = 0; });
+      Object.keys(TIPOS).forEach(function(k){ tip[k] = { k: k, t: TIPOS[k].nombre, ab: 0, ce: 0 }; });
+      ADMINS.concat('-').forEach(function(c){ res[c] = { k: c, t: NOMBRES[c] || 'Sin responsable', ab: 0, ce: 0 }; });
       todas.forEach(function(x){
-        var g = materiaDe(x), m = mat[g.k] || (mat[g.k] = { k: g.k, t: g.t, ab: 0, ce: 0 });
-        abiertaX(x) ? m.ab++ : m.ce++;
-        if(!abiertaX(x)) return;
+        var g = materiaDe(x), m = mat[g.k] || (mat[g.k] = { k: g.k, t: g.t, ab: 0, ce: 0 }), si = abiertaX(x), c = si ? 'ab' : 'ce';
+        est[x.estado] = (est[x.estado] || 0) + 1; m[c]++;
+        if(tip[x.tipo]) tip[x.tipo][c]++;
+        (res[x.responsable] || res['-'])[c]++;
+        if(!si) return;
         var q = quienEs(x), a = al[q] || (al[q] = { k: q, t: x.nombre, n: 0, ll: {}, dup: 0 });
         a.n++; var ll = x.tipo + '|' + g.k; if(a.ll[ll]) a.dup++; a.ll[ll] = 1;
       });
-      var ms = Object.keys(mat).map(function(k){ return mat[k]; }).filter(function(m){ return m.k && m.ab + m.ce > 1; }).sort(function(a, b){ return b.ab - a.ab || b.ce - a.ce; }).slice(0, 6);
-      var tope = ms.reduce(function(m, x){ return Math.max(m, x.ab + x.ce); }, 1);
-      var as = Object.keys(al).map(function(k){ return al[k]; }).filter(function(a){ return a.n > 1; }).sort(function(a, b){ return b.dup - a.dup || b.n - a.n; });
+      var vals = function(o){ return Object.keys(o).map(function(k){ return o[k]; }); };
+      var porAb = function(a, b){ return b.ab - a.ab || b.ce - a.ce; };
+      var ms = vals(mat).filter(function(m){ return m.k && m.ab + m.ce > 1; }).sort(porAb).slice(0, 6);
+      var ts = vals(tip).filter(function(m){ return m.ab + m.ce; }).sort(porAb);
+      var rs = vals(res).filter(function(m){ return m.ab + m.ce; }).sort(porAb);
+      var as = vals(al).filter(function(a){ return a.n > 1; }).sort(function(a, b){ return b.dup - a.dup || b.n - a.n; });
       var nDup = as.reduce(function(m, a){ return m + a.dup; }, 0);
       var cifra = function(attr, num, rot){ return '<' + (attr ? 'button type="button" ' + attr : 'div') + ' class="cifra"><b>' + num + '</b><span>' + rot + '</span></' + (attr ? 'button' : 'div') + '>'; };
-      var pct = function(v){ return (v / tope * 100).toFixed(1) + '%'; };
+      /* filas con barra: por atender y cerradas, a la misma escala dentro de cada bloque */
+      var filas = function(xs, attr){
+        var tope = xs.reduce(function(m, x){ return Math.max(m, x.ab + x.ce); }, 1), pct = function(v){ return (v / tope * 100).toFixed(1) + '%'; };
+        return '<ul class="barras">' + xs.map(function(m){
+          return '<li><button type="button" ' + attr + '="' + esc(m.k) + '" data-rot="' + esc(m.t) + '" title="' + esc(m.t) + ': ' + m.ab + ' por atender, ' + m.ce + ' cerradas"><span class="b-t">' + esc(m.t) + '</span><span class="b-v"><b>' + m.ab + '</b> de ' + (m.ab + m.ce) + '</span>'
+            + '<span class="b-p">' + (m.ab ? '<i class="m-ab" style="width:' + pct(m.ab) + '"></i>' : '') + (m.ce ? '<i class="m-ce" style="width:' + pct(m.ce) + '"></i>' : '') + '</span></button></li>'; }).join('') + '</ul>';
+      };
+      var ks = Object.keys(ESTADOS).filter(function(k){ return est[k]; });
       return '<details class="panel"' + (verPanel ? ' open' : '') + '><summary><b>Resumen</b></summary>'
-        + '<div class="cifras">' + cifra('data-e="abiertas"', nAb, 'Por atender') + cifra('data-e="espera"', todas.filter(espera).length, 'Mensajes sin responder')
-        + cifra('data-r="-"', ab.filter(function(x){ return !x.responsable; }).length, 'Sin responsable') + cifra('data-e="resuelta"', todas.filter(function(x){ return x.estado === 'resuelta'; }).length, 'Resueltas')
-        + cifra('data-e="rechazada"', todas.filter(function(x){ return x.estado === 'rechazada'; }).length, 'No procede') + cifra('', nAb ? dias + (dias === 1 ? ' día' : ' días') : '—', 'La más antigua por atender') + '</div>'
-        + '<div class="panel-dos"><div><h3>Materias que más se repiten</h3>'
-        + (ms.length ? '<p class="leyenda"><span><i class="m-ab"></i>Por atender</span><span><i class="m-ce"></i>Cerradas</span></p><ul class="barras">' + ms.map(function(m){
-            return '<li><button type="button" data-m="' + esc(m.k) + '" data-mt="' + esc(m.t) + '" title="' + esc(m.t) + ': ' + m.ab + ' por atender, ' + m.ce + ' cerradas"><span class="b-t">' + esc(m.t) + '</span><span class="b-v">' + m.ab + ' de ' + (m.ab + m.ce) + ' por atender</span>'
-              + '<span class="b-p">' + (m.ab ? '<i class="m-ab" style="width:' + pct(m.ab) + '"></i>' : '') + (m.ce ? '<i class="m-ce" style="width:' + pct(m.ce) + '"></i>' : '') + '</span></button></li>'; }).join('') + '</ul>' : '<p class="vacio">Ninguna materia se repite.</p>')
-        + '</div><div><h3>Alumnos con varias por atender' + (nDup ? '<span>' + nDup + (nDup === 1 ? ' posible duplicada' : ' posibles duplicadas') + '</span>' : '') + '</h3>'
-        + (as.length ? '<ul class="repite">' + as.slice(0, 6).map(function(a){ return '<li><button type="button" data-a="' + esc(a.k) + '" data-at="' + esc(a.t) + '"><span class="b-t">' + esc(a.t) + '</span>' + (a.dup ? '<span class="dup">Misma materia y tipo</span>' : '') + '<span class="b-v">' + a.n + '</span></button></li>'; }).join('') + '</ul>' : '<p class="vacio">Nadie tiene más de una por atender.</p>')
+        + (total ? '<div class="avance"><p class="av-cab"><b>' + nAb + '</b><span>por atender de ' + total + '</span><span class="av-pct">' + Math.round(nCer / total * 100) + '% cerradas</span></p>'
+          + '<div class="av-barra">' + ks.map(function(k){ return '<button type="button" class="s-' + k + '" data-e="' + k + '" style="flex:' + est[k] + ' 1 0" title="' + esc(ESTADOS[k]) + ': ' + est[k] + '" aria-label="' + esc(ESTADOS[k]) + ': ' + est[k] + '"></button>'; }).join('') + '</div>'
+          + '<p class="av-ley">' + ks.map(function(k){ return '<button type="button" data-e="' + k + '"><i class="s-' + k + '"></i>' + esc(ESTADOS[k]) + '<b>' + est[k] + '</b></button>'; }).join('') + '</p></div>' : '')
+        + '<div class="cifras">' + cifra('data-e="espera"', todas.filter(espera).length, 'Mensajes sin responder') + cifra('data-r="-"', ab.filter(function(x){ return !x.responsable; }).length, 'Sin responsable')
+        + cifra('data-v="1"', ab.filter(esVieja).length, 'Más de 3 días esperando') + cifra('', nAb ? dias + (dias === 1 ? ' día' : ' días') : '—', 'La más antigua por atender') + '</div>'
+        + '<p class="leyenda"><span><i class="m-ab"></i>Por atender</span><span><i class="m-ce"></i>Cerradas</span></p>'
+        + '<div class="panel-tres"><div><h3>Por responsable</h3>' + (rs.length ? filas(rs, 'data-r') : '<p class="vacio">Sin solicitudes.</p>') + '</div>'
+        + '<div><h3>Por tipo</h3>' + (ts.length ? filas(ts, 'data-t') : '<p class="vacio">Sin solicitudes.</p>') + '</div>'
+        + '<div><h3>Materias que más se repiten</h3>' + (ms.length ? filas(ms, 'data-m') : '<p class="vacio">Ninguna materia se repite.</p>') + '</div>'
+        + '<div><h3>Alumnos con varias por atender' + (nDup ? '<span>' + nDup + (nDup === 1 ? ' posible duplicada' : ' posibles duplicadas') + '</span>' : '') + '</h3>'
+        + (as.length ? '<ul class="repite">' + as.slice(0, 6).map(function(a){ return '<li><button type="button" data-a="' + esc(a.k) + '" data-rot="' + esc(a.t) + '"><span class="b-t">' + esc(a.t) + '</span>' + (a.dup ? '<span class="dup">Misma materia y tipo</span>' : '') + '<span class="b-v"><b>' + a.n + '</b></span></button></li>'; }).join('') + '</ul>' : '<p class="vacio">Nadie tiene más de una por atender.</p>')
         + '</div></div></details>';
     }
     function pinta(){
       var n = function(f){ return todas.filter(function(x){ return pasaFoco(x) && (!fTipo || x.tipo === fTipo) && pasaResp(x) && f(x); }).length; };
       var tabs = [['abiertas','Por atender', n(function(x){ return ABIERTAS.indexOf(x.estado) >= 0; })], ['espera','Sin responder', n(espera)]].concat(Object.keys(ESTADOS).map(function(k){ return [k, ESTADOS[k], n(function(x){ return x.estado === k; })]; })).concat([['todas','Todas', n(function(){ return true; })]]);
       var xs = todas.filter(pasa);
-      caja.innerHTML = panel() + (fMat || fAl ? '<p class="foco">' + (fMat ? '<button type="button" class="suave" data-quita="m" aria-label="Quitar filtro de materia">' + esc(fMatT) + ' ×</button>' : '') + (fAl ? '<button type="button" class="suave" data-quita="a" aria-label="Quitar filtro de alumno">' + esc(fAlT) + ' ×</button>' : '') + '</p>' : '') + '<div class="adm-barra"><div class="adm-tabs" role="group" aria-label="Filtrar por estado">' + tabs.map(function(t){ return '<button type="button" data-e="' + t[0] + '" aria-pressed="' + (fEstado === t[0]) + '">' + esc(t[1]) + '<span>' + t[2] + '</span></button>'; }).join('') + '</div>'
+      caja.innerHTML = panel() + (fMat || fAl || fViejo ? '<p class="foco">' + (fViejo ? '<button type="button" class="suave" data-quita="v" aria-label="Quitar filtro de antigüedad">Más de 3 días ×</button>' : '') + (fMat ? '<button type="button" class="suave" data-quita="m" aria-label="Quitar filtro de materia">' + esc(fMatT) + ' ×</button>' : '') + (fAl ? '<button type="button" class="suave" data-quita="a" aria-label="Quitar filtro de alumno">' + esc(fAlT) + ' ×</button>' : '') + '</p>' : '') + '<div class="adm-barra"><div class="adm-tabs" role="group" aria-label="Filtrar por estado">' + tabs.map(function(t){ return '<button type="button" data-e="' + t[0] + '" aria-pressed="' + (fEstado === t[0]) + '">' + esc(t[1]) + '<span>' + t[2] + '</span></button>'; }).join('') + '</div>'
         + '<label class="campo en-linea"><span>Tipo</span><select id="adm-tipo"><option value="">Todos</option>' + Object.keys(TIPOS).map(function(k){ return '<option value="' + k + '"' + (fTipo === k ? ' selected' : '') + '>' + esc(TIPOS[k].nombre) + '</option>'; }).join('') + '</select></label>'
         + '<label class="campo en-linea"><span>Responsable</span><select id="adm-resp"><option value="">Todos</option><option value="' + esc(yo) + '"' + (fResp === yo ? ' selected' : '') + '>Yo</option><option value="-"' + (fResp === '-' ? ' selected' : '') + '>Sin responsable</option>' + ADMINS.filter(function(c){ return c !== yo; }).map(function(c){ return '<option value="' + c + '"' + (fResp === c ? ' selected' : '') + '>' + esc(NOMBRES[c]) + '</option>'; }).join('') + '</select></label>'
         + '<label class="campo en-linea"><span>Agrupar</span><select id="adm-grupo"><option value="materia"' + (agrupa === 'materia' ? ' selected' : '') + '>Por materia</option><option value="tipo"' + (agrupa === 'tipo' ? ' selected' : '') + '>Por tipo</option><option value=""' + (!agrupa ? ' selected' : '') + '>Sin agrupar</option></select></label>'
@@ -352,11 +370,14 @@
     }
     caja.addEventListener('click', function(ev){
       var t = ev.target.closest('button'); if(!t) return;
-      if(t.dataset.e){ fEstado = t.dataset.e; abierta = null; if(t.classList.contains('cifra')){ fMat = fAl = fResp = ''; } pinta(); }
-      else if(t.dataset.r){ fResp = t.dataset.r; fEstado = 'abiertas'; fMat = fAl = ''; abierta = null; pinta(); }
-      else if(t.dataset.m){ fMat = t.dataset.m; fMatT = t.dataset.mt; fAl = ''; fEstado = 'todas'; abierta = null; pinta(); }
-      else if(t.dataset.a){ fAl = t.dataset.a; fAlT = t.dataset.at; fMat = ''; fEstado = 'abiertas'; agrupa = ''; abierta = null; pinta(); }
-      else if(t.dataset.quita){ if(t.dataset.quita === 'm') fMat = ''; else fAl = ''; pinta(); }
+      if(t.closest('.panel')){ fMat = fAl = fResp = fTipo = ''; fViejo = false; abierta = null; }
+      if(t.dataset.e){ fEstado = t.dataset.e; abierta = null; pinta(); }
+      else if(t.dataset.r){ fResp = t.dataset.r; fEstado = 'abiertas'; pinta(); }
+      else if(t.dataset.t){ fTipo = t.dataset.t; fEstado = 'todas'; pinta(); }
+      else if(t.dataset.v){ fViejo = true; fEstado = 'abiertas'; pinta(); }
+      else if(t.dataset.m){ fMat = t.dataset.m; fMatT = t.dataset.rot; fEstado = 'todas'; pinta(); }
+      else if(t.dataset.a){ fAl = t.dataset.a; fAlT = t.dataset.rot; fEstado = 'abiertas'; agrupa = ''; pinta(); }
+      else if(t.dataset.quita){ if(t.dataset.quita === 'm') fMat = ''; else if(t.dataset.quita === 'v') fViejo = false; else fAl = ''; pinta(); }
       else if(t.classList.contains('adm-fila')){ abierta = abierta === t.dataset.id ? null : t.dataset.id; pinta(); }
       else if(t.id === 'adm-csv') csv(todas.filter(pasa), notas);
     });
