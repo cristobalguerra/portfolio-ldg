@@ -1,7 +1,7 @@
 /* ===== Estudiantes · solicitudes =====
    El alumno envía una solicitud (prerrequisito, baja de materia, sobrecupo u otro asunto) y ve en qué va.
    La coordinación las atiende en /estudiantes/solicitudes/admin/.
-   Los datos viven en Firebase (/solicitudes); las notas de coordinación van aparte (/solicitudesNotas) y el alumno no las lee; quién lee y escribe lo deciden las reglas de la base.
+   Los datos viven en Firebase (/solicitudes); las notas de coordinación van aparte (/solicitudesNotas) y el alumno no las lee; la conversación de cada caso vive en /solicitudesMensajes; quién lee y escribe lo deciden las reglas de la base.
    En localhost, «?demo» guarda en este navegador para poder ver el flujo sin tocar la base. */
 (function(){
   'use strict';
@@ -11,6 +11,9 @@
   var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
   var ESTADOS = { recibida:'Recibida', revision:'En revisión', falta:'Falta algo', resuelta:'Resuelta', rechazada:'No procede' };
   var ABIERTAS = ['recibida','revision','falta'];
+  /* la conversación de un caso vive mientras está abierto; al resolverlo o declararlo improcedente se cierra */
+  var cerrada = function(x){ return ABIERTAS.indexOf(x.estado) < 0; };
+  var enOrden = function(o){ return Object.keys(o || {}).map(function(k){ return o[k]; }).sort(function(a, b){ return a.creado < b.creado ? -1 : 1; }); };
   /* materias de los dos planes, por semestre: [clave, nombre, semestre]. Las de salida terminal no llevan clave. */
   var MATERIAS = [["DG1231","Herramientas Digitales para el Diseño",1],["DM1001","Herramientas digitales para diseño",1],["DM1003","Contexto cultural del diseño",1],["DM1006","Estudio de diseño visual",1],["DM1020","Visualización y pensamiento de diseño",1],["DX1001","Estudio Experimental",1],["DX1003","Dibujo y Representación",1],["DX1005","Fundamentos de la Cultura Visual",1],["DX2147","Estudio de Introducción a la Composición Visual",1],["DG3126","Medios Impresos y Digitales",2],["DM1007","Estudio de forma color y estructura",2],["DM1010","Ilustración aplicada",2],["DM1016","Lenguaje y significado en el diseño",2],["DM1021","Principios de la tipografía",2],["DX1041","Desarrollo de Concepto y Narrativa",2],["DX2146","Estudio de Fundamentos del Diseño Gráfico",2],["DX2242","Filosofía e Historia del Diseño Gráfico",2],["DX2244","Ilustración",2],["DX2246","Introducción a la Tipografía",2],["DG2341","Fotografía Profesional de Objeto",3],["DG3125","Iconografía y Signos",3],["DG3127","Texto Tipográfico",3],["DM2007","Dirección de arte para medios audiovisuales e interactivos",3],["DM2009","Diseño de identidad forma y significado",3],["DM2018","Fotografía para diseño",3],["DM2019","Fundamentos de diseño de información",3],["DM2029","Tipografía aplicada",3],["DX2141","Estudio de Diseño de Identidad de Marca",3],["DX2245","Imagen en Movimiento",3],["DM2008","Diseño empaque",4],["DM2013","Estudio de información y visualización",4],["DM2032","Producción de diseño y prototipos",4],["DX1043","Diseño de Letra",4],["DX1044","Diseño de Publicaciones",4],["DX1252","Empaque y Marca",4],["DX2144","Estudio de Diseño Informativo",4],["DX2322","Métodos de Investigación para el Diseño Gráfico",4],["DM2024","Materiales experimentales",5],["DM3014","Estudio de marca y sistemas visuales",5],["DM3021","Portafolio profesional",5],["DX2145","Estudio de Estrategia Publicitaria",5],["DX2243","Gestión y Operación de Proyectos de Diseño",5],["DX2321","Mercadotecnia y Comunicación de Marca",5],["DX2323","Programación para Diseñadores",5],["DM2012","Estrategia de negocios para arte y diseño",6],["DM3009","Diseño de experiencia",6],["DM3011","Diseño de interfaz",6],["DM3013","Estudio de diseño de interacción",6],["DX1042","Diseño de Experiencia",6],["DX1045","Diseño para Medios Digitales",6],["DX2142","Estudio de Diseño de Interacción",6],["DM4013","Diseño estratégico y de servicios",7],["DM4046","Prácticas profesionales (Diseño Visual y Negocios Creativos)",7],["DX1251","Diseño Sustentable",7],["DX2143","Estudio de Diseño de Servicios",7],["DX2324","Seminario de Tendencias de Diseño",7],["DX4012","Metodologías de investigación y creación para el arte y diseño",7],["","Intervención Espacial: Iluminación, Sonido y Materiales",7],["","Contexto del Diseño para los Negocios",7],["","Diseño Especulativo",7],["DM4020","Estudio integral de diseño y negocios",8],["DM4100","Programa de Evaluación Final I (Diseño Visual y Negocios Creativos)",8],["DX2241","Estudio Integral de Diseño",8],["DX3031","Diseño participativo",8],["DX3441","Prácticas Profesionales Intensivas",8],["DX3442","Programa de Evaluación Final I",8],["","Espacios Efímeros",8],["","Creación de Nuevos Productos y Servicios",8],["","Programación de Objetos Interactivos",8],["DM5100","Programa de Evaluación Final II (Diseño Visual y Negocios Creativos)",9],["DX3443","Programa de Evaluación Final II",9],["","Escaparatismo",9],["","Diseño de Estrategias para Emprendimiento",9],["","Diseño y Prototipos de Estudios Interactivos",9]];
   var FUERA = ['Estudios generales (tronco común)','Cocurricular'];
@@ -68,6 +71,9 @@
       todas: function(cb){ var f = function(){ cb(lista(leer())); }; oyentes.push(f); f(); },
       crear: function(o, img){ var t = leer(), id = 'd' + Date.now(); if(img){ o.adjunto = true; try { localStorage.setItem(K + '-img-' + id, img); } catch(e){ return Promise.reject(e); } } t[id] = o; guardar(t); return Promise.resolve(); },
       adjunto: function(id){ return Promise.resolve(localStorage.getItem(K + '-img-' + id)); },
+      mensajes: function(id, cb){ var f = function(){ var m; try { m = JSON.parse(localStorage.getItem(K + '-msgs')) || {}; } catch(e){ m = {}; } cb(enOrden(m[id])); }; oyentes.push(f); f(); },
+      mensajesTodos: function(cb){ var f = function(){ var m, r = {}; try { m = JSON.parse(localStorage.getItem(K + '-msgs')) || {}; } catch(e){ m = {}; } Object.keys(m).forEach(function(k){ r[k] = enOrden(m[k]); }); cb(r); }; oyentes.push(f); f(); },
+      decir: function(id, msg){ var m; try { m = JSON.parse(localStorage.getItem(K + '-msgs')) || {}; } catch(e){ m = {}; } (m[id] = m[id] || {})['m' + Date.now()] = msg; localStorage.setItem(K + '-msgs', JSON.stringify(m)); oyentes.forEach(function(f){ f(); }); return Promise.resolve(); },
       lote: function(ids, c){ var t = leer(); ids.forEach(function(id){ if(t[id]) Object.assign(t[id], c); }); guardar(t); return Promise.resolve(); },
       notas: function(cb){ var f = function(){ try { cb(JSON.parse(localStorage.getItem(K + '-notas')) || {}); } catch(e){ cb({}); } }; oyentes.push(f); f(); },
       actualizar: function(id, c, nota){ var t = leer(), ns; try { ns = JSON.parse(localStorage.getItem(K + '-notas')) || {}; } catch(e){ ns = {}; } if(nota) ns[id] = nota; else delete ns[id]; localStorage.setItem(K + '-notas', JSON.stringify(ns)); Object.assign(t[id], c); guardar(t); return Promise.resolve(); }
@@ -89,6 +95,9 @@
       return firebase.database().ref('solicitudesAdjuntos/' + ref.key).set({ uid: o.uid, img: img }).then(function(){ return ref.set(o); });
     },
     adjunto: function(id){ return firebase.database().ref('solicitudesAdjuntos/' + id).child('img').once('value').then(function(s){ return s.val(); }); },
+    mensajes: function(id, cb){ firebase.database().ref('solicitudesMensajes/' + id).on('value', function(s){ cb(enOrden(s.val())); }, function(){ cb([]); }); },
+    mensajesTodos: function(cb){ firebase.database().ref('solicitudesMensajes').on('value', function(s){ var o = s.val() || {}, r = {}; Object.keys(o).forEach(function(k){ r[k] = enOrden(o[k]); }); cb(r); }, function(){ cb({}); }); },
+    decir: function(id, msg){ return firebase.database().ref('solicitudesMensajes/' + id).push(msg); },
     /* varias a la vez, en una sola escritura; las notas no se tocan */
     lote: function(ids, c){
       var u = {}; ids.forEach(function(id){ Object.keys(c).forEach(function(k){ u['solicitudes/' + id + '/' + k] = c[k]; }); });
@@ -148,6 +157,21 @@
       return '<div><dt>' + esc(c[1]) + '</dt><dd>' + esc(x.datos[c[0]]) + '</dd></div>'; }).join('') + '</dl>';
   };
 
+  /* ---------- conversación del caso ---------- */
+  function chat(x, ms, soyCoord, yo){
+    return '<div class="chat"><ul class="chat-hilo" data-hilo="' + esc(x.id) + '">' + hilo(x, ms, soyCoord, yo) + '</ul>'
+      + (cerrada(x) ? '<p class="chat-fin">Caso cerrado</p>'
+        : '<form class="chat-form" data-id="' + esc(x.id) + '"><label class="campo"><span>' + (soyCoord ? 'Mensaje al alumno' : 'Mensaje a coordinación') + '</span><textarea name="mensaje" rows="2" maxlength="1500" required></textarea></label><button>Enviar</button></form>') + '</div>';
+  }
+  function hilo(x, ms, soyCoord, yo){
+    return (ms || []).map(function(m){
+      var coord = m.de === 'coord', mio = soyCoord ? (coord && m.autor === yo) : !coord;
+      var quien = mio ? 'Tú' : coord ? (soyCoord ? (NOMBRES[m.autor] || 'Coordinación') : 'Coordinación') : (x.nombre || 'Alumno');
+      return '<li class="msg' + (mio ? ' mio' : '') + (coord ? ' coord' : '') + '"><span>' + esc(quien) + ' · ' + momento(m.creado) + '</span><p>' + esc(m.texto) + '</p></li>';
+    }).join('');
+  }
+  var escribiendo = function(){ var a = document.activeElement; return !!a && a.name === 'mensaje' && a.value !== ''; };
+
   /* ---------- alumno ---------- */
   function alumno(u){
     $('quien').textContent = u.email;
@@ -195,13 +219,34 @@
         .catch(function(){ aviso.textContent = malaImagen ? 'No se pudo leer esa imagen. Usa un JPG o PNG.' : 'No se pudo enviar. Inténtalo de nuevo.'; })
         .then(function(){ boton.disabled = false; });
     });
-    var abiertas = {};
-    $('sol-lista').addEventListener('toggle', function(ev){ var d = ev.target; if(d.dataset && d.dataset.id) abiertas[d.dataset.id] = d.open; }, true);
-    store.mias(u, function(xs){
-      $('sol-lista').innerHTML = xs.length ? xs.map(function(x){
+    var abiertas = {}, mias = [], hilos = {}, oyendo = {}, caja = $('sol-lista');
+    caja.addEventListener('toggle', function(ev){ var d = ev.target; if(d.dataset && d.dataset.id) abiertas[d.dataset.id] = d.open; }, true);
+    function pintaLista(){
+      /* si está escribiendo, solo se refrescan los hilos para no borrarle el mensaje */
+      if(escribiendo() && caja.contains(document.activeElement)){
+        caja.querySelectorAll('[data-hilo]').forEach(function(ul){ var x = mias.filter(function(y){ return y.id === ul.dataset.hilo; })[0]; if(x) ul.innerHTML = hilo(x, hilos[x.id], false); });
+        return;
+      }
+      caja.innerHTML = mias.length ? mias.map(function(x){
+        var ms = hilos[x.id] || [], ult = ms[ms.length - 1];
         return '<li><details data-id="' + esc(x.id) + '"' + (abiertas[x.id] ? ' open' : '') + '><summary class="sol-c">' + chip(x.estado) + '<b>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + '</b><span>' + esc((x.datos || {}).materia || (x.datos || {}).asunto || '') + '</span><time>' + momento(x.creado) + '</time></summary>'
-          + '<div class="sol-det">' + datos(x) + '</div></details>'
-          + (x.respuesta ? '<div class="sol-resp"><span>Respuesta de coordinación' + (x.actualizado ? ' · ' + momento(x.actualizado) : '') + '</span><p>' + esc(x.respuesta) + '</p></div>' : '') + '</li>'; }).join('') : '<li class="vacio">Aún no has enviado ninguna.</li>';
+          + '<div class="sol-det">' + datos(x) + chat(x, ms, false) + '</div></details>'
+          + (ult && ult.de === 'coord' ? '<div class="sol-resp"><span>Coordinación · ' + momento(ult.creado) + '</span><p>' + esc(ult.texto) + '</p></div>' : '') + '</li>'; }).join('') : '<li class="vacio">Aún no has enviado ninguna.</li>';
+    }
+    caja.addEventListener('submit', function(ev){
+      var f = ev.target; if(!f.classList.contains('chat-form')) return;
+      ev.preventDefault();
+      var t = f.mensaje.value.trim(), b = f.querySelector('button'); if(!t) return;
+      b.disabled = true;
+      store.decir(f.dataset.id, { de: 'alumno', uid: u.uid, texto: t, creado: new Date().toISOString() })
+        .then(function(){ f.mensaje.value = ''; pintaLista(); })
+        .catch(function(){ alert('No se pudo enviar el mensaje.'); })
+        .then(function(){ b.disabled = false; });
+    });
+    store.mias(u, function(xs){
+      mias = xs;
+      xs.forEach(function(x){ if(!oyendo[x.id]){ oyendo[x.id] = 1; store.mensajes(x.id, function(ms){ hilos[x.id] = ms; pintaLista(); }); } });
+      pintaLista();
     }, function(){ $('sol-lista').innerHTML = '<li class="vacio">No se pudieron cargar tus solicitudes.</li>'; });
   }
 
@@ -210,9 +255,11 @@
     $('quien').textContent = u.email;
     var caja = $('adm');
     if(!esAdmin(u)){ caja.innerHTML = '<p class="vacio">Esta vista es de la coordinación del programa.</p>'; return; }
-    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, agrupa = 'materia', gs = [], imgs = {}, notas = {}, yo = (u.email || '').toLowerCase();
+    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, agrupa = 'materia', gs = [], msgs = {}, imgs = {}, notas = {}, yo = (u.email || '').toLowerCase();
     var pasaResp = function(x){ return !fResp || (fResp === '-' ? !x.responsable : x.responsable === fResp); };
-    var pasa = function(x){ return (!fTipo || x.tipo === fTipo) && pasaResp(x) && (fEstado === 'todas' || (fEstado === 'abiertas' ? ABIERTAS.indexOf(x.estado) >= 0 : x.estado === fEstado)); };
+    /* el alumno escribió y nadie de coordinación le ha contestado */
+    var espera = function(x){ var ms = msgs[x.id] || [], ult = ms[ms.length - 1]; return !!ult && ult.de === 'alumno' && !cerrada(x); };
+    var pasa = function(x){ return (!fTipo || x.tipo === fTipo) && pasaResp(x) && (fEstado === 'todas' || (fEstado === 'espera' ? espera(x) : fEstado === 'abiertas' ? ABIERTAS.indexOf(x.estado) >= 0 : x.estado === fEstado)); };
     /* grupos de la lista: por materia o por tipo, los más cargados primero */
     function grupos(xs){
       if(!agrupa) return [{ t: '', xs: xs }];
@@ -226,7 +273,7 @@
     }
     function pinta(){
       var n = function(f){ return todas.filter(function(x){ return (!fTipo || x.tipo === fTipo) && pasaResp(x) && f(x); }).length; };
-      var tabs = [['abiertas','Por atender', n(function(x){ return ABIERTAS.indexOf(x.estado) >= 0; })]].concat(Object.keys(ESTADOS).map(function(k){ return [k, ESTADOS[k], n(function(x){ return x.estado === k; })]; })).concat([['todas','Todas', n(function(){ return true; })]]);
+      var tabs = [['abiertas','Por atender', n(function(x){ return ABIERTAS.indexOf(x.estado) >= 0; })], ['espera','Sin responder', n(espera)]].concat(Object.keys(ESTADOS).map(function(k){ return [k, ESTADOS[k], n(function(x){ return x.estado === k; })]; })).concat([['todas','Todas', n(function(){ return true; })]]);
       var xs = todas.filter(pasa);
       caja.innerHTML = '<div class="adm-barra"><div class="adm-tabs" role="group" aria-label="Filtrar por estado">' + tabs.map(function(t){ return '<button type="button" data-e="' + t[0] + '" aria-pressed="' + (fEstado === t[0]) + '">' + esc(t[1]) + '<span>' + t[2] + '</span></button>'; }).join('') + '</div>'
         + '<label class="campo en-linea"><span>Tipo</span><select id="adm-tipo"><option value="">Todos</option>' + Object.keys(TIPOS).map(function(k){ return '<option value="' + k + '"' + (fTipo === k ? ' selected' : '') + '>' + esc(TIPOS[k].nombre) + '</option>'; }).join('') + '</select></label>'
@@ -238,12 +285,12 @@
               + '<select name="responsable" aria-label="Responsable para todo el grupo"><option value="">Responsable</option>' + ADMINS.map(function(c){ return '<option value="' + c + '">' + esc(NOMBRES[c]) + '</option>'; }).join('') + '<option value="-">Sin responsable</option></select>'
               + '<button class="suave">Aplicar a ' + (g.xs.length === 1 ? 'esta' : 'las ' + g.xs.length) + '</button></form></div>' : '') + '<ul class="adm-lista">' + g.xs.map(function(x){
             var ab = abierta === x.id;
-            return '<li class="' + (ab ? 'abierta' : '') + '"><button type="button" class="adm-fila" data-id="' + esc(x.id) + '" aria-expanded="' + ab + '">' + chip(x.estado) + '<b>' + esc(x.nombre) + '</b><span>' + esc(x.matricula) + '</span><span>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + ' · ' + esc((x.datos || {}).materia || (x.datos || {}).asunto || '') + '</span><span class="resp' + (x.responsable ? '' : ' sin') + '">' + esc(x.responsable ? (NOMBRES[x.responsable] || x.responsable) : 'Sin responsable') + '</span><time>' + momento(x.creado) + '</time></button>'
+            return '<li class="' + (ab ? 'abierta' : '') + '"><button type="button" class="adm-fila" data-id="' + esc(x.id) + '" aria-expanded="' + ab + '">' + chip(x.estado) + '<b>' + esc(x.nombre) + (espera(x) ? '<i class="punto" role="img" aria-label="Mensaje sin responder"></i>' : '') + '</b><span>' + esc(x.matricula) + '</span><span>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + ' · ' + esc((x.datos || {}).materia || (x.datos || {}).asunto || '') + '</span><span class="resp' + (x.responsable ? '' : ' sin') + '">' + esc(x.responsable ? (NOMBRES[x.responsable] || x.responsable) : 'Sin responsable') + '</span><time>' + momento(x.creado) + '</time></button>'
               + (ab ? '<div class="adm-det"><dl class="pares"><div><dt>Correo</dt><dd><a href="mailto:' + esc(x.correo) + '">' + esc(x.correo) + '</a></dd></div><div><dt>Semestre</dt><dd>' + esc(x.semestre || '') + '</dd></div></dl>' + datos(x)
                 + (x.adjunto ? '<p class="adm-adj" data-adj="' + esc(x.id) + '">' + (imgs[x.id] ? '<img src="' + esc(imgs[x.id]) + '" alt="Imagen adjunta">' : '') + '</p>' : '')
+                + chat(x, msgs[x.id], true, yo)
                 + '<form class="adm-form" data-id="' + esc(x.id) + '"><label class="campo"><span>Estado</span><select name="estado">' + Object.keys(ESTADOS).map(function(k){ return '<option value="' + k + '"' + (x.estado === k ? ' selected' : '') + '>' + esc(ESTADOS[k]) + '</option>'; }).join('') + '</select></label>'
                 + '<label class="campo"><span>Responsable</span><select name="responsable"><option value="">Sin responsable</option>' + ADMINS.map(function(c){ return '<option value="' + c + '"' + ((x.responsable || yo) === c ? ' selected' : '') + '>' + esc(NOMBRES[c]) + '</option>'; }).join('') + '</select></label>'
-                + '<label class="campo"><span>Respuesta al alumno</span><textarea name="respuesta" rows="3" maxlength="1500">' + esc(x.respuesta || '') + '</textarea></label>'
                 + '<label class="campo"><span>Nota interna</span><textarea name="nota" rows="3" maxlength="1500">' + esc(notas[x.id] || '') + '</textarea></label>'
                 + '<p class="adm-pie"><button>Guardar</button>' + (x.atendio ? '<span>Última atención: ' + esc(x.atendio) + ' · ' + momento(x.actualizado) + '</span>' : '') + '</p></form></div>' : '') + '</li>'; }).join('') + '</ul>'; }).join('')
           : '<p class="vacio">Ninguna con ese filtro.</p>');
@@ -266,6 +313,14 @@
     caja.addEventListener('change', function(ev){ if(ev.target.id === 'adm-tipo'){ fTipo = ev.target.value; pinta(); } else if(ev.target.id === 'adm-grupo'){ agrupa = ev.target.value; pinta(); } else if(ev.target.id === 'adm-resp'){ fResp = ev.target.value; abierta = null; pinta(); } });
     caja.addEventListener('submit', function(ev){
       ev.preventDefault(); var f = ev.target;
+      if(f.classList.contains('chat-form')){
+        var t = f.mensaje.value.trim(), b = f.querySelector('button'); if(!t) return;
+        b.disabled = true;
+        store.decir(f.dataset.id, { de: 'coord', uid: u.uid, autor: yo, texto: t, creado: new Date().toISOString() })
+          .then(function(){ f.mensaje.value = ''; pinta(); })
+          .catch(function(){ alert('No se pudo enviar el mensaje.'); b.disabled = false; });
+        return;
+      }
       if(f.classList.contains('adm-lote')){
         var g = gs[+f.dataset.g], c = {};
         if(f.estado.value) c.estado = f.estado.value;
@@ -277,14 +332,21 @@
         store.lote(g.xs.map(function(x){ return x.id; }), c).catch(function(){ alert('No se pudo guardar.'); });
         return;
       }
-      store.actualizar(f.dataset.id, { estado: f.estado.value, responsable: f.responsable.value || null, respuesta: f.respuesta.value.trim() || null, atendio: u.email, actualizado: new Date().toISOString() }, f.nota.value.trim())
+      store.actualizar(f.dataset.id, { estado: f.estado.value, responsable: f.responsable.value || null, atendio: u.email, actualizado: new Date().toISOString() }, f.nota.value.trim())
         .catch(function(){ alert('No se pudo guardar.'); });
     });
-    store.notas(function(ns){ var escribe = document.activeElement && /^(nota|respuesta)$/.test(document.activeElement.name); notas = ns; if(!escribe) pinta(); }, function(){});
-    store.todas(function(xs){ todas = xs; pinta(); }, function(){ caja.innerHTML = '<p class="vacio">No se pudieron cargar las solicitudes. Revisa que las reglas de la base estén publicadas.</p>'; });
+    var ocupado = function(){ var a = document.activeElement; return !!a && caja.contains(a) && /^(nota|mensaje)$/.test(a.name || ''); };
+    store.notas(function(ns){ notas = ns; if(!ocupado()) pinta(); }, function(){});
+    store.mensajesTodos(function(r){
+      msgs = r;
+      if(!ocupado()) return pinta();
+      var ul = caja.querySelector('[data-hilo]'), x = ul && todas.filter(function(y){ return y.id === ul.dataset.hilo; })[0];
+      if(x) ul.innerHTML = hilo(x, msgs[x.id], true, yo);
+    });
+    store.todas(function(xs){ todas = xs; if(!ocupado()) pinta(); }, function(){ caja.innerHTML = '<p class="vacio">No se pudieron cargar las solicitudes. Revisa que las reglas de la base estén publicadas.</p>'; });
   }
   function csv(xs, notas){
-    var cols = ['creado','estado','tipo','nombre','matricula','correo','semestre','motivo','asunto','materia','crn','requisito','profesor','clase','beca','detalle','respuesta','nota','responsable','atendio'];
+    var cols = ['creado','estado','tipo','nombre','matricula','correo','semestre','motivo','asunto','materia','crn','requisito','profesor','clase','beca','detalle','nota','responsable','atendio'];
     var q = function(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
     var filas = [cols.join(',')].concat(xs.map(function(x){ return cols.map(function(c){ return q(c === 'nota' ? notas[x.id] : c in x ? x[c] : (x.datos || {})[c]); }).join(','); }));
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + filas.join('\n')], { type: 'text/csv' })); a.download = 'solicitudes-ldg.csv'; a.click();

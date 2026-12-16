@@ -220,6 +220,20 @@ summary.sol-c:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 .sol-resp{margin-top:12px;padding-left:14px;border-left:2px solid var(--accent)}
 .sol-resp span{font-family:var(--mono);font-size:11px;text-transform:uppercase;color:var(--ink-soft)}
 .hoja section .sol-resp p{margin-top:4px;color:var(--ink);white-space:pre-line}
+details[open] + .sol-resp{display:none}
+.chat{margin-top:20px}
+.adm-det > .chat{grid-column:1;margin-top:8px}
+.chat-hilo{list-style:none;display:grid;gap:10px;margin:0 0 16px;padding:0}
+.chat-hilo:empty{display:none}
+.chat-hilo .msg{max-width:min(520px,86%);padding:10px 14px;border:1px solid var(--line);justify-self:start}
+.chat-hilo .msg.mio{justify-self:end;border-color:transparent;background:rgba(255,255,255,.08)}
+.chat-hilo .msg span{display:block;font-family:var(--mono);font-size:11px;text-transform:uppercase;color:var(--ink-soft)}
+.hoja section .chat-hilo .msg p,.chat-hilo .msg p{margin:4px 0 0;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
+body.papel .hoja .chat-hilo li.msg,.hoja .chat-hilo li.msg{padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-s,0)}
+body.papel .hoja .chat-hilo li.msg.mio,.hoja .chat-hilo li.msg.mio{border-color:transparent}
+.chat-form .campo{margin-bottom:10px}
+.chat-fin{font-family:var(--mono);font-size:11px;text-transform:uppercase;color:var(--ink-dim)}
+.punto{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:8px;vertical-align:middle}
 .vacio{color:var(--ink-dim)}
 .adm-barra{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;margin-bottom:22px}
 .adm-tabs{display:flex;flex-wrap:wrap;gap:8px}
