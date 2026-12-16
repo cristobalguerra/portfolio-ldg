@@ -290,6 +290,11 @@ body.papel .hoja .repite li button:not(#salir),.hoja .repite li button:not(#sali
 .dup{font-size:12px;color:var(--atencion,var(--ink));white-space:nowrap}
 .foco{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 @media (max-width:760px){.panel-tres{grid-template-columns:1fr}}
+.casilla{display:flex;gap:10px;align-items:center;margin:4px 0 16px;font-size:14px;color:var(--ink);cursor:pointer}
+.casilla input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.e-duplicada{color:var(--ink-dim)}
+body.papel .e-duplicada{background:var(--sup2);color:var(--gris);--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5.5' y='5.5' width='8' height='8' rx='1.5'/%3E%3Cpath d='M10.5 2.5h-6a2 2 0 0 0-2 2v6'/%3E%3C/svg%3E")}
+body.papel .hoja .panel .av-barra button.s-duplicada:not(#salir),body.papel .hoja .panel .av-barra button.s-duplicada:not(#salir):hover,.hoja .panel .av-barra button.s-duplicada:not(#salir),.s-duplicada{background:#5a5a5e}
 .vacio{color:var(--ink-dim)}
 .adm-barra{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;margin-bottom:22px}
 .adm-tabs{display:flex;flex-wrap:wrap;gap:8px}

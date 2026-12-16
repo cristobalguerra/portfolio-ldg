@@ -9,7 +9,7 @@
   /* quién de la coordinación lleva cada solicitud: se guarda el correo, se muestra el nombre */
   var NOMBRES = { 'cristobal.guerra@udem.edu':'Cristóbal', 'rosa.quiroz@udem.edu':'Rosy', 'elena.degasperin@udem.edu':'Elena', 'abril.garza@udem.edu':'Abril' };
   var DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo\b/.test(location.search);
-  var ESTADOS = { recibida:'Recibida', revision:'En revisión', falta:'Con respuesta', resuelta:'Resuelta', rechazada:'No procede' };
+  var ESTADOS = { recibida:'Recibida', revision:'En revisión', falta:'Con respuesta', resuelta:'Resuelta', rechazada:'No procede', duplicada:'Duplicada' };
   var ABIERTAS = ['recibida','revision','falta'];
   /* la conversación de un caso vive mientras está abierto; al resolverlo o declararlo improcedente se cierra */
   var cerrada = function(x){ return ABIERTAS.indexOf(x.estado) < 0; };
@@ -354,8 +354,9 @@
               + (ab ? '<div class="adm-det"><dl class="pares"><div><dt>Correo</dt><dd><a href="mailto:' + esc(x.correo) + '">' + esc(x.correo) + '</a></dd></div><div><dt>Semestre</dt><dd>' + esc(x.semestre || '') + '</dd></div></dl>' + datos(x)
                 + (x.adjunto ? '<p class="adm-adj" data-adj="' + esc(x.id) + '">' + (imgs[x.id] ? '<img src="' + esc(imgs[x.id]) + '" alt="Imagen adjunta">' : '') + '</p>' : '')
                 + chat(x, msgs[x.id], true, yo)
-                + '<form class="adm-form" data-id="' + esc(x.id) + '"><label class="campo"><span>Estado</span><select name="estado">' + Object.keys(ESTADOS).map(function(k){ return '<option value="' + k + '"' + (x.estado === k ? ' selected' : '') + '>' + esc(ESTADOS[k]) + '</option>'; }).join('') + '</select></label>'
+                + '<form class="adm-form" data-id="' + esc(x.id) + '"><label class="campo"><span>Estado</span><select name="estado">' + Object.keys(ESTADOS).filter(function(k){ return k !== 'duplicada'; }).map(function(k){ return '<option value="' + k + '"' + (x.estado === k ? ' selected' : '') + '>' + esc(ESTADOS[k]) + '</option>'; }).join('') + '</select></label>'
                 + '<label class="campo"><span>Responsable</span><select name="responsable"><option value="">Sin responsable</option>' + ADMINS.map(function(c){ return '<option value="' + c + '"' + ((x.responsable || yo) === c ? ' selected' : '') + '>' + esc(NOMBRES[c]) + '</option>'; }).join('') + '</select></label>'
+                + '<label class="casilla"><input type="checkbox" name="duplicada"' + (x.estado === 'duplicada' ? ' checked' : '') + '><span>Duplicada: se cancela por duplicada</span></label>'
                 + '<label class="campo"><span>Nota interna</span><textarea name="nota" rows="3" maxlength="1500">' + esc(notas[x.id] || '') + '</textarea></label>'
                 + '<p class="adm-pie"><button>Guardar</button>' + (x.atendio ? '<span>Última atención: ' + esc(x.atendio) + ' · ' + momento(x.actualizado) + '</span>' : '') + '</p></form></div>' : '') + '</li>'; }).join('') + '</ul>'; }).join('')
           : '<p class="vacio">Ninguna con ese filtro.</p>');
@@ -405,7 +406,7 @@
         store.lote(g.xs.map(function(x){ return x.id; }), c).catch(function(){ alert('No se pudo guardar.'); });
         return;
       }
-      store.actualizar(f.dataset.id, { estado: f.estado.value, responsable: f.responsable.value || null, atendio: u.email, actualizado: new Date().toISOString() }, f.nota.value.trim())
+      store.actualizar(f.dataset.id, { estado: f.duplicada.checked ? 'duplicada' : f.estado.value, responsable: f.responsable.value || null, atendio: u.email, actualizado: new Date().toISOString() }, f.nota.value.trim())
         .catch(function(){ alert('No se pudo guardar.'); });
     });
     var ocupado = function(){ var a = document.activeElement; return !!a && caja.contains(a) && /^(nota|mensaje)$/.test(a.name || ''); };
