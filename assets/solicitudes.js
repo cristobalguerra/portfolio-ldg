@@ -1,7 +1,7 @@
 /* ===== Estudiantes · solicitudes =====
    El alumno envía una solicitud (prerrequisito, baja de materia u otro asunto) y ve en qué va.
    La coordinación las atiende en /estudiantes/solicitudes/admin/.
-   Los datos viven en Firebase (/solicitudes); quién lee y escribe lo deciden las reglas de la base.
+   Los datos viven en Firebase (/solicitudes); las notas de coordinación van aparte (/solicitudesNotas) y el alumno no las lee; quién lee y escribe lo deciden las reglas de la base.
    En localhost, «?demo» guarda en este navegador para poder ver el flujo sin tocar la base. */
 (function(){
   'use strict';
@@ -48,7 +48,8 @@
       todas: function(cb){ var f = function(){ cb(lista(leer())); }; oyentes.push(f); f(); },
       crear: function(o, img){ var t = leer(), id = 'd' + Date.now(); if(img){ o.adjunto = true; try { localStorage.setItem(K + '-img-' + id, img); } catch(e){ return Promise.reject(e); } } t[id] = o; guardar(t); return Promise.resolve(); },
       adjunto: function(id){ return Promise.resolve(localStorage.getItem(K + '-img-' + id)); },
-      actualizar: function(id, c){ var t = leer(); Object.assign(t[id], c); guardar(t); return Promise.resolve(); }
+      notas: function(cb){ var f = function(){ try { cb(JSON.parse(localStorage.getItem(K + '-notas')) || {}); } catch(e){ cb({}); } }; oyentes.push(f); f(); },
+      actualizar: function(id, c, nota){ var t = leer(), ns; try { ns = JSON.parse(localStorage.getItem(K + '-notas')) || {}; } catch(e){ ns = {}; } if(nota) ns[id] = nota; else delete ns[id]; localStorage.setItem(K + '-notas', JSON.stringify(ns)); Object.assign(t[id], c); guardar(t); return Promise.resolve(); }
     };
   })() : {
     mias: function(uid, cb, mal){ firebase.database().ref('solicitudes').orderByChild('uid').equalTo(uid).on('value', function(s){ cb(lista(s.val())); }, mal); },
@@ -61,7 +62,13 @@
       return firebase.database().ref('solicitudesAdjuntos/' + ref.key).set({ uid: o.uid, img: img }).then(function(){ return ref.set(o); });
     },
     adjunto: function(id){ return firebase.database().ref('solicitudesAdjuntos/' + id).child('img').once('value').then(function(s){ return s.val(); }); },
-    actualizar: function(id, c){ return firebase.database().ref('solicitudes/' + id).update(c); }
+    notas: function(cb, mal){ firebase.database().ref('solicitudesNotas').on('value', function(s){ cb(s.val() || {}); }, mal); },
+    /* estado y nota se guardan juntos; la nota vive fuera de la solicitud */
+    actualizar: function(id, c, nota){
+      var u = {}; Object.keys(c).forEach(function(k){ u['solicitudes/' + id + '/' + k] = c[k]; });
+      u['solicitudesNotas/' + id] = nota || null;
+      return firebase.database().ref().update(u);
+    }
   };
 
   /* ---------- imagen adjunta: se reduce en el navegador y viaja como JPEG ---------- */
@@ -142,8 +149,7 @@
     });
     store.mias(u.uid, function(xs){
       $('sol-lista').innerHTML = xs.length ? xs.map(function(x){
-        return '<li><div class="sol-c">' + chip(x.estado) + '<b>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + '</b><span>' + esc((x.datos || {}).materia || (x.datos || {}).asunto || '') + '</span><time>' + dia(x.creado) + '</time></div>'
-          + (x.nota ? '<p class="sol-nota">' + esc(x.nota) + '</p>' : '') + '</li>'; }).join('') : '<li class="vacio">Aún no has enviado ninguna.</li>';
+        return '<li><div class="sol-c">' + chip(x.estado) + '<b>' + esc((TIPOS[x.tipo] || {}).nombre || x.tipo) + '</b><span>' + esc((x.datos || {}).materia || (x.datos || {}).asunto || '') + '</span><time>' + dia(x.creado) + '</time></div></li>'; }).join('') : '<li class="vacio">Aún no has enviado ninguna.</li>';
     }, function(){ $('sol-lista').innerHTML = '<li class="vacio">No se pudieron cargar tus solicitudes.</li>'; });
   }
 
@@ -152,7 +158,7 @@
     $('quien').textContent = u.email;
     var caja = $('adm');
     if(!esAdmin(u)){ caja.innerHTML = '<p class="vacio">Esta vista es de la coordinación del programa.</p>'; return; }
-    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, imgs = {}, yo = (u.email || '').toLowerCase();
+    var todas = [], fEstado = 'abiertas', fTipo = '', fResp = '', abierta = null, imgs = {}, notas = {}, yo = (u.email || '').toLowerCase();
     var pasaResp = function(x){ return !fResp || (fResp === '-' ? !x.responsable : x.responsable === fResp); };
     var pasa = function(x){ return (!fTipo || x.tipo === fTipo) && pasaResp(x) && (fEstado === 'todas' || (fEstado === 'abiertas' ? ABIERTAS.indexOf(x.estado) >= 0 : x.estado === fEstado)); };
     function pinta(){
@@ -170,7 +176,7 @@
                 + (x.adjunto ? '<p class="adm-adj" data-adj="' + esc(x.id) + '">' + (imgs[x.id] ? '<img src="' + esc(imgs[x.id]) + '" alt="Imagen adjunta">' : '') + '</p>' : '')
                 + '<form class="adm-form" data-id="' + esc(x.id) + '"><label class="campo"><span>Estado</span><select name="estado">' + Object.keys(ESTADOS).map(function(k){ return '<option value="' + k + '"' + (x.estado === k ? ' selected' : '') + '>' + esc(ESTADOS[k]) + '</option>'; }).join('') + '</select></label>'
                 + '<label class="campo"><span>Responsable</span><select name="responsable"><option value="">Sin responsable</option>' + ADMINS.map(function(c){ return '<option value="' + c + '"' + ((x.responsable || yo) === c ? ' selected' : '') + '>' + esc(NOMBRES[c]) + '</option>'; }).join('') + '</select></label>'
-                + '<label class="campo"><span>Nota para el alumno</span><textarea name="nota" rows="3" maxlength="1500">' + esc(x.nota || '') + '</textarea></label>'
+                + '<label class="campo"><span>Nota interna</span><textarea name="nota" rows="3" maxlength="1500">' + esc(notas[x.id] || '') + '</textarea></label>'
                 + '<p class="adm-pie"><button>Guardar</button>' + (x.atendio ? '<span>Última atención: ' + esc(x.atendio) + ' · ' + dia(x.actualizado) + '</span>' : '') + '</p></form></div>' : '') + '</li>'; }).join('') + '</ul>'
           : '<p class="vacio">Ninguna con ese filtro.</p>');
       var hueco = caja.querySelector('[data-adj]');
@@ -187,20 +193,21 @@
       var t = ev.target.closest('button'); if(!t) return;
       if(t.dataset.e){ fEstado = t.dataset.e; abierta = null; pinta(); }
       else if(t.classList.contains('adm-fila')){ abierta = abierta === t.dataset.id ? null : t.dataset.id; pinta(); }
-      else if(t.id === 'adm-csv') csv(todas.filter(pasa));
+      else if(t.id === 'adm-csv') csv(todas.filter(pasa), notas);
     });
     caja.addEventListener('change', function(ev){ if(ev.target.id === 'adm-tipo'){ fTipo = ev.target.value; pinta(); } else if(ev.target.id === 'adm-resp'){ fResp = ev.target.value; abierta = null; pinta(); } });
     caja.addEventListener('submit', function(ev){
       ev.preventDefault(); var f = ev.target;
-      store.actualizar(f.dataset.id, { estado: f.estado.value, responsable: f.responsable.value || null, nota: f.nota.value.trim(), atendio: u.email, actualizado: new Date().toISOString() })
+      store.actualizar(f.dataset.id, { estado: f.estado.value, responsable: f.responsable.value || null, atendio: u.email, actualizado: new Date().toISOString() }, f.nota.value.trim())
         .catch(function(){ alert('No se pudo guardar.'); });
     });
+    store.notas(function(ns){ var escribe = document.activeElement && document.activeElement.name === 'nota'; notas = ns; if(!escribe) pinta(); }, function(){});
     store.todas(function(xs){ todas = xs; pinta(); }, function(){ caja.innerHTML = '<p class="vacio">No se pudieron cargar las solicitudes. Revisa que las reglas de la base estén publicadas.</p>'; });
   }
-  function csv(xs){
+  function csv(xs, notas){
     var cols = ['creado','estado','tipo','nombre','matricula','correo','semestre','motivo','asunto','materia','requisito','profesor','clase','beca','detalle','nota','responsable','atendio'];
     var q = function(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
-    var filas = [cols.join(',')].concat(xs.map(function(x){ return cols.map(function(c){ return q(c in x ? x[c] : (x.datos || {})[c]); }).join(','); }));
+    var filas = [cols.join(',')].concat(xs.map(function(x){ return cols.map(function(c){ return q(c === 'nota' ? notas[x.id] : c in x ? x[c] : (x.datos || {})[c]); }).join(','); }));
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + filas.join('\n')], { type: 'text/csv' })); a.download = 'solicitudes-ldg.csv'; a.click();
   }
 
