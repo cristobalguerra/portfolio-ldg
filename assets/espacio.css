@@ -242,6 +242,9 @@ body.papel .hoja .avisos li,.hoja .avisos li{padding:16px 18px;border:1px solid 
 .hoja section .avisos p.aviso-pie,.avisos p.aviso-pie{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-top:10px}
 .avisos time{font-family:var(--mono);font-size:11px;text-transform:uppercase;color:var(--ink-dim)}
 .adm-av{margin-bottom:28px;border:1px solid var(--line);border-radius:var(--r-m,0);padding:14px 18px}
+body.papel .hoja section[hidden],.hoja section[hidden]{display:none !important}
+.adm-cierre{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:-12px 0 28px;font-size:13px;color:var(--ink-soft)}
+.hoja section p.cerrado,.cerrado{max-width:640px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;color:var(--ink)}
 .adm-av summary{cursor:pointer;display:flex;gap:10px;align-items:baseline}
 .adm-av summary span{font-family:var(--mono);font-size:12px;color:var(--accent)}
 .adm-av form{margin:18px 0 22px;max-width:680px}

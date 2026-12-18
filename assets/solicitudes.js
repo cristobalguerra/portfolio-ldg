@@ -78,6 +78,8 @@
       avisoCrear: function(o){ var a; try { a = JSON.parse(localStorage.getItem(K + '-avisos')) || {}; } catch(e){ a = {}; } a['a' + Date.now()] = o; localStorage.setItem(K + '-avisos', JSON.stringify(a)); oyentes.forEach(function(f){ f(); }); return Promise.resolve(); },
       avisoQuitar: function(id){ var a; try { a = JSON.parse(localStorage.getItem(K + '-avisos')) || {}; } catch(e){ a = {}; } delete a[id]; localStorage.setItem(K + '-avisos', JSON.stringify(a)); oyentes.forEach(function(f){ f(); }); return Promise.resolve(); },
       lote: function(ids, c){ var t = leer(); ids.forEach(function(id){ if(t[id]) Object.assign(t[id], c); }); guardar(t); return Promise.resolve(); },
+      cierre: function(cb){ var f = function(){ cb(localStorage.getItem(K + '-cierre') === '1'); }; oyentes.push(f); f(); },
+      cierreFijar: function(v){ localStorage.setItem(K + '-cierre', v ? '1' : '0'); oyentes.forEach(function(f){ f(); }); return Promise.resolve(); },
       turnos: function(cb){ var f = function(){ try { cb(JSON.parse(localStorage.getItem(K + '-turnos'))); } catch(e){ cb(null); } }; oyentes.push(f); f(); },
       notas: function(cb){ var f = function(){ try { cb(JSON.parse(localStorage.getItem(K + '-notas')) || {}); } catch(e){ cb({}); } }; oyentes.push(f); f(); },
       actualizar: function(id, c, nota){ var t = leer(), ns; try { ns = JSON.parse(localStorage.getItem(K + '-notas')) || {}; } catch(e){ ns = {}; } if(nota) ns[id] = nota; else delete ns[id]; localStorage.setItem(K + '-notas', JSON.stringify(ns)); Object.assign(t[id], c); guardar(t); return Promise.resolve(); }
@@ -104,6 +106,8 @@
     decir: function(id, msg){ return firebase.database().ref('solicitudesMensajes/' + id).push(msg); },
     /* comunicados de coordinación: los lee cualquier sesión UDEM, los escribe coordinación */
     avisos: function(cb){ firebase.database().ref('solicitudesAvisos').on('value', function(s){ cb(lista(s.val())); }, function(){ cb([]); }); },
+    cierre: function(cb){ firebase.database().ref('solicitudesCierre').on('value', function(s){ cb(s.val() === true); }, function(){ cb(false); }); },
+    cierreFijar: function(v){ return firebase.database().ref('solicitudesCierre').set(!!v); },
     turnos: function(cb){ firebase.database().ref('solicitudesTurnos').on('value', function(s){ cb(s.val()); }, function(){ cb(null); }); },
     avisoCrear: function(o){ return firebase.database().ref('solicitudesAvisos').push(o); },
     avisoQuitar: function(id){ return firebase.database().ref('solicitudesAvisos/' + id).remove(); },
@@ -232,6 +236,7 @@
         .catch(function(){ aviso.textContent = malaImagen ? 'No se pudo leer esa imagen. Usa un JPG o PNG.' : 'No se pudo enviar. Inténtalo de nuevo.'; })
         .then(function(){ boton.disabled = false; });
     });
+    store.cierre(function(c){ var a = $('sec-nueva'), b = $('sec-cerrado'); if(a) a.hidden = c; if(b) b.hidden = !c; });
     store.avisos(function(as){ var sec = $('avisos'); if(!sec) return; sec.hidden = !as.length; $('avisos-lista').innerHTML = as.map(function(a){ return avisoHTML(a, false); }).join(''); });
     var abiertas = {}, mias = [], hilos = {}, oyendo = {}, caja = $('sol-lista');
     caja.addEventListener('toggle', function(ev){ var d = ev.target; if(d.dataset && d.dataset.id) abiertas[d.dataset.id] = d.open; }, true);
@@ -456,7 +461,11 @@
       cajaAv.innerHTML = '<details class="adm-av"><summary><b>Comunicados</b><span id="av-n"></span></summary>'
         + '<form id="av-form"><label class="campo" for="av-titulo"><span>Título</span><input id="av-titulo" name="titulo" maxlength="120" required></label>'
         + '<label class="campo" for="av-texto"><span>Texto</span><textarea id="av-texto" name="texto" rows="4" maxlength="1500" required></textarea></label><p class="adm-pie"><button>Publicar</button></p></form>'
-        + '<ul id="av-lista" class="avisos"></ul></details>';
+        + '<ul id="av-lista" class="avisos"></ul></details>'
+        + '<p class="adm-cierre"><span id="ci-estado"></span><button type="button" class="suave" id="ci-boton"></button></p>';
+      var cerrado = false;
+      store.cierre(function(c){ cerrado = c; $('ci-estado').textContent = c ? 'Formulario cerrado: no entran solicitudes nuevas' : 'Formulario abierto'; $('ci-boton').textContent = c ? 'Abrir formulario' : 'Cerrar formulario'; });
+      $('ci-boton').addEventListener('click', function(){ if(confirm(cerrado ? '¿Abrir el formulario? Los alumnos podrán enviar solicitudes nuevas.' : '¿Cerrar el formulario? Los alumnos ya no podrán enviar solicitudes nuevas; las enviadas siguen su curso.')) store.cierreFijar(!cerrado).catch(function(){ alert('No se pudo cambiar. Revisa tu sesión.'); }); });
       store.avisos(function(as){ $('av-n').textContent = as.length || ''; $('av-lista').innerHTML = as.map(function(a){ return avisoHTML(a, true); }).join(''); });
       cajaAv.addEventListener('submit', function(ev){
         ev.preventDefault(); var f = ev.target, b = f.querySelector('button'); b.disabled = true;
